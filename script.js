@@ -20,7 +20,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
    All values are % of the scene: x = left, y = top, w = width, h = height.
    The ORDER of LAYERS is the stacking order: first = furthest back. */
 
-const SCENE = { width: 2576, height: 1438 };       // the room picture in pixels
+const SCENE = { width: 5152, height: 2876 };       // the room picture in pixels (2× since v21; same ratio)
 const WINDOW_GLASS = { x: 38.82, y: 7.3, w: 23.29, h: 61.89 };
 
 // Lamps that are lit from Day 1. size = width of the glow in % of the scene.
@@ -43,41 +43,41 @@ const LAYERS = {
   // From the back to the front: the fairy lights (unlit bulbs under the lit ones), the ladder,
   // the reading corner, its side table, the blown-out candle, then the armchair's velvets.
   // v = a version number, bumped when the picture is replaced (so browsers fetch the new one)
-  'lights-left-off':  { x: 0,      y: 4.172,  w: 31.056, h: 30.598, v: 10, alt: '' },
-  'lights-right-off': { x: 72.205, y: 15.299, w: 27.795, h: 19.471, v: 10, alt: '' },
+  'lights-left-off':  { x: 0,      y: 4.172,  w: 31.056, h: 30.598, v: 21, alt: '' },
+  'lights-right-off': { x: 72.205, y: 15.299, w: 27.795, h: 19.471, v: 21, alt: '' },
   // The lit bulbs, in three groups per side that twinkle on their own (see 10e)
-  'lights-left-a':    { x: 0,      y: 4.172,  w: 31.056, h: 30.598, v: 20, alt: 'Fairy lights along the top shelves on the left.' },
-  'lights-left-b':    { x: 0,      y: 4.172,  w: 31.056, h: 30.598, v: 20, alt: '' },
-  'lights-left-c':    { x: 0,      y: 4.172,  w: 31.056, h: 30.598, v: 20, alt: '' },
-  'lights-right-a':   { x: 72.205, y: 15.299, w: 27.795, h: 19.471, v: 20, alt: 'Fairy lights along the top shelves on the right.' },
-  'lights-right-b':   { x: 72.205, y: 15.299, w: 27.795, h: 19.471, v: 20, alt: '' },
-  'lights-right-c':   { x: 72.205, y: 15.299, w: 27.795, h: 19.471, v: 20, alt: '' },
-  'ladder-static':    { x: 83.307, y: 17.038, w: 12.267, h: 76.565, v: 13, alt: 'A wooden library ladder leaning on the shelves.' },
+  'lights-left-a':    { x: 0,      y: 4.172,  w: 31.056, h: 30.598, v: 21, alt: 'Fairy lights along the top shelves on the left.' },
+  'lights-left-b':    { x: 0,      y: 4.172,  w: 31.056, h: 30.598, v: 21, alt: '' },
+  'lights-left-c':    { x: 0,      y: 4.172,  w: 31.056, h: 30.598, v: 21, alt: '' },
+  'lights-right-a':   { x: 72.205, y: 15.299, w: 27.795, h: 19.471, v: 21, alt: 'Fairy lights along the top shelves on the right.' },
+  'lights-right-b':   { x: 72.205, y: 15.299, w: 27.795, h: 19.471, v: 21, alt: '' },
+  'lights-right-c':   { x: 72.205, y: 15.299, w: 27.795, h: 19.471, v: 21, alt: '' },
+  'ladder-static':    { x: 83.307, y: 17.038, w: 12.267, h: 76.565, v: 21, alt: 'A wooden library ladder leaning on the shelves.' },
   // The reading corner holds the rug, armchair, books, and the side table with
   // the reading lamp, the cup of hot chocolate and the candle (all in one picture)
-  corner:      { x: 24.689, y: 57.789, w: 67.857, h: 42.211, v: 10, alt: 'A reading corner: a green velvet armchair on a faded purple rug, a pile of books, and a lit lamp on a small round table.',
+  corner:      { x: 24.689, y: 57.789, w: 67.857, h: 42.211, v: 21, alt: 'A reading corner: a green velvet armchair on a faded purple rug, a pile of books, and a lit lamp on a small round table.',
                   glow: { x: 81.4, y: 62, size: 11 } },
   // The side table again, cut out whole (all its legs and the book shelf underneath), over the corner
-  'side-table': { x: 75.311, y: 75.243, w: 11.297, h: 24.131, v: 14, alt: '' },
+  'side-table': { x: 75.311, y: 75.243, w: 11.297, h: 24.131, v: 21, alt: '' },
   // The candle blown out: hidden until someone blows (see 10c)
-  'candle-off': { x: 81.366, y: 68.150, w: 3.727,  h: 8.206,  v: 10, alt: '' },
+  'candle-off': { x: 81.366, y: 68.150, w: 3.727,  h: 8.206,  v: 21, alt: '' },
   // The armchair in four other velvets, laid exactly over the green one, hidden until chosen (see 10f)
-  'armchair-bordeaux': { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 13, alt: '' },
-  'armchair-midnight': { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 13, alt: '' },
-  'armchair-mustard':  { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 13, alt: '' },
-  'armchair-plum':     { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 13, alt: '' },
+  'armchair-bordeaux': { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
+  'armchair-midnight': { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
+  'armchair-mustard':  { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
+  'armchair-plum':     { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
   tree:         { x: 19.915, y: 18.15,  w: 26.165, h: 79.346, alt: 'A tall Christmas tree with warm lights, glass baubles and parcels wrapped in brown paper.' },
-  recordplayer: { x: 1.592,  y: 55.981, w: 19.682, h: 44.159, v: 19, alt: 'An old record player with its lid open, on a wooden cabinet.' },
+  recordplayer: { x: 1.592,  y: 55.981, w: 19.682, h: 44.159, v: 21, alt: 'An old record player with its lid open, on a wooden cabinet.' },
   phone:        { x: 13.315, y: 60.918, w: 7.143,  h: 12.239, alt: 'A brass and wood rotary telephone.' },
-  cat:          { x: 45.846, y: 64.534, w: 8.463,  h: 7.371,  v: 18, alt: 'A ginger cat asleep on a cushion on the windowsill.' },
+  cat:          { x: 45.846, y: 64.534, w: 8.463,  h: 7.371,  v: 21, alt: 'A ginger cat asleep on a cushion on the windowsill.' },
   // The two poinsettias stand in front of the cat (each one moves on its own, see 10l)
-  'poinsettia-left':  { x: 43.168, y: 58.484, w: 5.512, h: 10.640, v: 19, alt: 'A red poinsettia in a pot on the windowsill.' },
-  'poinsettia-right': { x: 53.416, y: 55.424, w: 8.463, h: 13.700, v: 19, alt: 'A second red poinsettia on the windowsill.' },
+  'poinsettia-left':  { x: 43.168, y: 58.484, w: 5.512, h: 10.640, v: 21, alt: 'A red poinsettia in a pot on the windowsill.' },
+  'poinsettia-right': { x: 53.416, y: 55.424, w: 8.463, h: 13.700, v: 21, alt: 'A second red poinsettia on the windowsill.' },
   // The garland over the arch: the pine with unlit bulbs, then three groups of lit bulbs
-  'garland-base':   { x: 34.394, y: 1.182, w: 31.910, h: 27.816, v: 20, alt: 'A pine garland with small lights over the arched window.' },
-  'garland-glow-a': { x: 34.394, y: 1.182, w: 31.910, h: 27.816, v: 20, alt: '' },
-  'garland-glow-b': { x: 34.394, y: 1.182, w: 31.910, h: 27.816, v: 20, alt: '' },
-  'garland-glow-c': { x: 34.394, y: 1.182, w: 31.910, h: 27.816, v: 20, alt: '' },
+  'garland-base':   { x: 34.394, y: 1.182, w: 31.910, h: 27.816, v: 21, alt: 'A pine garland with small lights over the arched window.' },
+  'garland-glow-a': { x: 34.394, y: 1.182, w: 31.910, h: 27.816, v: 21, alt: '' },
+  'garland-glow-b': { x: 34.394, y: 1.182, w: 31.910, h: 27.816, v: 21, alt: '' },
+  'garland-glow-c': { x: 34.394, y: 1.182, w: 31.910, h: 27.816, v: 21, alt: '' },
 };
 
 
@@ -423,7 +423,7 @@ function setupSconces(lights) {
     // The "off" picture, invisible until switched off
     const img = document.createElement('img');
     img.className = 'sconce-off';
-    img.src = `assets/objects/sconce-${side}-off.webp`;
+    img.src = `assets/objects/sconce-${side}-off.webp?v=21`;
     img.alt = '';                                   // decorative: the button says what happens
     img.decoding = 'async';
     placeInScene(img, sconce.off);
@@ -2197,9 +2197,9 @@ const CAT_ALPHA = 0.3;
 const CAT_HEAD = { x: 47.5, y: 65 };                      // where the z's start (% of the scene)
 // The moving parts, in % of the scene, and the point each one turns around (% of itself)
 const CAT_PARTS = {
-  'cat-body': { x: 47.943, y: 64.534, w: 5.318, h: 4.451, v: 18 },                          // breathes (with the ear)
-  'cat-tail': { x: 50.349, y: 66.759, w: 2.950, h: 2.364, origin: '90.8% 35.3%', v: 18 },   // the base of the tail
-  'cat-ear':  { x: 49.068, y: 64.743, w: 0.815, h: 1.599, origin: '52.4% 82.6%', v: 18 },   // the base of the ear
+  'cat-body': { x: 47.943, y: 64.534, w: 5.318, h: 4.451, v: 21 },                          // breathes (with the ear)
+  'cat-tail': { x: 50.349, y: 66.759, w: 2.950, h: 2.364, origin: '90.8% 35.3%', v: 21 },   // the base of the tail
+  'cat-ear':  { x: 49.068, y: 64.743, w: 0.815, h: 1.599, origin: '52.4% 82.6%', v: 21 },   // the base of the ear
 };
 const CAT_DREAM = { x: 48.5, y: 59 };                     // the dream bubble's centre (% of the scene)
 // What she dreams of: tiny line sketches (24×24, ink strokes), in this order
@@ -2470,7 +2470,7 @@ const RPM_33 = 60000 / 33;                                // one turn, in ms
 // In % of the scene: the vinyl (an ellipse: a circle seen at an angle), its label,
 // where the notes rise from, and the ✕ that stops the music
 const PLAYER_VINYL = { x: 11.92, y: 73.85, rx: 4.78, ry: 1.25 };
-const PLAYER_LABEL = { x: 10.210, y: 73.199, w: 3.455, h: 0.862, v: 19 };
+const PLAYER_LABEL = { x: 10.210, y: 73.199, w: 3.455, h: 0.862, v: 21 };
 const PLAYER_NOTES = { x: 11.9, y: 72.5 };
 const PLAYER_STOP = { x: 18.6, y: 63 };
 
@@ -2822,7 +2822,7 @@ function setupPoinsettias(currentDay) {
    tradition from somewhere. The 12 places come in a shuffled order and don't repeat
    until all 12 have been shown (this visit only). */
 
-const GLOBE = { x: 17.042, y: 13.282, w: 4.930, h: 12.517, v: 20 };   // the sprite's box (% of the scene)
+const GLOBE = { x: 17.042, y: 13.282, w: 4.930, h: 12.517, v: 21 };   // the sprite's box (% of the scene)
 const GLOBE_SPHERE = { cx: 54.9, cy: 43.9, rx: 41, ry: 34 };           // the sphere, in % of that box
 const GLOBE_FRAMES = 24;
 const GLOBE_TURNS = 2;                                    // whole turns, so it stops on frame 0

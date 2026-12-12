@@ -1,7 +1,7 @@
 {
   "scene": {
-    "width": 2576,
-    "height": 1438,
+    "width": 5152,
+    "height": 2876,
     "note": "All positions are % of the scene (left, top, width, height)."
   },
   "window_glass": {

@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1a1220">
   <meta property="og:title" content="Librairie de Noël">
   <meta property="og:description" content="A Christmas countdown in a Parisian bookshop at night, 5–25 December.">
-  <meta property="og:image" content="assets/room-full.webp">
+  <meta property="og:image" content="assets/room-full.webp?v=21">
 
   <!-- A tiny star as the favicon, written inline so there is no extra file -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23f4ead8' d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E">
@@ -21,7 +21,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Gloock&family=Homemade+Apple&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 
   <!-- Load the big room image early: it is the first thing people see -->
-  <link rel="preload" as="image" href="assets/room-empty.webp?v=10" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
@@ -30,12 +30,12 @@
 
   <!-- ============ THE SCENE ============
        .stage  = the window onto the room (fills the screen, scrolls sideways on phones)
-       .scene  = the room itself, always 2576:1438, sized like "cover"
+       .scene  = the room itself, always 5152:2876 (same ratio as the old 2576:1438), sized like "cover"
        Everything inside .scene is positioned in % so it stays glued to the picture. -->
   <main class="stage" id="stage" tabindex="0" aria-label="The bookshop. Scroll sideways to look around the room.">
     <div class="scene" id="scene">
       <div class="scene__inner">
-        <img class="scene__base" src="assets/room-empty.webp?v=10" width="2576" height="1438"
+        <img class="scene__base" src="assets/room-empty.webp?v=21" width="5152" height="2876"
              alt="An empty Parisian bookshop at night: tall wooden shelves full of old books, and an arched window with purple curtains looking out on a snowy street.">
 
         <!-- The wall sconces switched off: these pictures fade in over the lit ones -->

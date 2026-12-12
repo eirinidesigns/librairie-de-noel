@@ -11,7 +11,9 @@
 :root {
   /* Night */
   --plum: #1a1220;                       /* page background */
-  --shade: rgb(14 9 18 / 0.8);           /* dark edge shade behind the interface */
+  --shade: rgb(14 9 18 / 0.8);           /* dark shade behind interface text (text-shadow) */
+  --edge-shade: rgb(14 9 18 / 0.36);     /* the top/bottom edge overlay: 45% of the old 0.8 */
+  --vignette: rgb(12 8 16 / 0.2);        /* the room's dark corners: 45% of the old 0.45 */
   --room-dim: rgb(8 4 12 / 0.1);         /* the room with both wall lights off */
 
   /* Interface text: cream only, never gold */
@@ -61,8 +63,8 @@
   /* One easing for the whole site: fast start, very soft landing */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* The room picture's ratio (2576 × 1438) */
-  --ratio: calc(2576 / 1438);
+  /* The room picture's ratio (5152 × 2876, the 2× picture; same ratio as before) */
+  --ratio: calc(5152 / 2876);
 
   /* Space from the screen edges, also respecting the iPhone notch */
   --edge: clamp(16px, 3vw, 40px);
@@ -128,6 +130,9 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   height: var(--scene-h);
   margin-top: calc((100cqh - var(--scene-h)) / 2);  /* negative = crop equally top and bottom */
   overflow: hidden;
+  /* A brighter, more vivid room. Only the room: the cards, title and calendar
+     live outside .scene, so they keep their true colours. */
+  filter: brightness(1.12) contrast(1.08) saturate(1.22);
 }
 
 .scene__inner {
@@ -150,7 +155,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  box-shadow: inset 0 0 18vmax 4vmax rgb(12 8 16 / 0.45);
+  box-shadow: inset 0 0 18vmax 4vmax var(--vignette);
 }
 
 /* ---------- 4. Object layers ---------- */
@@ -1365,8 +1370,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   inset: 0;
   pointer-events: none;
   box-shadow:
-    inset 0 110px 90px -70px var(--shade),
-    inset 0 -180px 120px -90px var(--shade);
+    inset 0 110px 90px -70px var(--edge-shade),
+    inset 0 -180px 120px -90px var(--edge-shade);
 }
 
 .hud {
