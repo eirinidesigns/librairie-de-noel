@@ -3086,16 +3086,32 @@ function setupTree(currentDay) {
   placeInScene(halo, { x: home.x, y: home.y, w: STAR.w * 2.6 });
   star.before(halo);
 
-  // Day 9: a handwritten hint by the star
+  // Day 9: a handwritten hint right above the star, centred on it (it follows STAR_REST).
+  // On phones the panorama shows only part of the room: the hint slides sideways to stay on screen.
   let hint = null;
   if (currentDay === 9 && !placed) {
     hint = document.createElement('p');
     hint.className = 'star-hint';
     hint.setAttribute('aria-hidden', 'true');
-    hint.textContent = phone ? 'the tree is waiting for its star' : 'the tree is waiting\nfor its star';
-    placeInScene(hint, phone ? { x: STAR_REST.x - 6, y: STAR_REST.y - 2.6 }     // one line, between the cat and the star
-                             : { x: STAR_REST.x - 0.6, y: STAR_REST.y - 7.2 });  // just above it, clear of the parcels and the books
+    hint.textContent = 'the tree is waiting\nfor its star';   // two short lines
+    placeInScene(hint, { x: STAR_REST.x + STAR.w / 2, y: STAR_REST.y - 1 });   // its bottom: ~1% above the star's top
     star.after(hint);
+    const stage = document.getElementById('stage');
+    const keepOnScreen = () => {
+      if (!hint.isConnected) return;
+      hint.style.setProperty('--nudge', '0px');
+      const r = hint.getBoundingClientRect();
+      const view = stage.getBoundingClientRect();
+      const left = Math.max(view.left, 0) + 8, right = Math.min(view.right, window.innerWidth) - 8;
+      const nudge = r.left < left ? left - r.left : r.right > right ? right - r.right : 0;
+      hint.style.setProperty('--nudge', `${nudge}px`);
+    };
+    let queued = false;
+    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; keepOnScreen(); }); } };
+    stage.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue);
+    document.fonts.ready.then(queue);
+    queue();
   }
 
   // For keyboards and screen readers: a real (hidden) button

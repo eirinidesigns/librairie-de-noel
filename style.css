@@ -1994,13 +1994,19 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 /* The hint by the star, handwritten (day 9, until the star is on the tree) */
 .star-hint {
   position: absolute;
+  z-index: 2;                     /* over every layer of the room: the cat, her cushion, the plants, the star */
+  max-width: 18%;                 /* of the scene: two short lines */
+  margin: 0;
+  overflow: visible;
+  translate: calc(-50% + var(--nudge, 0px)) -100%;   /* centred on the star, standing on its top; --nudge keeps it on screen (phones) */
   rotate: -3deg;
   font-family: var(--font-hand);
   font-size: clamp(0.8125rem, 0.95vw, 1.0625rem);
   line-height: 1.6;
+  text-align: center;
+  white-space: pre-line;          /* the break in the text, and wraps further if ever wider than 18% */
   color: var(--cream);
   text-shadow: 0 1px 12px var(--shade);
-  white-space: pre;        /* two short lines */
   pointer-events: none;
   animation: fade-in 1s var(--ease) 3.2s backwards;
   transition: opacity 0.6s var(--ease);
