@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "instrument serif",
+        "createdAt": "2026-12-12T15:00:39.462Z",
+        "reason": "Project design: Instrument Serif is the site's chosen printed serif (--font-serif token), used across every card since day 1"
+      }
+    ]
+  }
+}
