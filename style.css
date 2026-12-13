@@ -35,14 +35,17 @@
   --star-glow: rgb(255 200 120 / 0.55);   /* the warm glow behind the star waiting on the floor */
   --star-glow-soft: rgb(255 200 120 / 0.2);
   /* The ornaments (day 10): glass colours, the brass cap, the colour of a pattern */
-  --ornament-red: #7d1b24;
-  --ornament-cream: #efe3cf;
-  --ornament-plum: #5a2a52;
-  --ornament-gold: #b08a45;
+  --ornament-red: #6e2a2e;
+  --ornament-cream: #e3d8c6;
+  --ornament-plum: #4e3048;
+  --ornament-gold: #9a7f4e;
+  --ornament-pattern-red: #7a3a3c;      /* a pattern on cream and gold glass */
   --brass-light: #d8b56a;
   --brass-dark: #7a5a26;
-  --glass-shine: rgb(255 255 255 / 0.75);
-  --glass-rim: rgb(20 8 14 / 0.45);
+  --glass-shine: rgb(255 255 255 / 0.45);
+  --glass-rim: rgb(60 32 16 / 0.55);       /* warm brown, not black */
+  --glass-deep: #2a160c;                   /* the shaded edge of the glass */
+  --ornament-shadow: rgb(26 30 14 / 0.4);  /* dark green-brown, onto the branches */
   --thread: rgb(232 214 180 / 0.8);
 
   /* The bookseller's note */
@@ -2049,6 +2052,18 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .ornament.is-floating {
   z-index: 2;
   animation: ornament-float 2.4s ease-in-out infinite alternate;
+}
+/* Painted, not stuck on: a little less saturated, warmer, softer, with a soft shadow on the branches.
+   The workshop's preview gets the same look, so what you make is what you get. */
+.ornament svg,
+.workshop__preview svg,
+.workshop__pick svg {
+  filter: saturate(0.82) brightness(0.9) sepia(0.12) contrast(0.95) blur(0.3px)
+          drop-shadow(0 1.5px 1.2px var(--ornament-shadow));
+}
+.ornament.is-warm-left .ornament__warm {
+  transform: scaleX(-1);          /* the warm light on the left side */
+  transform-origin: 20px 0;
 }
 @keyframes ornament-float {
   from { translate: -50% 0;    filter: drop-shadow(0 0 2px var(--star-glow-soft)); }

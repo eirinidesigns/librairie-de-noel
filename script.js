@@ -3368,10 +3368,10 @@ const ORNAMENT_HOOKS = [                                  // where each loop han
 ];
 const ORNAMENT_SHAPES = ['ball', 'drop', 'star', 'bell'];
 const ORNAMENT_COLOURS = {                                // the glass, and the colour its pattern is drawn in
-  red:   { glass: '--ornament-red',   label: 'deep red',     pattern: '--ornament-cream' },
-  cream: { glass: '--ornament-cream', label: 'pearl cream',  pattern: '--ornament-red' },
-  plum:  { glass: '--ornament-plum',  label: 'plum velvet',  pattern: '--ornament-cream' },
-  gold:  { glass: '--ornament-gold',  label: 'antique gold', pattern: '--ornament-red' },
+  red:   { glass: '--ornament-red',   label: 'deep red',     pattern: '--ornament-cream',       ink: 0.7 },
+  cream: { glass: '--ornament-cream', label: 'pearl cream',  pattern: '--ornament-pattern-red', ink: 0.85 },
+  plum:  { glass: '--ornament-plum',  label: 'plum velvet',  pattern: '--ornament-cream',       ink: 0.7 },
+  gold:  { glass: '--ornament-gold',  label: 'antique gold', pattern: '--ornament-pattern-red', ink: 0.85 },
 };
 const ORNAMENT_PATTERNS = ['plain', 'stripes', 'dots', 'snowflake', 'fleur'];
 const PATTERN_LABELS = { plain: 'plain', stripes: 'thin stripes', dots: 'dots', snowflake: 'snowflake', fleur: 'fleur-de-lis' };
@@ -3427,11 +3427,15 @@ function ornamentSVG({ shape, colour, pattern }, { body = false } = {}) {
     <radialGradient id="${id}g" cx="0.36" cy="0.3" r="0.78">
       <stop offset="0" style="stop-color: color-mix(in srgb, ${glass} 55%, white)"/>
       <stop offset="0.45" style="stop-color: ${glass}"/>
-      <stop offset="1" style="stop-color: color-mix(in srgb, ${glass} 55%, black)"/>
+      <stop offset="1" style="stop-color: color-mix(in srgb, ${glass} 55%, var(--glass-deep))"/>
     </radialGradient>
     <radialGradient id="${id}h" cx="0.5" cy="0.5" r="0.5">
       <stop offset="0" style="stop-color: var(--glass-shine)"/>
       <stop offset="1" style="stop-color: white; stop-opacity: 0"/>
+    </radialGradient>
+    <radialGradient id="${id}w" cx="0.85" cy="0.55" r="0.6">
+      <stop offset="0" style="stop-color: var(--window-light); stop-opacity: 0.15"/>
+      <stop offset="1" style="stop-color: var(--window-light); stop-opacity: 0"/>
     </radialGradient>
     <linearGradient id="${id}b" x1="0" x2="1" y1="0" y2="0">
       <stop offset="0" style="stop-color: var(--brass-dark)"/>
@@ -3443,9 +3447,10 @@ function ornamentSVG({ shape, colour, pattern }, { body = false } = {}) {
   ${body ? '' : '<line x1="20" y1="0" x2="20" y2="13" style="stroke: var(--thread)" stroke-width="0.6"/>'}
   <ellipse cx="20" cy="16.4" rx="2.2" ry="2.6" fill="none" style="stroke: var(--brass-light)" stroke-width="0.9"/>
   <g style="fill: url(#${id}g)">${bodyShape}</g>
-  <g clip-path="url(#${id}c)" style="fill: ${ink}" opacity="0.85">${motif}</g>
-  <g fill="none" style="stroke: var(--glass-rim)" stroke-width="1">${bodyShape}</g>
-  <ellipse cx="${shape === 'star' ? 16 : 13.5}" cy="${cy - (shape === 'star' ? 4 : 8)}" rx="4.6" ry="6.4" transform="rotate(-28 ${shape === 'star' ? 16 : 13.5} ${cy - 8})" style="fill: url(#${id}h)"/>
+  <g clip-path="url(#${id}c)" style="fill: ${ink}" opacity="${c.ink}">${motif}</g>
+  <rect class="ornament__warm" x="0" y="22" width="40" height="52" clip-path="url(#${id}c)" style="fill: url(#${id}w)"/>
+  <g fill="none" style="stroke: var(--glass-rim)" stroke-width="1.2">${bodyShape}</g>
+  <ellipse cx="${shape === 'star' ? 16 : 14}" cy="${cy - (shape === 'star' ? 4 : 8)}" rx="3.2" ry="4.5" transform="rotate(-28 ${shape === 'star' ? 16 : 14} ${cy - 8})" style="fill: url(#${id}h)"/>
   <rect x="16.4" y="18.6" width="7.2" height="${shape === 'star' ? 7 : 7.6}" rx="1.2" style="fill: url(#${id}b)"/>
   <rect x="16.4" y="20.6" width="7.2" height="0.7" style="fill: var(--brass-dark)" opacity="0.6"/>
 </svg>`;
@@ -3492,6 +3497,7 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
   function putAt(item, x, y) {
     item.el.style.left = `${x}%`;
     item.el.style.top = `${y}%`;
+    item.el.classList.toggle('is-warm-left', x > 31);   // the warm side faces the middle of the tree
   }
 
   // The ones already made (earlier visits)
