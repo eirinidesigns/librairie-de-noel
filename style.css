@@ -2024,7 +2024,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 }
 .star-hint.is-gone,
 .gift-hint.is-gone { opacity: 0; }
-.gift-hint { animation-delay: 2s; }
+.gift-hint { animation-delay: 0s; }   /* it is added once the star is on the tree */
 
 /* ---------- The ornaments (day 10+) ----------
    Each ornament is one inline SVG: the thread, the wire loop, the brass cap and the glass body.

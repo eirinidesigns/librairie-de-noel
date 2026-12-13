@@ -3016,8 +3016,9 @@ function setupGlobe(currentDay) {
    parcels, glowing softly. Drag the star (mouse or finger) up to the tree top:
    near its home a faint light shows where it goes; let go there and it snaps on
    with a little "ting", and the tree's lights come on from the top down. Let go
-   anywhere else and it glides back to the floor. Remembered for the visit; from
-   day 10 the star is simply on the tree. Keyboards: a hidden button does it all.
+   anywhere else and it glides back to the floor. Not remembered: on every visit
+   the tree starts unlit and the star waits on the floor again (the ornaments do
+   stay, see 10o). Keyboards: a hidden button does it all.
    On day 9 only, the parcels can be tried: they shake, jingle, and a slip says
    not yet. */
 
@@ -3026,7 +3027,7 @@ const STAR = { x: 28.96, y: 16.3, w: 4.35, v: 22 };           // its home on the
 const STAR_FLOOR = { x: 39.7, y: 72.8, rotate: -18 };            // where it waits: just right of the parcels
 const STAR_FLOOR_PHONE = { x: 39.7, y: 72.8, rotate: -18 };      // phones: a little further back, clear of the calendar
 const STAR_SNAP = 6;                                           // % of the scene width: close enough to drop it
-const STAR_KEY = 'librairie-de-noel:star-placed';
+try { localStorage.removeItem('librairie-de-noel:star-placed'); } catch { /* the star isn't remembered any more: clear the old key */ }
 const GIFTS_ALPHA = 0.3;
 let onTree = () => false;                                      // the record player and the bulbs behind ask this
 
@@ -3080,10 +3081,8 @@ function setupTree(currentDay) {
   onTree = (x, y) => hitTree(x, y) || hitGifts(x, y);
 
   // Has the star been placed already?
-  let placed = currentDay > 9;
-  if (!placed) {
-    try { placed = localStorage.getItem(STAR_KEY) === '1'; } catch { /* no storage: keep it for this visit */ }
-  }
+  // Every visit, the star starts on the floor
+  let placed = false;
 
   // The star: sized and placed at its home; on the floor it is moved with translate
   const star = document.createElement('img');
@@ -3107,10 +3106,10 @@ function setupTree(currentDay) {
   placeInScene(halo, { x: home.x, y: home.y, w: STAR.w * 2.6 });
   star.before(halo);
 
-  // Day 9: a handwritten hint right above the star, centred on it (it follows STAR_REST).
+  // Every day: a handwritten hint right above the star, centred on it (it follows STAR_REST).
   // On phones the panorama shows only part of the room: the hint slides sideways to stay on screen.
   let hint = null;
-  if (currentDay === 9 && !placed) {
+  if (!placed) {
     hint = document.createElement('p');
     hint.className = 'star-hint';
     hint.setAttribute('aria-hidden', 'true');
@@ -3127,14 +3126,10 @@ function setupTree(currentDay) {
   button.textContent = 'Place the star on the tree';
   inner.append(button);
 
-  if (placed) {
-    settle(false);
-  } else {
-    moveTo(floor.dx, floor.dy);
-    star.style.rotate = `${STAR_REST.rotate}deg`;
-    star.classList.add('is-waiting');
-    button.addEventListener('click', () => place());
-  }
+  moveTo(floor.dx, floor.dy);
+  star.style.rotate = `${STAR_REST.rotate}deg`;
+  star.classList.add('is-waiting');
+  button.addEventListener('click', () => place());
 
   // --- Dragging ---
   let drag = null;
@@ -3214,7 +3209,6 @@ function setupTree(currentDay) {
   function place(from = floor) {
     if (placed) return;
     placed = true;
-    try { localStorage.setItem(STAR_KEY, '1'); } catch { /* fine: just this visit */ }
     star.classList.remove('is-waiting');
     star.classList.add('is-placed');
     if (hint) hint.classList.add('is-gone');
@@ -3233,11 +3227,12 @@ function setupTree(currentDay) {
       ], { duration: from === floor ? 700 : 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
     tingSound();
-    setTimeout(() => settle(true), reduceMotion ? 150 : 380);
+    setTimeout(() => settle(), reduceMotion ? 150 : 380);
+    scene.dispatchEvent(new CustomEvent('star-placed'));   // the presents' hint waits for this (10o)
   }
 
   // The tree lit (the fairy lights come on with it if they were off)
-  function settle(show) {
+  function settle() {
     star.classList.add('is-placed');
     star.classList.remove('is-waiting');
     star.style.transition = 'none';
@@ -3245,11 +3240,7 @@ function setupTree(currentDay) {
     moveTo(0, 0);
     button.remove();
     const lightsSwitch = document.querySelector('.lights-switch');
-    if (show && lightsSwitch && lightsSwitch.getAttribute('aria-pressed') === 'false') lightsSwitch.click();
-    if (!show) {
-      lights.classList.add('is-lit', 'is-settled');
-      return;
-    }
+    if (lightsSwitch && lightsSwitch.getAttribute('aria-pressed') === 'false') lightsSwitch.click();
     if (reduceMotion) {
       lights.classList.add('is-lit', 'is-settled');
       lights.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
@@ -3718,9 +3709,12 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
     hint.className = 'gift-hint';
     hint.setAttribute('aria-hidden', 'true');
     hint.textContent = 'something’s inside…';
-    placeInScene(hint, { x: 41.5, y: 80.2 });             // over the presents on the right
-    gifts.after(hint);
-    keepHintOnScreen(hint);
+    placeInScene(hint, { x: 41.5, y: 80.2 });             // over the presents on the right, where the star waits
+    // One hint at a time: it shows once the star is on the tree (and off the presents)
+    scene.addEventListener('star-placed', () => {
+      if (!hint || hint.classList.contains('is-gone')) return;
+      setTimeout(() => { gifts.after(hint); keepHintOnScreen(hint); }, reduceMotion ? 0 : 1400);
+    }, { once: true });
   }
   let opening = false;
   function openGift() {
