@@ -40,6 +40,8 @@
   --ornament-plum: #4e3048;
   --ornament-gold: #9a7f4e;
   --ornament-pattern-red: #7a3a3c;      /* a pattern on cream and gold glass */
+  --gingerbread: #a8713f;               /* the plain gingerbread man */
+  --icing: #efe6d8;                     /* icing and snow on the novelty ornaments */
   --brass-light: #d8b56a;
   --brass-dark: #7a5a26;
   --glass-shine: rgb(255 255 255 / 0.45);
@@ -2158,6 +2160,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 }
 .workshop__pick svg { width: 30px; height: 34px; overflow: visible; }
 .workshop__pick:hover { background: var(--ink-30); }
+#shapeOptions { display: grid; grid-template-columns: repeat(4, 44px); }   /* 8 shapes: two rows of 4 */
+.workshop__pick:disabled { opacity: 0.35; cursor: default; background: none; }
 .workshop__pick[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .workshop__pick:focus-visible { outline: 1.5px solid var(--ink-70); outline-offset: -1px; }
 .workshop .swatch--red   { --swatch: var(--ornament-red); }

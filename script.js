@@ -3366,7 +3366,8 @@ const ORNAMENT_HOOKS = [                                  // where each loop han
   [31.54, 33.47], [27.90, 39.55], [34.70, 40.42], [30.33, 46.94], [25.72, 53.03], [36.88, 52.16], [32.27, 57.37],
   [24.51, 63.02], [39.31, 61.28], [27.90, 70.41], [34.21, 70.41], [39.55, 73.02], [22.81, 77.36], [31.06, 77.36],
 ];
-const ORNAMENT_SHAPES = ['ball', 'drop', 'star', 'bell'];
+const ORNAMENT_SHAPES = ['ball', 'drop', 'star', 'bell', 'gingerbread', 'house', 'book', 'eiffel'];
+const SHAPE_LABELS = { gingerbread: 'gingerbread man', house: 'little house', book: 'tiny book', eiffel: 'Eiffel Tower' };
 const ORNAMENT_COLOURS = {                                // the glass, and the colour its pattern is drawn in
   red:   { glass: '--ornament-red',   label: 'deep red',     pattern: '--ornament-cream',       ink: 0.7 },
   cream: { glass: '--ornament-cream', label: 'pearl cream',  pattern: '--ornament-pattern-red', ink: 0.85 },
@@ -3398,17 +3399,63 @@ const ORNAMENT_BODIES = {
   drop: '<path d="M20 26 C 30 26, 36 36, 34 46 C 32 56, 24 63, 20 72 C 16 63, 8 56, 6 46 C 4 36, 10 26, 20 26 Z"/>',
   star: '<path d="M20 25 L 25.3 37.8 L 38.8 38.9 L 28.5 47.8 L 31.6 61 L 20 53.9 L 8.4 61 L 11.5 47.8 L 1.2 38.9 L 14.7 37.8 Z"/>',
   bell: '<path d="M20 26 C 11 26, 9.5 35, 9.5 45 C 9.5 53, 6.5 57, 3 61 L 37 61 C 33.5 57, 30.5 53, 30.5 45 C 30.5 35, 29 26, 20 26 Z"/>',
+  // The novelties: one outline each, so the rim draws cleanly
+  gingerbread: '<path d="M17 37 C 12 36, 12.6 24.6, 20 24.6 C 27.4 24.6, 28 36, 23 37 L 33 39 C 37.4 40, 37.4 45.4, 33 45.4 L 26 45.4 L 31 63 C 32.2 68.4, 26 69.6, 24.8 65.4 L 20 55.5 L 15.2 65.4 C 14 69.6, 7.8 68.4, 9 63 L 14 45.4 L 7 45.4 C 2.6 45.4, 2.6 40, 7 39 Z"/>',
+  house: '<path d="M20 22.6 L 36.4 38.4 L 32 38.4 V 66 H 8 V 38.4 L 3.6 38.4 Z"/>',
+  book: '<rect x="8" y="24" width="23" height="44.5" rx="1.6"/>',
+  eiffel: '<path d="M20 21 L 21.2 31 L 23 31 L 23 33 L 22.4 33 L 24.6 47 L 27 47 L 27 49.5 L 26 49.5 L 32 70 L 26.5 70 C 25 61.5, 15 61.5, 13.5 70 L 8 70 L 14 49.5 L 13 49.5 L 13 47 L 15.4 47 L 17.6 33 L 17 33 L 17 31 L 18.8 31 Z"/>',
 };
-const ORNAMENT_CENTRE = { ball: 45, drop: 45, star: 45, bell: 46 };
+const ORNAMENT_CENTRE = { ball: 45, drop: 45, star: 45, bell: 46, gingerbread: 46, house: 52, book: 47, eiffel: 46 };
+// Where a pattern may go (the walls of the house, the book's cover); the whole body otherwise
+const ORNAMENT_PATTERN_AREA = {
+  house: '<rect x="8" y="38.4" width="24" height="27.6"/>',
+  book: '<rect x="8" y="28.4" width="23" height="40"/>',
+};
+// The small highlight for the novelties, kept inside the shape: [cx, cy, rx, ry]
+const NOVELTY_SHINE = { gingerbread: [16.6, 29.4, 2, 2.8], house: [11.6, 43, 1.8, 3.8], book: [12, 37, 1.5, 6], eiffel: [18.7, 43, 0.7, 6] };
+function noveltyDetails(shape, { pattern, colour }) {
+  // Icing is cream (a warm white on the plain biscuit); on cream it would vanish, so it takes the deep red
+  const icing = colour === 'cream' && !(shape === 'gingerbread' && pattern === 'plain') ? 'var(--ornament-pattern-red)' : 'var(--icing)';
+  if (shape === 'gingerbread') {
+    const zig = x => `M${x} 59.6 l1.3 1.6 l1.3 -1.6 l1.3 1.6`;
+    return `<g fill="none" style="stroke: ${icing}" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M32 39.6 V 44.8 M8 39.6 V 44.8 ${zig(10.3)} ${zig(25.8)} M17.4 32.2 Q 20 34.8, 22.6 32.2"/>
+    </g>
+    <g style="fill: ${icing}"><circle cx="17.8" cy="29.6" r="0.8"/><circle cx="22.2" cy="29.6" r="0.8"/><circle cx="20" cy="43" r="1.1"/><circle cx="20" cy="48.4" r="1.1"/></g>`;
+  }
+  if (shape === 'house') {
+    return `<path d="M20 22.6 L 36.4 38.4 L 3.6 38.4 Z" style="fill: color-mix(in srgb, var(--h-wall) 78%, var(--glass-deep))"/>
+    <path d="M4.2 38.2 L 20 23.4 L 35.8 38.2" fill="none" style="stroke: ${icing}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M8.6 34.4 q 0.6 2.4, 1.2 0 M13.4 30 q 0.6 2.6, 1.2 0 M25.4 30 q 0.6 2.6, 1.2 0 M30.2 34.4 q 0.6 2.4, 1.2 0" fill="none" style="stroke: ${icing}" stroke-width="1.1" stroke-linecap="round"/>
+    <circle cx="20" cy="45.4" r="3.1" style="fill: var(--window-light)" opacity="0.75"/>
+    <path d="M20 42.3 V 48.5 M16.9 45.4 H 23.1" style="stroke: color-mix(in srgb, var(--h-wall) 50%, var(--glass-deep))" stroke-width="0.6"/>
+    <path d="M16.6 66 V 57.4 A 3.4 3.4 0 0 1 23.4 57.4 V 66 Z" style="fill: color-mix(in srgb, var(--h-wall) 55%, var(--glass-deep))"/>`;
+  }
+  if (shape === 'book') {
+    return `<path d="M31 25.6 H 33.2 Q 34 25.6, 34 26.4 V 67.6 Q 34 68.4, 33.2 68.4 H 31 Z" style="fill: var(--ornament-cream)"/>
+    <path d="M31.6 28 V 66 M32.4 28 V 66 M33.2 28 V 66" style="stroke: var(--glass-rim)" stroke-width="0.25" opacity="0.7"/>
+    <rect x="8" y="24" width="23" height="4.4" rx="1.4" style="fill: color-mix(in srgb, var(--h-wall) 60%, var(--glass-deep))"/>
+    <path d="M8.4 26.2 H 30.6" style="stroke: var(--brass-light)" stroke-width="0.5" opacity="0.6"/>
+    <path d="M31 25.6 H 33.2 Q 34 25.6, 34 26.4 V 67.6 Q 34 68.4, 33.2 68.4 H 31" fill="none" style="stroke: var(--glass-rim)" stroke-width="0.8"/>`;
+  }
+  if (shape === 'eiffel') {
+    return `<path d="M17.2 34 L 22.4 44.6 M22.8 34 L 17.6 44.6 M15.2 50.4 L 24.2 59 M24.8 50.4 L 15.8 59 M18.8 26 L 21 30.4 M14 49.5 H 26 M15.6 47 H 24.4" fill="none" style="stroke: var(--icing)" stroke-width="0.4" opacity="0.4"/>`;
+  }
+  return '';
+}
 const FLEUR = 'M0 -7 C 2 -4.5, 2.4 -2.4, 0 0.6 C -2.4 -2.4, -2 -4.5, 0 -7 Z M0.6 1 C 2.4 -1.2, 5 -1.6, 5.6 0.6 C 6.2 2.6, 4 3.6, 2.8 2.4 C 3.8 2.2, 4 1, 3 0.8 C 2 0.7, 1.4 2, 1 3.4 Z M-0.6 1 C -2.4 -1.2, -5 -1.6, -5.6 0.6 C -6.2 2.6, -4 3.6, -2.8 2.4 C -3.8 2.2, -4 1, -3 0.8 C -2 0.7, -1.4 2, -1 3.4 Z M-3.2 3.6 H 3.2 V 4.8 H -3.2 Z M-0.9 4.8 H 0.9 L 0.5 7 H -0.5 Z';
 
 function ornamentSVG({ shape, colour, pattern }, { body = false } = {}) {
   const id = `orn${++ornamentCount}`;
   const c = ORNAMENT_COLOURS[colour];
-  const glass = `var(${c.glass})`, ink = `var(${c.pattern})`;
+  const novelty = shape in NOVELTY_SHINE;
+  // The plain gingerbread man is a biscuit; with a pattern he takes the chosen colour
+  const glass = shape === 'gingerbread' && pattern === 'plain' ? 'var(--gingerbread)' : `var(${c.glass})`, ink = `var(${c.pattern})`;
   const cy = ORNAMENT_CENTRE[shape];
   let motif = '';
-  if (pattern === 'stripes') {
+  if (shape === 'eiffel') {
+    // patterns don't apply to the tower
+  } else if (pattern === 'stripes') {
     for (let y = 26; y <= 72; y += 5) motif += `<rect x="0" y="${y}" width="40" height="1.3"/>`;
   } else if (pattern === 'dots') {
     for (let y = 28, row = 0; y <= 72; y += 6.5, row++) {
@@ -3422,7 +3469,8 @@ function ornamentSVG({ shape, colour, pattern }, { body = false } = {}) {
     motif = `<path transform="translate(20 ${cy}) scale(1.15)" d="${FLEUR}"/>`;
   }
   const bodyShape = ORNAMENT_BODIES[shape];
-  return `<svg viewBox="${body ? '0 16 40 58' : '0 0 40 74'}" aria-hidden="true" focusable="false">
+  const shine = NOVELTY_SHINE[shape];
+  return `<svg viewBox="${body ? '0 16 40 58' : '0 0 40 74'}" aria-hidden="true" focusable="false" style="--h-wall: ${glass}">
   <defs>
     <radialGradient id="${id}g" cx="0.36" cy="0.3" r="0.78">
       <stop offset="0" style="stop-color: color-mix(in srgb, ${glass} 55%, white)"/>
@@ -3443,14 +3491,18 @@ function ornamentSVG({ shape, colour, pattern }, { body = false } = {}) {
       <stop offset="1" style="stop-color: var(--brass-dark)"/>
     </linearGradient>
     <clipPath id="${id}c">${bodyShape}</clipPath>
+    <clipPath id="${id}p">${ORNAMENT_PATTERN_AREA[shape] || bodyShape}</clipPath>
   </defs>
   ${body ? '' : '<line x1="20" y1="0" x2="20" y2="13" style="stroke: var(--thread)" stroke-width="0.6"/>'}
   <ellipse cx="20" cy="16.4" rx="2.2" ry="2.6" fill="none" style="stroke: var(--brass-light)" stroke-width="0.9"/>
   <g style="fill: url(#${id}g)">${bodyShape}</g>
-  <g clip-path="url(#${id}c)" style="fill: ${ink}" opacity="${c.ink}">${motif}</g>
+  <g clip-path="url(#${id}p)" style="fill: ${ink}" opacity="${c.ink}">${motif}</g>
+  ${novelty ? noveltyDetails(shape, { pattern, colour }) : ''}
   <rect class="ornament__warm" x="0" y="22" width="40" height="52" clip-path="url(#${id}c)" style="fill: url(#${id}w)"/>
-  <g fill="none" style="stroke: var(--glass-rim)" stroke-width="1.2">${bodyShape}</g>
-  <ellipse cx="${shape === 'star' ? 16 : 14}" cy="${cy - (shape === 'star' ? 4 : 8)}" rx="3.2" ry="4.5" transform="rotate(-28 ${shape === 'star' ? 16 : 14} ${cy - 8})" style="fill: url(#${id}h)"/>
+  <g fill="none" style="stroke: var(--glass-rim)" stroke-width="${novelty ? 0.9 : 1.2}">${bodyShape}</g>
+  ${novelty
+    ? `<ellipse cx="${shine[0]}" cy="${shine[1]}" rx="${shine[2]}" ry="${shine[3]}" clip-path="url(#${id}c)" style="fill: url(#${id}h)"/>`
+    : `<ellipse cx="${shape === 'star' ? 16 : 14}" cy="${cy - (shape === 'star' ? 4 : 8)}" rx="3.2" ry="4.5" transform="rotate(-28 ${shape === 'star' ? 16 : 14} ${cy - 8})" style="fill: url(#${id}h)"/>`}
   <rect x="16.4" y="18.6" width="7.2" height="${shape === 'star' ? 7 : 7.6}" rx="1.2" style="fill: url(#${id}b)"/>
   <rect x="16.4" y="20.6" width="7.2" height="0.7" style="fill: var(--brass-dark)" opacity="0.6"/>
 </svg>`;
@@ -3652,7 +3704,7 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = kind === 'colour' ? `swatch swatch--${value}` : 'workshop__pick';
-      b.setAttribute('aria-label', kind === 'colour' ? ORNAMENT_COLOURS[value].label : kind === 'pattern' ? PATTERN_LABELS[value] : value);
+      b.setAttribute('aria-label', kind === 'colour' ? ORNAMENT_COLOURS[value].label : kind === 'pattern' ? PATTERN_LABELS[value] : SHAPE_LABELS[value] || value);
       b.addEventListener('click', () => { choice[kind] = value; render(); });
       g.el.append(b);
       return b;
@@ -3663,7 +3715,10 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
     Object.entries(groups).forEach(([kind, g]) => g.buttons.forEach((b, i) => {
       b.setAttribute('aria-pressed', String(choice[kind] === g.values[i]));
       if (kind === 'shape') b.innerHTML = ornamentSVG({ ...choice, shape: g.values[i], pattern: 'plain' }, { body: true });
-      if (kind === 'pattern') b.innerHTML = ornamentSVG({ ...choice, shape: 'ball', pattern: g.values[i] }, { body: true });
+      if (kind === 'pattern') {
+        b.innerHTML = ornamentSVG({ ...choice, shape: 'ball', pattern: g.values[i] }, { body: true });
+        b.disabled = choice.shape === 'eiffel';             // the tower has no pattern
+      }
     }));
   }
 
