@@ -34,6 +34,16 @@
   --bract-vein: #6e1018;
   --star-glow: rgb(255 200 120 / 0.55);   /* the warm glow behind the star waiting on the floor */
   --star-glow-soft: rgb(255 200 120 / 0.2);
+  /* The ornaments (day 10): glass colours, the brass cap, the colour of a pattern */
+  --ornament-red: #7d1b24;
+  --ornament-cream: #efe3cf;
+  --ornament-plum: #5a2a52;
+  --ornament-gold: #b08a45;
+  --brass-light: #d8b56a;
+  --brass-dark: #7a5a26;
+  --glass-shine: rgb(255 255 255 / 0.75);
+  --glass-rim: rgb(20 8 14 / 0.45);
+  --thread: rgb(232 214 180 / 0.8);
 
   /* The bookseller's note */
   --paper: #f3ead6;
@@ -1992,7 +2002,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .star-halo.is-near { opacity: 1; }
 
 /* The hint by the star, handwritten (day 9, until the star is on the tree) */
-.star-hint {
+.star-hint,
+.gift-hint {
   position: absolute;
   z-index: 2;                     /* over every layer of the room: the cat, her cushion, the plants, the star */
   max-width: 18%;                 /* of the scene: two short lines */
@@ -2011,7 +2022,170 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   animation: fade-in 1s var(--ease) 3.2s backwards;
   transition: opacity 0.6s var(--ease);
 }
-.star-hint.is-gone { opacity: 0; }
+.star-hint.is-gone,
+.gift-hint.is-gone { opacity: 0; }
+.gift-hint { animation-delay: 2s; }
+
+/* ---------- The ornaments (day 10+) ----------
+   Each ornament is one inline SVG: the thread, the wire loop, the brass cap and the glass body.
+   Its top-left sits so the top of the thread is on the hook: it swings around that point. */
+.ornament {
+  position: absolute;
+  width: 1.7%;                    /* of the scene */
+  height: auto;
+  translate: -50% 0;
+  transform-origin: 50% 0;        /* swings from the hook */
+  overflow: visible;
+  cursor: grab;
+  touch-action: none;             /* dragging it never scrolls the panorama */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ornament.is-dragging {
+  z-index: 3;                     /* over the star and the hints while it travels */
+  cursor: grabbing;
+  filter: drop-shadow(0 4px 6px var(--paper-shadow));
+}
+.ornament.is-floating {
+  z-index: 2;
+  animation: ornament-float 2.4s ease-in-out infinite alternate;
+}
+@keyframes ornament-float {
+  from { translate: -50% 0;    filter: drop-shadow(0 0 2px var(--star-glow-soft)); }
+  to   { translate: -50% -14%; filter: drop-shadow(0 0 10px var(--star-glow)); }
+}
+.ornament.is-leaving {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease);
+}
+.ornament.is-arriving { animation: fade-in 0.5s var(--ease) backwards; }
+
+/* A free hook near the dragged ornament: a faint warm light */
+.hook-glow {
+  position: absolute;
+  width: 3.2%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--lamp-core) 0%, var(--lamp-mid) 40%, transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s var(--ease);
+}
+.hook-glow.is-on { opacity: 1; }
+
+/* Opening a present: tiny warm sparks rising from the box */
+.gift-spark {
+  position: absolute;
+  width: 0.35%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--cream) 0%, var(--lamp-core) 45%, transparent 72%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* The workshop card: centred on desktop, a bottom sheet on phones */
+.note.workshop {
+  left: 50%;
+  top: 50%;
+  bottom: auto;
+  z-index: 6;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 26px 26px 22px;
+  translate: -50% -50%;
+  rotate: -0.6deg;
+  animation: fade-in 0.35s var(--ease) backwards;
+}
+.workshop__title { padding-right: 44px; }   /* room for the ✕ */
+.workshop__maker {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 4px 18px;
+  margin-top: 10px;
+}
+.workshop__preview {
+  display: grid;
+  place-items: center;
+  align-self: center;
+}
+.workshop__preview svg { width: 120px; height: auto; overflow: visible; }
+.workshop__options { min-width: 0; }
+.workshop__label {
+  margin-top: 8px;
+  font-style: italic;
+  font-size: 0.9375rem;
+  color: var(--ink-70);
+}
+.workshop__label:first-child { margin-top: 0; }
+.workshop__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 2px -6px 0;
+}
+.workshop__pick {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease);
+}
+.workshop__pick svg { width: 30px; height: 34px; overflow: visible; }
+.workshop__pick:hover { background: var(--ink-30); }
+.workshop__pick[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.workshop__pick:focus-visible { outline: 1.5px solid var(--ink-70); outline-offset: -1px; }
+.workshop .swatch--red   { --swatch: var(--ornament-red); }
+.workshop .swatch--cream { --swatch: var(--ornament-cream); }
+.workshop .swatch--plum  { --swatch: var(--ornament-plum); }
+.workshop .swatch--gold  { --swatch: var(--ornament-gold); }
+.workshop__hang {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: 16px;
+  min-height: 44px;
+  padding: 6px 18px;
+  border: 1px solid var(--ink);
+  background: none;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.125rem;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.workshop__hang:hover { background: var(--ink); color: var(--paper); }
+.workshop__hang:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.workshop__maker[hidden],
+.workshop__full[hidden] { display: none; }
+
+@media (max-width: 639px) {
+  .note.workshop {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    max-height: 88dvh;
+    padding: 24px 20px calc(18px + env(safe-area-inset-bottom));
+    translate: none;
+    rotate: none;
+    animation: sheet-in 0.35s var(--ease) backwards;
+  }
+  .workshop__maker { grid-template-columns: 1fr; }
+  .workshop__preview svg { width: 96px; }
+  .workshop__hang { justify-self: stretch; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   /* no sweep: the tree's lights simply fade in (script.js) */

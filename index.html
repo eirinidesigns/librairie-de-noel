@@ -205,6 +205,26 @@
     <p class="note__text">not yet… come back tomorrow.</p>
   </aside>
 
+  <!-- ============ THE ORNAMENT WORKSHOP (day 10+) ============
+       Opens from a present under the tree. The options and the preview are filled in by script.js. -->
+  <aside class="note workshop" id="workshop" role="dialog" aria-labelledby="workshopTitle" hidden>
+    <button class="note__close" id="workshopClose" type="button" aria-label="Close">✕</button>
+    <h2 class="note__title workshop__title" id="workshopTitle">make an ornament</h2>
+    <div class="workshop__maker" id="workshopMaker">
+      <div class="workshop__preview" id="workshopPreview" aria-hidden="true"></div>
+      <div class="workshop__options">
+        <p class="workshop__label" id="shapeLabel">shape</p>
+        <div class="workshop__row" id="shapeOptions" role="group" aria-labelledby="shapeLabel"></div>
+        <p class="workshop__label" id="colourLabel">colour</p>
+        <div class="workshop__row" id="colourOptions" role="group" aria-labelledby="colourLabel"></div>
+        <p class="workshop__label" id="patternLabel">pattern</p>
+        <div class="workshop__row" id="patternOptions" role="group" aria-labelledby="patternLabel"></div>
+      </div>
+      <button class="workshop__hang" id="workshopHang" type="button">hang it on the tree</button>
+    </div>
+    <p class="note__text workshop__full" id="workshopFull" hidden>the tree is full — what a tree!</p>
+  </aside>
+
   <!-- ============ THE GLOBE (day 8+) ============
        A postcard after the globe stops: a Christmas tradition from somewhere. Filled and placed by script.js. -->
   <aside class="note globe-card" id="globeCard" role="group" aria-labelledby="globePlace" hidden>

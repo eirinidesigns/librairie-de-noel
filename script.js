@@ -124,9 +124,9 @@ const DAYS = [
   { day: 9,  layer: 'tree-base', with: ['gifts'], also: ['tree-glow-a', 'tree-glow-b', 'tree-glow-c'], interaction: 'tree-star',
     title: 'The tree',
     text: 'The tree arrived this morning, a real fir nearly up to the top shelves. It only needs its star: it’s lying on the floor, waiting for you. And no peeking at the presents.' },
-  { day: 10, layer: null, interaction: 'unwrap-parcels',
-    title: 'Parcels to unwrap',
-    text: 'The parcels under the tree have names on them. One of them is yours.' },
+  { day: 10, layer: null, interaction: 'ornaments',
+    title: 'Make it yours',
+    text: 'The presents under the tree aren’t for sale, they’re for decorating. Open one and make an ornament for the tree. Or ten.' },
   // Day 11 is free since the garland moved to day 8 (placeholder until it gets its own thing)
   { day: 11, layer: null,
     title: 'Snow on the rooftops',
@@ -3030,6 +3030,27 @@ const STAR_KEY = 'librairie-de-noel:star-placed';
 const GIFTS_ALPHA = 0.3;
 let onTree = () => false;                                      // the record player and the bulbs behind ask this
 
+// A handwritten hint in the room, centred on something. On phones the panorama shows
+// only part of the room: the hint slides sideways (--nudge) to stay on screen.
+function keepHintOnScreen(hint) {
+  const stage = document.getElementById('stage');
+  const keepOnScreen = () => {
+    if (!hint.isConnected) return;
+    hint.style.setProperty('--nudge', '0px');
+    const r = hint.getBoundingClientRect();
+    const view = stage.getBoundingClientRect();
+    const left = Math.max(view.left, 0) + 8, right = Math.min(view.right, window.innerWidth) - 8;
+    const nudge = r.left < left ? left - r.left : r.right > right ? right - r.right : 0;
+    hint.style.setProperty('--nudge', `${nudge}px`);
+  };
+  let queued = false;
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; keepOnScreen(); }); } };
+  stage.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue);
+  document.fonts.ready.then(queue);
+  queue();
+}
+
 function setupTree(currentDay) {
   if (currentDay < 9) return;
   const scene = document.getElementById('scene');
@@ -3096,22 +3117,7 @@ function setupTree(currentDay) {
     hint.textContent = 'the tree is waiting\nfor its star';   // two short lines
     placeInScene(hint, { x: STAR_REST.x + STAR.w / 2, y: STAR_REST.y - 1 });   // its bottom: ~1% above the star's top
     star.after(hint);
-    const stage = document.getElementById('stage');
-    const keepOnScreen = () => {
-      if (!hint.isConnected) return;
-      hint.style.setProperty('--nudge', '0px');
-      const r = hint.getBoundingClientRect();
-      const view = stage.getBoundingClientRect();
-      const left = Math.max(view.left, 0) + 8, right = Math.min(view.right, window.innerWidth) - 8;
-      const nudge = r.left < left ? left - r.left : r.right > right ? right - r.right : 0;
-      hint.style.setProperty('--nudge', `${nudge}px`);
-    };
-    let queued = false;
-    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; keepOnScreen(); }); } };
-    stage.addEventListener('scroll', queue, { passive: true });
-    window.addEventListener('resize', queue);
-    document.fonts.ready.then(queue);
-    queue();
+    keepHintOnScreen(hint);
   }
 
   // For keyboards and screen readers: a real (hidden) button
@@ -3273,33 +3279,38 @@ function setupTree(currentDay) {
     });
   }
 
-  // --- The parcels (day 9 only): a shake, a jingle, a slip ---
-  if (currentDay !== 9 || !gifts) return;
-  const slip = document.getElementById('giftSlip');
-  const over = e => !e.target.closest('button, a, .note, .tree-star') && hitGifts(e.clientX, e.clientY);
+  // --- The parcels: day 9 a shake, a jingle and a slip (not yet); from day 10 they open (10o) ---
+  if (!gifts) return;
+  const over = e => !e.target.closest('button, a, .note, .tree-star, .ornament') && hitGifts(e.clientX, e.clientY);
   inner.addEventListener('pointermove', e => inner.classList.toggle('is-over-gifts', over(e)));
   inner.addEventListener('click', e => { if (over(e)) tryGifts(); });
 
   const giftsButton = document.createElement('button');
   giftsButton.type = 'button';
   giftsButton.className = 'visually-hidden gifts-try';
-  giftsButton.textContent = 'Peek at the parcels under the tree';
+  giftsButton.textContent = currentDay === 9 ? 'Peek at the parcels under the tree' : 'Open a present under the tree';
   giftsButton.addEventListener('click', () => tryGifts());
   inner.append(giftsButton);
 
   let shaking = null;
+  function shakeGifts() {
+    if (reduceMotion || shaking) return;
+    gifts.style.transformOrigin = '50% 100%';
+    shaking = gifts.animate([
+      { rotate: '0deg' }, { rotate: '-1.5deg' }, { rotate: '1.5deg' },
+      { rotate: '-1deg' }, { rotate: '0.6deg' }, { rotate: '0deg' },
+    ], { duration: 500, easing: 'ease-in-out' });
+    shaking.onfinish = () => { shaking = null; };
+  }
+  const workshop = currentDay >= 10 ? setupOrnaments(currentDay, { gifts, lights, star }) : null;
   function tryGifts() {
-    if (!reduceMotion && !shaking) {
-      gifts.style.transformOrigin = '50% 100%';
-      shaking = gifts.animate([
-        { rotate: '0deg' }, { rotate: '-1.5deg' }, { rotate: '1.5deg' },
-        { rotate: '-1deg' }, { rotate: '0.6deg' }, { rotate: '0deg' },
-      ], { duration: 500, easing: 'ease-in-out' });
-      shaking.onfinish = () => { shaking = null; };
-    }
+    shakeGifts();
+    if (workshop) { workshop.openGift(); return; }
     jingleSound();
     openSlip();
   }
+  if (workshop) return;                                // no "not yet" slip from day 10
+  const slip = document.getElementById('giftSlip');
 
   // A soft jingle: a few little bells, close together
   function jingleSound() {
@@ -3346,6 +3357,432 @@ function setupTree(currentDay) {
     if (slip.hidden || slip.contains(e.target) || over(e)) return;
     closeSlip();
   });
+}
+
+
+/* ---------- 10o. The ornament workshop (from day 10) ----------
+   Open a present under the tree: a shake, a soft pop, a few warm sparks, then the
+   workshop card. Choose a shape, a colour and a pattern (a live preview shows it),
+   then "hang it on the tree": the ornament floats by the presents, and you drag it
+   onto one of the tree's 14 hooks (a free hook nearby glows). It snaps on and swings.
+   Drag a hung ornament off the tree to take it down. Saved for the next visits. */
+
+const ORNAMENT_KEY = 'librairie-de-noel:ornaments';
+const ORNAMENT_W = 1.7;                                   // % of the scene width
+const ORNAMENT_SNAP = 5;                                  // % of the scene width: close enough to a hook
+const ORNAMENT_FLOAT = { x: 46.6, y: 75.5 };              // where a new one waits: on the floor, right of the presents
+const ORNAMENT_HOOKS = [                                  // where each loop hangs (% of the scene)
+  [31.54, 33.47], [27.90, 39.55], [34.70, 40.42], [30.33, 46.94], [25.72, 53.03], [36.88, 52.16], [32.27, 57.37],
+  [24.51, 63.02], [39.31, 61.28], [27.90, 70.41], [34.21, 70.41], [39.55, 73.02], [22.81, 77.36], [31.06, 77.36],
+];
+const ORNAMENT_SHAPES = ['ball', 'drop', 'star', 'bell'];
+const ORNAMENT_COLOURS = {                                // the glass, and the colour its pattern is drawn in
+  red:   { glass: '--ornament-red',   label: 'deep red',     pattern: '--ornament-cream' },
+  cream: { glass: '--ornament-cream', label: 'pearl cream',  pattern: '--ornament-red' },
+  plum:  { glass: '--ornament-plum',  label: 'plum velvet',  pattern: '--ornament-cream' },
+  gold:  { glass: '--ornament-gold',  label: 'antique gold', pattern: '--ornament-red' },
+};
+const ORNAMENT_PATTERNS = ['plain', 'stripes', 'dots', 'snowflake', 'fleur'];
+const PATTERN_LABELS = { plain: 'plain', stripes: 'thin stripes', dots: 'dots', snowflake: 'snowflake', fleur: 'fleur-de-lis' };
+
+// The saved ornaments: [{ hook, shape, colour, pattern }]. Kept small and separate,
+// so other parts (the gift link) can read and write them too.
+function getOrnaments() {
+  try {
+    const list = JSON.parse(localStorage.getItem(ORNAMENT_KEY) || '[]');
+    return Array.isArray(list) ? list.filter(o => o && Number.isInteger(o.hook) && o.hook >= 0 && o.hook < ORNAMENT_HOOKS.length
+      && ORNAMENT_SHAPES.includes(o.shape) && o.colour in ORNAMENT_COLOURS && ORNAMENT_PATTERNS.includes(o.pattern)) : [];
+  } catch { return []; }
+}
+function setOrnaments(list) {
+  try { localStorage.setItem(ORNAMENT_KEY, JSON.stringify(list.map(({ hook, shape, colour, pattern }) => ({ hook, shape, colour, pattern })))); }
+  catch { /* no storage: they stay for this visit */ }
+}
+
+// One ornament as SVG markup. viewBox 40 × 74: thread 0–12, wire loop, brass cap, glass body.
+// body: true = just the cap and the glass (for the small option buttons).
+let ornamentCount = 0;
+const ORNAMENT_BODIES = {
+  ball: '<circle cx="20" cy="45" r="17"/>',
+  drop: '<path d="M20 26 C 30 26, 36 36, 34 46 C 32 56, 24 63, 20 72 C 16 63, 8 56, 6 46 C 4 36, 10 26, 20 26 Z"/>',
+  star: '<path d="M20 25 L 25.3 37.8 L 38.8 38.9 L 28.5 47.8 L 31.6 61 L 20 53.9 L 8.4 61 L 11.5 47.8 L 1.2 38.9 L 14.7 37.8 Z"/>',
+  bell: '<path d="M20 26 C 11 26, 9.5 35, 9.5 45 C 9.5 53, 6.5 57, 3 61 L 37 61 C 33.5 57, 30.5 53, 30.5 45 C 30.5 35, 29 26, 20 26 Z"/>',
+};
+const ORNAMENT_CENTRE = { ball: 45, drop: 45, star: 45, bell: 46 };
+const FLEUR = 'M0 -7 C 2 -4.5, 2.4 -2.4, 0 0.6 C -2.4 -2.4, -2 -4.5, 0 -7 Z M0.6 1 C 2.4 -1.2, 5 -1.6, 5.6 0.6 C 6.2 2.6, 4 3.6, 2.8 2.4 C 3.8 2.2, 4 1, 3 0.8 C 2 0.7, 1.4 2, 1 3.4 Z M-0.6 1 C -2.4 -1.2, -5 -1.6, -5.6 0.6 C -6.2 2.6, -4 3.6, -2.8 2.4 C -3.8 2.2, -4 1, -3 0.8 C -2 0.7, -1.4 2, -1 3.4 Z M-3.2 3.6 H 3.2 V 4.8 H -3.2 Z M-0.9 4.8 H 0.9 L 0.5 7 H -0.5 Z';
+
+function ornamentSVG({ shape, colour, pattern }, { body = false } = {}) {
+  const id = `orn${++ornamentCount}`;
+  const c = ORNAMENT_COLOURS[colour];
+  const glass = `var(${c.glass})`, ink = `var(${c.pattern})`;
+  const cy = ORNAMENT_CENTRE[shape];
+  let motif = '';
+  if (pattern === 'stripes') {
+    for (let y = 26; y <= 72; y += 5) motif += `<rect x="0" y="${y}" width="40" height="1.3"/>`;
+  } else if (pattern === 'dots') {
+    for (let y = 28, row = 0; y <= 72; y += 6.5, row++) {
+      for (let x = row % 2 ? 6 : 2.5; x <= 40; x += 7) motif += `<circle cx="${x}" cy="${y}" r="1.35"/>`;
+    }
+  } else if (pattern === 'snowflake') {
+    let arms = '';
+    for (let a = 0; a < 6; a++) arms += `<g transform="rotate(${a * 60})"><path d="M0 0 V -9 M0 -5.5 L -2.6 -8 M0 -5.5 L 2.6 -8 M0 -2.6 L -1.6 -4.2 M0 -2.6 L 1.6 -4.2"/></g>`;
+    motif = `<g transform="translate(20 ${cy})" fill="none" stroke-width="1.1" stroke-linecap="round" style="stroke: ${ink}">${arms}</g>`;
+  } else if (pattern === 'fleur') {
+    motif = `<path transform="translate(20 ${cy}) scale(1.15)" d="${FLEUR}"/>`;
+  }
+  const bodyShape = ORNAMENT_BODIES[shape];
+  return `<svg viewBox="${body ? '0 16 40 58' : '0 0 40 74'}" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="${id}g" cx="0.36" cy="0.3" r="0.78">
+      <stop offset="0" style="stop-color: color-mix(in srgb, ${glass} 55%, white)"/>
+      <stop offset="0.45" style="stop-color: ${glass}"/>
+      <stop offset="1" style="stop-color: color-mix(in srgb, ${glass} 55%, black)"/>
+    </radialGradient>
+    <radialGradient id="${id}h" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" style="stop-color: var(--glass-shine)"/>
+      <stop offset="1" style="stop-color: white; stop-opacity: 0"/>
+    </radialGradient>
+    <linearGradient id="${id}b" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" style="stop-color: var(--brass-dark)"/>
+      <stop offset="0.45" style="stop-color: var(--brass-light)"/>
+      <stop offset="1" style="stop-color: var(--brass-dark)"/>
+    </linearGradient>
+    <clipPath id="${id}c">${bodyShape}</clipPath>
+  </defs>
+  ${body ? '' : '<line x1="20" y1="0" x2="20" y2="13" style="stroke: var(--thread)" stroke-width="0.6"/>'}
+  <ellipse cx="20" cy="16.4" rx="2.2" ry="2.6" fill="none" style="stroke: var(--brass-light)" stroke-width="0.9"/>
+  <g style="fill: url(#${id}g)">${bodyShape}</g>
+  <g clip-path="url(#${id}c)" style="fill: ${ink}" opacity="0.85">${motif}</g>
+  <g fill="none" style="stroke: var(--glass-rim)" stroke-width="1">${bodyShape}</g>
+  <ellipse cx="${shape === 'star' ? 16 : 13.5}" cy="${cy - (shape === 'star' ? 4 : 8)}" rx="4.6" ry="6.4" transform="rotate(-28 ${shape === 'star' ? 16 : 13.5} ${cy - 8})" style="fill: url(#${id}h)"/>
+  <rect x="16.4" y="18.6" width="7.2" height="${shape === 'star' ? 7 : 7.6}" rx="1.2" style="fill: url(#${id}b)"/>
+  <rect x="16.4" y="20.6" width="7.2" height="0.7" style="fill: var(--brass-dark)" opacity="0.6"/>
+</svg>`;
+}
+
+function setupOrnaments(currentDay, { gifts, lights, star }) {
+  const scene = document.getElementById('scene');
+  const inner = scene.querySelector('.scene__inner');
+  const stage = document.getElementById('stage');
+  const card = document.getElementById('workshop');
+  const maker = document.getElementById('workshopMaker');
+  const full = document.getElementById('workshopFull');
+  const preview = document.getElementById('workshopPreview');
+  const hangButton = document.getElementById('workshopHang');
+
+  // The ornaments sit over the tree's lights and under the star (and the presents)
+  const layer = document.createElement('div');
+  layer.className = 'ornaments';
+  lights.after(layer);
+  const hookGlow = document.createElement('div');
+  hookGlow.className = 'hook-glow';
+  hookGlow.setAttribute('aria-hidden', 'true');
+  layer.append(hookGlow);
+
+  const hung = [];                                        // { el, hook, shape, colour, pattern }
+  let floating = null;                                    // the new one, waiting by the presents
+  const save = () => setOrnaments(hung);
+  const freeHooks = except => ORNAMENT_HOOKS.map((_, i) => i).filter(i => i === except || !hung.some(o => o.hook === i));
+
+  // An ornament element at a point (its loop, in % of the scene)
+  function make(o) {
+    const el = document.createElement('div');
+    el.className = 'ornament';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = ornamentSVG(o);
+    el.firstElementChild.style.display = 'block';
+    el.firstElementChild.style.width = '100%';
+    el.firstElementChild.style.height = 'auto';
+    layer.append(el);
+    const item = { ...o, el };
+    attachDrag(item);
+    return item;
+  }
+  function putAt(item, x, y) {
+    item.el.style.left = `${x}%`;
+    item.el.style.top = `${y}%`;
+  }
+
+  // The ones already made (earlier visits)
+  getOrnaments().forEach(o => {
+    if (hung.some(h => h.hook === o.hook)) return;
+    const item = make(o);
+    putAt(item, ...ORNAMENT_HOOKS[o.hook]);
+    hung.push(item);
+  });
+
+  // --- Swinging: a damped pendulum around the hook ---
+  function swing(item, size = 1) {
+    if (reduceMotion || !item.el.isConnected) return;
+    const a = 9 * size;
+    item.el.getAnimations().forEach(an => { if (an.id === 'swing') an.cancel(); });
+    const an = item.el.animate([
+      { rotate: '0deg' }, { rotate: `${a}deg` }, { rotate: `${-a * 0.62}deg` },
+      { rotate: `${a * 0.36}deg` }, { rotate: `${-a * 0.18}deg` }, { rotate: `${a * 0.07}deg` }, { rotate: '0deg' },
+    ], { duration: 1500 * Math.max(0.7, Math.min(size + 0.3, 1)), easing: 'ease-in-out' });
+    an.id = 'swing';
+  }
+  // Idle life: now and then one of them stirs
+  if (!reduceMotion) {
+    const idle = () => setTimeout(() => {
+      const still = hung.filter(o => !o.dragging);
+      if (still.length && !document.hidden) swing(still[Math.floor(Math.random() * still.length)], 0.22);
+      idle();
+    }, 8000 + Math.random() * 7000);
+    idle();
+  }
+
+  // --- Dragging (a new one, or one already on the tree) ---
+  const ratio = SCENE.height / SCENE.width;               // a % of the height, in widths
+  function nearestHook(x, y, except) {
+    let best = null, bestD = ORNAMENT_SNAP;
+    freeHooks(except).forEach(i => {
+      const [hx, hy] = ORNAMENT_HOOKS[i];
+      const d = Math.hypot(x - hx, (y - hy) * ratio);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    return best;
+  }
+
+  function attachDrag(item) {
+    const el = item.el;
+    let drag = null;
+    el.addEventListener('click', e => e.stopPropagation());   // its own: not the lights, not the presents
+    el.addEventListener('pointerdown', e => {
+      if (e.button > 0 || el.classList.contains('is-leaving')) return;
+      e.preventDefault();
+      e.stopPropagation();                                // not a wipe of the steam, not a pan
+      try { el.setPointerCapture(e.pointerId); } catch { /* fine */ }
+      const r = scene.getBoundingClientRect();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, r, moved: false,
+               ox: parseFloat(el.style.left), oy: parseFloat(el.style.top), last: [e.clientX, e.clientY], target: null };
+      item.drag = drag;
+    });
+    function follow(clientX, clientY) {
+      const r = scene.getBoundingClientRect();
+      const x = drag.ox + ((clientX - r.left) - (drag.x - drag.r.left)) / r.width * 100;
+      const y = drag.oy + ((clientY - r.top) - (drag.y - drag.r.top)) / r.height * 100;
+      putAt(item, x, y);
+      drag.target = nearestHook(x, y, item.hook);
+      hookGlow.classList.toggle('is-on', drag.target !== null);
+      if (drag.target !== null) placeInScene(hookGlow, { x: ORNAMENT_HOOKS[drag.target][0], y: ORNAMENT_HOOKS[drag.target][1] });
+      drag.last = [clientX, clientY];
+    }
+    item.follow = follow;
+    el.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;   // a click, so far
+        drag.moved = true;
+        item.dragging = true;
+        el.getAnimations().forEach(an => an.cancel());
+        el.classList.remove('is-floating');
+        el.classList.add('is-dragging');
+        showTree(el);
+      }
+      follow(e.clientX, e.clientY);
+    });
+    const drop = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      item.drag = null;
+      item.dragging = false;
+      el.classList.remove('is-dragging');
+      hookGlow.classList.remove('is-on');
+      if (!d.moved) {                                     // a click: a gentle swing
+        if (hung.includes(item)) swing(item, 0.6);
+        return;
+      }
+      if (e.type === 'pointerup' && d.target !== null) hang(item, d.target);
+      else if (hung.includes(item)) takeDown(item);
+      else floatBack(item);
+    };
+    el.addEventListener('pointerup', drop);
+    el.addEventListener('pointercancel', drop);
+  }
+  // While the panorama glides (phones), the dragged ornament stays under the finger
+  stage.addEventListener('scroll', () => {
+    [floating, ...hung].forEach(item => { if (item && item.drag && item.drag.moved) item.follow(...item.drag.last); });
+  });
+  // On a phone the tree can be off screen: when a drag starts, glide once to show it
+  function showTree(el) {
+    if (stage.scrollWidth <= stage.clientWidth * 1.05) return;
+    const r = scene.getBoundingClientRect();
+    const o = el.getBoundingClientRect();
+    const treeX = r.left + 31 / 100 * r.width;            // the middle of the hooks
+    if (treeX > stage.clientWidth * 0.3 && treeX < stage.clientWidth * 0.7) return;
+    const middle = (treeX + o.left + o.width / 2) / 2;
+    stage.scrollTo({ left: stage.scrollLeft + middle - stage.clientWidth / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+
+  function hang(item, hook) {
+    item.hook = hook;
+    putAt(item, ...ORNAMENT_HOOKS[hook]);
+    item.el.classList.remove('is-floating');
+    if (floating === item) floating = null;
+    if (!hung.includes(item)) hung.push(item);
+    save();
+    clinkSound();
+    swing(item, 1);
+  }
+  function takeDown(item) {
+    hung.splice(hung.indexOf(item), 1);
+    save();
+    item.el.classList.add('is-leaving');
+    setTimeout(() => item.el.remove(), reduceMotion ? 0 : 520);
+  }
+  function floatBack(item) {
+    if (reduceMotion) { putAt(item, ORNAMENT_FLOAT.x, ORNAMENT_FLOAT.y); item.el.classList.add('is-floating'); return; }
+    const from = { x: parseFloat(item.el.style.left), y: parseFloat(item.el.style.top) };
+    putAt(item, ORNAMENT_FLOAT.x, ORNAMENT_FLOAT.y);
+    const an = item.el.animate([
+      { left: `${from.x}%`, top: `${from.y}%` },
+      { left: `${ORNAMENT_FLOAT.x}%`, top: `${ORNAMENT_FLOAT.y}%` },
+    ], { duration: 550, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    an.onfinish = () => item.el.classList.add('is-floating');
+  }
+
+  // --- The workshop card ---
+  const choice = { shape: 'ball', colour: 'red', pattern: 'plain' };
+  const groups = {
+    shape:   { el: document.getElementById('shapeOptions'),   values: ORNAMENT_SHAPES },
+    colour:  { el: document.getElementById('colourOptions'),  values: Object.keys(ORNAMENT_COLOURS) },
+    pattern: { el: document.getElementById('patternOptions'), values: ORNAMENT_PATTERNS },
+  };
+  Object.entries(groups).forEach(([kind, g]) => {
+    g.buttons = g.values.map(value => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = kind === 'colour' ? `swatch swatch--${value}` : 'workshop__pick';
+      b.setAttribute('aria-label', kind === 'colour' ? ORNAMENT_COLOURS[value].label : kind === 'pattern' ? PATTERN_LABELS[value] : value);
+      b.addEventListener('click', () => { choice[kind] = value; render(); });
+      g.el.append(b);
+      return b;
+    });
+  });
+  function render() {
+    preview.innerHTML = ornamentSVG(choice, { body: true });
+    Object.entries(groups).forEach(([kind, g]) => g.buttons.forEach((b, i) => {
+      b.setAttribute('aria-pressed', String(choice[kind] === g.values[i]));
+      if (kind === 'shape') b.innerHTML = ornamentSVG({ ...choice, shape: g.values[i], pattern: 'plain' }, { body: true });
+      if (kind === 'pattern') b.innerHTML = ornamentSVG({ ...choice, shape: 'ball', pattern: g.values[i] }, { body: true });
+    }));
+  }
+
+  let cardFrom = null;
+  function openCard() {
+    cardFrom = document.activeElement;
+    const isFull = hung.length >= ORNAMENT_HOOKS.length;
+    maker.hidden = isFull;
+    full.hidden = !isFull;
+    render();
+    card.hidden = false;
+    (isFull ? document.getElementById('workshopClose') : hangButton).focus({ preventScroll: true });
+  }
+  function closeCard(restore = true) {
+    if (card.hidden) return;
+    card.hidden = true;
+    if (restore && cardFrom && document.contains(cardFrom)) cardFrom.focus({ preventScroll: true });
+  }
+  document.getElementById('workshopClose').addEventListener('click', () => closeCard());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+  document.addEventListener('pointerdown', e => {
+    if (card.hidden || card.contains(e.target)) return;
+    closeCard();
+  });
+
+  // "hang it on the tree": a new ornament waits by the presents, to be dragged up.
+  // From a keyboard (no pointer), it goes straight onto a free hook.
+  hangButton.addEventListener('click', e => {
+    const free = freeHooks();
+    if (!free.length) return;
+    closeCard(false);
+    if (floating) { floating.el.remove(); floating = null; }
+    const item = make({ ...choice, hook: -1 });
+    if (e.detail === 0) {
+      item.el.classList.add('is-arriving');
+      hang(item, free[Math.floor(Math.random() * free.length)]);
+      if (cardFrom && document.contains(cardFrom)) cardFrom.focus({ preventScroll: true });
+      return;
+    }
+    putAt(item, ORNAMENT_FLOAT.x, ORNAMENT_FLOAT.y);
+    item.el.classList.add('is-arriving', 'is-floating');
+    floating = item;
+  });
+
+  // --- Opening a present: a pop, a few sparks, then the card ---
+  let hint = null;
+  if (currentDay === 10 && !hung.length) {
+    hint = document.createElement('p');
+    hint.className = 'gift-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.textContent = 'something’s inside…';
+    placeInScene(hint, { x: 41.5, y: 80.2 });             // over the presents on the right
+    gifts.after(hint);
+    keepHintOnScreen(hint);
+  }
+  let opening = false;
+  function openGift() {
+    if (opening || !card.hidden) return;
+    opening = true;
+    if (hint) hint.classList.add('is-gone');
+    popSound();
+    sparks();
+    setTimeout(() => { opening = false; openCard(); }, reduceMotion ? 0 : 520);
+  }
+  function sparks() {
+    if (reduceMotion) return;
+    const box = { x: parseFloat(gifts.style.left), y: parseFloat(gifts.style.top), w: parseFloat(gifts.style.width) };
+    for (let i = 0; i < 7; i++) {
+      const s = document.createElement('span');
+      s.className = 'gift-spark';
+      placeInScene(s, { x: box.x + box.w * (0.45 + Math.random() * 0.5), y: box.y + 2 + Math.random() * 4 });
+      gifts.after(s);
+      const rise = 60 + Math.random() * 90, drift = (Math.random() - 0.5) * 40;
+      s.animate([
+        { transform: 'translate(0, 0) scale(0.6)', opacity: 0 },
+        { transform: `translate(${drift * 0.3}px, ${-rise * 0.3}px) scale(1)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(${drift}px, ${-rise}px) scale(0.4)`, opacity: 0 },
+      ], { duration: 900 + Math.random() * 500, delay: i * 50, easing: 'ease-out' }).onfinish = () => s.remove();
+    }
+  }
+
+  // A soft "pop" (a paper lid lifting) and a tiny "clink" (glass on a branch)
+  function popSound() {
+    airSound({ duration: 0.12, from: 700, to: 260, peak: 0.08, attack: 0.008 });
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx, t = ctx.currentTime;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, t);
+    osc.frequency.exponentialRampToValueAtTime(160, t + 0.09);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.06, t + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    osc.connect(gain).connect(out);
+    osc.start(t);
+    osc.stop(t + 0.14);
+  }
+  function clinkSound() {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx, t = ctx.currentTime;
+    [[3520, 0.022], [5280, 0.01]].forEach(([f, peak]) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(peak, t + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      osc.connect(gain).connect(out);
+      osc.start(t);
+      osc.stop(t + 0.5);
+    });
+  }
+
+  return { openGift };
 }
 
 
