@@ -3023,8 +3023,8 @@ function setupGlobe(currentDay) {
 
 const TREE = { x: 19.546, y: 23.331, w: 26.320, h: 73.853 };   // % of the scene (= LAYERS['tree-base'])
 const STAR = { x: 28.96, y: 16.3, w: 4.35, v: 22 };           // its home on the tree top (% of the scene)
-const STAR_FLOOR = { x: 42.5, y: 78.5, rotate: -18 };            // where it waits: just right of the parcels
-const STAR_FLOOR_PHONE = { x: 42.5, y: 78.5, rotate: -18 };      // phones: a little further back, clear of the calendar
+const STAR_FLOOR = { x: 39.7, y: 72.8, rotate: -18 };            // where it waits: just right of the parcels
+const STAR_FLOOR_PHONE = { x: 39.7, y: 72.8, rotate: -18 };      // phones: a little further back, clear of the calendar
 const STAR_SNAP = 6;                                           // % of the scene width: close enough to drop it
 const STAR_KEY = 'librairie-de-noel:star-placed';
 const GIFTS_ALPHA = 0.3;
