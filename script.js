@@ -66,8 +66,14 @@ const LAYERS = {
   'armchair-midnight': { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
   'armchair-mustard':  { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
   'armchair-plum':     { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
-  tree:         { x: 19.915, y: 18.15,  w: 26.165, h: 79.346, alt: 'A tall Christmas tree with warm lights, glass baubles and parcels wrapped in brown paper.' },
   recordplayer: { x: 1.592,  y: 55.981, w: 19.682, h: 44.159, v: 21, alt: 'An old record player with its lid open, on a wooden cabinet.' },
+  // The tree (day 9), in front of the record player: the fir with its bulbs unlit, then three
+  // groups of lit bulbs (hidden until the star is on top, see 10n), then the parcels underneath
+  'tree-base':   { x: 19.546, y: 23.331, w: 26.320, h: 73.853, v: 22, alt: 'A tall fir Christmas tree with glass baubles and strings of small bulbs.' },
+  'tree-glow-a': { x: 19.546, y: 23.331, w: 26.320, h: 73.853, v: 22, alt: '' },
+  'tree-glow-b': { x: 19.546, y: 23.331, w: 26.320, h: 73.853, v: 22, alt: '' },
+  'tree-glow-c': { x: 19.546, y: 23.331, w: 26.320, h: 73.853, v: 22, alt: '' },
+  gifts:         { x: 20.439, y: 79.312, w: 25.427, h: 18.011, v: 22, alt: 'Parcels wrapped in brown paper and string under the tree.' },
   phone:        { x: 13.315, y: 60.918, w: 7.143,  h: 12.239, alt: 'A brass and wood rotary telephone.' },
   cat:          { x: 45.846, y: 64.534, w: 8.463,  h: 7.371,  v: 21, alt: 'A ginger cat asleep on a cushion on the windowsill.' },
   // The two poinsettias stand in front of the cat (each one moves on its own, see 10l)
@@ -115,13 +121,12 @@ const DAYS = [
   { day: 8,  layer: 'garland-base', with: ['garland-glow-a', 'garland-glow-b', 'garland-glow-c'], interaction: 'globe',
     title: 'Around the world',
     text: 'Give the old globe on the shelf a spin and see where Christmas takes you tonight. And a pine garland now hangs over the window.' },
-  // Day 9 is free since the fairy lights moved to day 3 (placeholder until it gets its own thing)
-  { day: 9,  layer: null,
-    title: 'A quiet evening',
-    text: 'Nothing new tonight. Just the snow, the lamps and the fairy lights, and a good book by the window.' },
-  { day: 10, layer: 'tree',
+  { day: 9,  layer: 'tree-base', with: ['gifts'], also: ['tree-glow-a', 'tree-glow-b', 'tree-glow-c'], interaction: 'tree-star',
     title: 'The tree',
-    text: 'A real fir, nearly up to the top shelves, with parcels in brown paper waiting underneath.' },
+    text: 'The tree arrived this morning, a real fir nearly up to the top shelves. It only needs its star: it’s lying on the floor, waiting for you. And no peeking at the presents.' },
+  { day: 10, layer: null, interaction: 'unwrap-parcels',
+    title: 'Parcels to unwrap',
+    text: 'The parcels under the tree have names on them. One of them is yours.' },
   // Day 11 is free since the garland moved to day 8 (placeholder until it gets its own thing)
   { day: 11, layer: null,
     title: 'Snow on the rooftops',
@@ -131,9 +136,10 @@ const DAYS = [
     text: 'Brass and polished wood. It hasn’t rung in years. Not yet.' },
 
   // Days 13–21 are interactions we'll build later. For now: title and text only.
-  { day: 13, layer: null, interaction: 'unwrap-parcels',
-    title: 'Parcels to unwrap',
-    text: 'The parcels under the tree have names on them. One of them is yours.' },
+  // Day 13 is free since the parcels moved to day 10 (placeholder until it gets its own thing)
+  { day: 13, layer: null,
+    title: 'A quiet evening',
+    text: 'Nothing new tonight. Just the snow, the lamps and the tree, and a good book by the window.' },
   { day: 14, layer: null, interaction: 'book-of-day',
     title: 'The book of the day',
     text: 'From the pile beside the armchair, one book chosen just for tonight.' },
@@ -1555,7 +1561,7 @@ function setupFairyLights(currentDay) {
   // Every lit group blinks on its own clock (a 3.2s, b 4.1s, c 5.3s: style.css), each
   // from a random moment. A group that is arriving today starts after its arrival.
   const TWINKLE = { a: 3.2, b: 4.1, c: 5.3 };
-  const groups = ['lights-left', 'lights-right', 'garland-glow'].flatMap(side =>
+  const groups = ['lights-left', 'lights-right', 'garland-glow', 'tree-glow'].flatMap(side =>
     ['a', 'b', 'c'].map(g => ({ g, img: document.getElementById(`layer-${side}-${g}`) })))
     .filter(x => x.img);
   groups.forEach(({ g, img }) => {
@@ -1593,7 +1599,7 @@ function setupFairyLights(currentDay) {
 
   // Only clicks that didn't land on something of their own (the globe wins over the bulbs)
   const free = target => !target.closest('button, a, .fog, .note');
-  const onLights = e => !onGlobe(e.clientX, e.clientY) && (
+  const onLights = e => !onGlobe(e.clientX, e.clientY) && !onTree(e.clientX, e.clientY) && (
     (free(e.target) && hit(e.clientX, e.clientY)) ||
     (!e.target.closest('button, a, .note') && hitGarland(e.clientX, e.clientY)));
   inner.addEventListener('pointerdown', e => {                     // a garland bulb over the glass: not a wipe of the steam
@@ -2662,7 +2668,7 @@ function setupRecordPlayer(currentDay) {
   // Over it: the cursor is a pointer and it glows softly; a click is a press
   let onPlayer = () => false;
   img.decode().then(() => { onPlayer = pixelReader(img, 0, PLAYER_ALPHA); }).catch(() => {});
-  const over = e => !e.target.closest('button, a, .note') && onPlayer(e.clientX, e.clientY);
+  const over = e => !e.target.closest('button, a, .note') && !onTree(e.clientX, e.clientY) && onPlayer(e.clientX, e.clientY);   // the tree stands in front
   inner.addEventListener('pointerdown', e => { if (over(e)) e.stopPropagation(); }, true);
   inner.addEventListener('pointermove', e => {
     const on = over(e);
@@ -3005,6 +3011,328 @@ function setupGlobe(currentDay) {
 }
 
 
+/* ---------- 10n. The tree and its star (from day 9) ----------
+   The tree arrives with its bulbs unlit and its star lying on the floor by the
+   parcels, glowing softly. Drag the star (mouse or finger) up to the tree top:
+   near its home a faint light shows where it goes; let go there and it snaps on
+   with a little "ting", and the tree's lights come on from the top down. Let go
+   anywhere else and it glides back to the floor. Remembered for the visit; from
+   day 10 the star is simply on the tree. Keyboards: a hidden button does it all.
+   On day 9 only, the parcels can be tried: they shake, jingle, and a slip says
+   not yet. */
+
+const TREE = { x: 19.546, y: 23.331, w: 26.320, h: 73.853 };   // % of the scene (= LAYERS['tree-base'])
+const STAR = { x: 28.96, y: 16.3, w: 4.35, v: 22 };           // its home on the tree top (% of the scene)
+const STAR_FLOOR = { x: 46.5, y: 86, rotate: -18 };            // where it waits: just right of the parcels
+const STAR_FLOOR_PHONE = { x: 46.5, y: 77, rotate: -18 };      // phones: a little further back, clear of the calendar
+const STAR_SNAP = 6;                                           // % of the scene width: close enough to drop it
+const STAR_KEY = 'librairie-de-noel:star-placed';
+const GIFTS_ALPHA = 0.3;
+let onTree = () => false;                                      // the record player and the bulbs behind ask this
+
+function setupTree(currentDay) {
+  if (currentDay < 9) return;
+  const scene = document.getElementById('scene');
+  const inner = scene.querySelector('.scene__inner');
+  const base = document.getElementById('layer-tree-base');
+  const gifts = document.getElementById('layer-gifts');
+  if (!base) return;
+  const phone = window.matchMedia('(max-width: 639px)').matches;
+  const STAR_REST = phone ? STAR_FLOOR_PHONE : STAR_FLOOR;
+
+  // The lit bulbs go into one box over the tree, so the sweep can reveal them together
+  const lights = document.createElement('div');
+  lights.className = 'tree-lights';
+  lights.setAttribute('aria-hidden', 'true');
+  placeInScene(lights, TREE);
+  const glows = ['a', 'b', 'c'].map(g => document.getElementById(`layer-tree-glow-${g}`)).filter(Boolean);
+  base.after(lights);
+  glows.forEach(img => {
+    placeInScene(img, { x: 0, y: 0, w: 100, h: 100 });
+    lights.append(img);
+  });
+
+  // The tree and its parcels stand in front of what is behind them
+  let hitTree = () => false, hitGifts = () => false;
+  base.decode().then(() => { hitTree = pixelReader(base, 0, 0.3); }).catch(() => {});
+  if (gifts) gifts.decode().then(() => { hitGifts = pixelReader(gifts, 0, GIFTS_ALPHA); }).catch(() => {});
+  onTree = (x, y) => hitTree(x, y) || hitGifts(x, y);
+
+  // Has the star been placed already?
+  let placed = currentDay > 9;
+  if (!placed) {
+    try { placed = localStorage.getItem(STAR_KEY) === '1'; } catch { /* no storage: keep it for this visit */ }
+  }
+
+  // The star: sized and placed at its home; on the floor it is moved with translate
+  const star = document.createElement('img');
+  star.className = 'tree-star';
+  star.src = `assets/objects/star.webp?v=${STAR.v}`;
+  star.alt = 'A golden filigree star for the top of the tree.';
+  star.decoding = 'async';
+  star.draggable = false;
+  placeInScene(star, STAR);
+  const starH = STAR.w * (420 / 373) * (SCENE.width / SCENE.height);   // its height in % of the scene (373×420 picture)
+  const home = { x: STAR.x + STAR.w / 2, y: STAR.y + starH / 2 };     // its centre on the tree
+  // move = offset from home in % of the scene; translate wants % of the star's own size
+  const moveTo = (dx, dy) => { star.style.translate = `${dx / STAR.w * 100}% ${dy / starH * 100}%`; };
+  const floor = { dx: STAR_REST.x - STAR.x, dy: STAR_REST.y - STAR.y };
+  if (gifts) gifts.after(star); else lights.after(star);
+
+  // Where it goes: a faint light at the tree top
+  const halo = document.createElement('div');
+  halo.className = 'star-halo';
+  halo.setAttribute('aria-hidden', 'true');
+  placeInScene(halo, { x: home.x, y: home.y, w: STAR.w * 2.6 });
+  star.before(halo);
+
+  // Day 9: a handwritten hint by the star
+  let hint = null;
+  if (currentDay === 9 && !placed) {
+    hint = document.createElement('p');
+    hint.className = 'star-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.textContent = phone ? 'the tree is waiting for its star' : 'the tree is waiting\nfor its star';
+    placeInScene(hint, phone ? { x: STAR_REST.x - 6, y: STAR_REST.y - 2.6 }     // one line, between the cat and the star
+                             : { x: STAR_REST.x - 0.6, y: STAR_REST.y - 7.2 });  // just above it, clear of the parcels and the books
+    star.after(hint);
+  }
+
+  // For keyboards and screen readers: a real (hidden) button
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'visually-hidden tree-star-place';
+  button.textContent = 'Place the star on the tree';
+  inner.append(button);
+
+  if (placed) {
+    settle(false);
+  } else {
+    moveTo(floor.dx, floor.dy);
+    star.style.rotate = `${STAR_REST.rotate}deg`;
+    star.classList.add('is-waiting');
+    button.addEventListener('click', () => place());
+  }
+
+  // --- Dragging ---
+  let drag = null;
+  star.addEventListener('pointerdown', e => {
+    if (placed || e.button > 0) return;
+    e.preventDefault();
+    e.stopPropagation();                              // not a wipe of the steam, not a pan
+    try { star.setPointerCapture(e.pointerId); } catch { /* fine */ }
+    const r = scene.getBoundingClientRect();
+    const s = star.getBoundingClientRect();          // where it is now, even mid-glide (its centre doesn't care about the tilt)
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, r,
+             dx: (s.left + s.width / 2 - r.left) / r.width * 100 - home.x,
+             dy: (s.top + s.height / 2 - r.top) / r.height * 100 - home.y,
+             last: [e.clientX, e.clientY] };
+    star.classList.add('is-dragging');               // no glide from here on
+    showTreeTop();
+    star.style.translate = `${drag.dx / STAR.w * 100}% ${drag.dy / starH * 100}%`;   // stop a glide where it is
+    star.classList.remove('is-waiting');
+    star.style.rotate = '0deg';
+    if (hint) hint.classList.add('is-gone');
+  });
+  // Follow the pointer. Measured against the scene where it is now, so the star stays
+  // under the finger even while the panorama glides (phones, below)
+  function follow(clientX, clientY) {
+    const r = scene.getBoundingClientRect();
+    const dx = drag.dx + ((clientX - r.left) - (drag.x - drag.r.left)) / r.width * 100;
+    const dy = drag.dy + ((clientY - r.top) - (drag.y - drag.r.top)) / r.height * 100;
+    moveTo(dx, dy);
+    halo.classList.toggle('is-near', near(dx, dy));
+    drag.now = { dx, dy };
+    drag.last = [clientX, clientY];
+  }
+  star.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    follow(e.clientX, e.clientY);
+  });
+  // On a phone the tree top can be off screen: when a drag starts, the panorama
+  // glides once so the star and the tree top are both in view
+  const stage = document.getElementById('stage');
+  stage.addEventListener('scroll', () => { if (drag && drag.last) follow(...drag.last); });
+  function showTreeTop() {
+    if (stage.scrollWidth <= stage.clientWidth * 1.05) return;
+    const r = scene.getBoundingClientRect();
+    const s = star.getBoundingClientRect();
+    const homeX = r.left + home.x / 100 * r.width;
+    if (homeX > 24 && homeX < stage.clientWidth - 24) return;   // already in view
+    const middle = (homeX + s.left + s.width / 2) / 2;
+    stage.scrollTo({ left: stage.scrollLeft + middle - stage.clientWidth / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+  const drop = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const now = drag.now || { dx: drag.dx, dy: drag.dy };
+    drag = null;
+    star.classList.remove('is-dragging');
+    halo.classList.remove('is-near');
+    if (e.type === 'pointerup' && near(now.dx, now.dy)) place(now);
+    else back();
+  };
+  star.addEventListener('pointerup', drop);
+  star.addEventListener('pointercancel', drop);
+
+  // Near home? Distance between the star's centre and home, in % of the scene width
+  function near(dx, dy) {
+    const ratio = SCENE.height / SCENE.width;           // a % of the height, in widths
+    return Math.hypot(dx, dy * ratio) < STAR_SNAP;
+  }
+
+  // Back to the floor (a glide; at once with reduced motion)
+  function back() {
+    star.style.rotate = `${STAR_REST.rotate}deg`;
+    moveTo(floor.dx, floor.dy);
+    star.classList.add('is-waiting');
+    if (hint) hint.classList.remove('is-gone');
+  }
+
+  // On the tree: snap, a tiny bounce, a ting, then the lights from the top down
+  function place(from = floor) {
+    if (placed) return;
+    placed = true;
+    try { localStorage.setItem(STAR_KEY, '1'); } catch { /* fine: just this visit */ }
+    star.classList.remove('is-waiting');
+    star.classList.add('is-placed');
+    if (hint) hint.classList.add('is-gone');
+    if (document.activeElement === button) document.getElementById('stage').focus({ preventScroll: true });   // keep the keyboard in the room
+    button.remove();
+    star.style.transition = 'none';                     // the snap below does the moving
+    star.style.rotate = '0deg';
+    moveTo(0, 0);
+    if (!reduceMotion) {
+      const fx = `${from.dx / STAR.w * 100}% ${from.dy / starH * 100}%`;
+      star.animate([
+        { translate: fx, scale: 1 },
+        { translate: '0% 0%', scale: 1.08, offset: 0.6 },
+        { translate: '0% 0%', scale: 0.97, offset: 0.8 },
+        { translate: '0% 0%', scale: 1 },
+      ], { duration: from === floor ? 700 : 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
+    tingSound();
+    setTimeout(() => settle(true), reduceMotion ? 150 : 380);
+  }
+
+  // The tree lit (the fairy lights come on with it if they were off)
+  function settle(show) {
+    star.classList.add('is-placed');
+    star.classList.remove('is-waiting');
+    star.style.transition = 'none';
+    star.style.rotate = '0deg';
+    moveTo(0, 0);
+    button.remove();
+    const lightsSwitch = document.querySelector('.lights-switch');
+    if (show && lightsSwitch && lightsSwitch.getAttribute('aria-pressed') === 'false') lightsSwitch.click();
+    if (!show) {
+      lights.classList.add('is-lit', 'is-settled');
+      return;
+    }
+    if (reduceMotion) {
+      lights.classList.add('is-lit', 'is-settled');
+      lights.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+      return;
+    }
+    requestAnimationFrame(() => lights.classList.add('is-lit'));
+    lights.addEventListener('transitionend', () => lights.classList.add('is-settled'), { once: true });
+  }
+
+  // A soft "ting": two bell partials, fading slowly
+  function tingSound() {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    const t = ctx.currentTime;
+    [[1568, 0.05], [2352, 0.025], [3136, 0.012]].forEach(([f, peak]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+      osc.connect(gain).connect(out);
+      osc.start(t);
+      osc.stop(t + 1.5);
+    });
+  }
+
+  // --- The parcels (day 9 only): a shake, a jingle, a slip ---
+  if (currentDay !== 9 || !gifts) return;
+  const slip = document.getElementById('giftSlip');
+  const over = e => !e.target.closest('button, a, .note, .tree-star') && hitGifts(e.clientX, e.clientY);
+  inner.addEventListener('pointermove', e => inner.classList.toggle('is-over-gifts', over(e)));
+  inner.addEventListener('click', e => { if (over(e)) tryGifts(); });
+
+  const giftsButton = document.createElement('button');
+  giftsButton.type = 'button';
+  giftsButton.className = 'visually-hidden gifts-try';
+  giftsButton.textContent = 'Peek at the parcels under the tree';
+  giftsButton.addEventListener('click', () => tryGifts());
+  inner.append(giftsButton);
+
+  let shaking = null;
+  function tryGifts() {
+    if (!reduceMotion && !shaking) {
+      gifts.style.transformOrigin = '50% 100%';
+      shaking = gifts.animate([
+        { rotate: '0deg' }, { rotate: '-1.5deg' }, { rotate: '1.5deg' },
+        { rotate: '-1deg' }, { rotate: '0.6deg' }, { rotate: '0deg' },
+      ], { duration: 500, easing: 'ease-in-out' });
+      shaking.onfinish = () => { shaking = null; };
+    }
+    jingleSound();
+    openSlip();
+  }
+
+  // A soft jingle: a few little bells, close together
+  function jingleSound() {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    const t0 = ctx.currentTime;
+    [2637, 3136, 2794, 3520, 2960].forEach((f, i) => {
+      const t = t0 + i * 0.055 + Math.random() * 0.02;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.018, t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      osc.connect(gain).connect(out);
+      osc.start(t);
+      osc.stop(t + 0.4);
+    });
+  }
+
+  // The slip: above the parcels on desktop, centred under the title on phones
+  let slipFrom = null;
+  function openSlip() {
+    slipFrom = document.activeElement;
+    slip.hidden = false;
+    const r = gifts.getBoundingClientRect();
+    const w = slip.offsetWidth, h = slip.offsetHeight;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const left = vw < 640 ? (vw - w) / 2 : r.left + r.width / 2 - w / 2;
+    const top = vw < 640 ? 96 : r.top - h - 16;
+    slip.style.left = `${clamp(left, 16, vw - w - 16)}px`;
+    slip.style.top = `${clamp(top, 72, vh - h - 16)}px`;
+  }
+  function closeSlip() {
+    if (slip.hidden) return;
+    slip.hidden = true;
+    if (slip.contains(document.activeElement) && slipFrom) slipFrom.focus({ preventScroll: true });
+  }
+  document.getElementById('giftSlipClose').addEventListener('click', closeSlip);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSlip(); });
+  document.addEventListener('pointerdown', e => {
+    if (slip.hidden || slip.contains(e.target) || over(e)) return;
+    closeSlip();
+  });
+}
+
+
 /* ---------- 11. Start ---------- */
 
 const { day: currentDay, isPreview } = getCurrentDay();
@@ -3030,6 +3358,7 @@ setupCat(currentDay);              // Madeleine, the shop cat: pet her (day 6+)
 setupRecordPlayer(currentDay);     // drop the needle: five records (day 7+)
 setupPoinsettias(currentDay);      // two étoiles de Noël on the sill (day 7+)
 setupGlobe(currentDay);            // spin the globe: a Christmas tradition (day 8+)
+setupTree(currentDay);             // the tree waits for its star; parcels not to peek at (day 9+)
 setupSoundToggle();
 buildCalendar(currentDay);
 setupNote(currentDay);

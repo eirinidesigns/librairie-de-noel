@@ -32,6 +32,8 @@
   --sheen: rgb(255 255 255 / 0.1);        /* light turning on the vinyl */
   --bract: #b3202a;                       /* a poinsettia's red leaf */
   --bract-vein: #6e1018;
+  --star-glow: rgb(255 200 120 / 0.55);   /* the warm glow behind the star waiting on the floor */
+  --star-glow-soft: rgb(255 200 120 / 0.2);
 
   /* The bookseller's note */
   --paper: #f3ead6;
@@ -863,6 +865,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .note.fabric,
 .note.cat-slip,
 .note.star-slip,
+.note.gift-slip,
 .note.globe-card {
   left: auto;                     /* left / top are set by script.js */
   right: auto;
@@ -877,8 +880,10 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .note.wish-card.is-folding { pointer-events: none; }
 .note.cat-slip { width: 260px; rotate: 1.5deg; }
 .note.star-slip { width: 260px; rotate: -1deg; }
+.note.gift-slip { width: 240px; rotate: 1deg; }
 .note.cat-slip .note__text,
-.note.star-slip .note__text { margin-top: 0; padding-right: 44px; }   /* room for the ✕ */
+.note.star-slip .note__text,
+.note.gift-slip .note__text { margin-top: 0; padding-right: 44px; }   /* room for the ✕ */
 /* Room for the ✕ (top right) next to the handwritten title */
 .note.wish-card .note__title,
 .note.fabric .note__title { padding-right: 44px; }
@@ -1295,7 +1300,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .scene__inner.is-over-plant .fog,
 .scene__inner.is-over-player,
 .scene__inner.is-over-globe,
-.scene__inner.is-over-globe .fog { cursor: pointer; }
+.scene__inner.is-over-globe .fog,
+.scene__inner.is-over-gifts { cursor: pointer; }
 /* Sleepy z's (and, every third pet, a little heart), floating up from her head,
    and the record player's little notes (position set by script.js) */
 .cat-z,
@@ -1923,6 +1929,91 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 
 /* People who ask their system for less motion get a still, calm scene:
    no fades, no pulsing, no tearing (script.js also skips the torn sheet). */
+/* ---------- The tree and its star (day 9+) ----------
+   The tree's lit bulbs sit in .tree-lights, hidden until the star is on top.
+   Then a mask sweeps down from the top of the tree, so the lights come on top to bottom.
+   The mask is 2.5× the tree's height: black at its top, clear at its bottom.
+   At position 0 100% only its clear part covers the tree; at 0 0 only its black part does. */
+.tree-lights {
+  position: absolute;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 60%);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent 60%);
+  -webkit-mask-size: 100% 250%;
+  mask-size: 100% 250%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0 100%;
+  mask-position: 0 100%;
+  transition: -webkit-mask-position 1.6s ease-in-out, mask-position 1.6s ease-in-out;
+}
+.tree-lights.is-lit {
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+}
+.tree-lights.is-lit.is-settled { -webkit-mask-image: none; mask-image: none; }
+
+/* The star: an <img> sized and placed at its home on the tree top (script.js).
+   On the floor it is moved there with translate (in % of its own size) and tilted. */
+.tree-star {
+  position: absolute;
+  display: block;
+  height: auto;
+  z-index: 1;                     /* over the parcels and the corner */
+  cursor: grab;
+  touch-action: none;             /* a drag on the star never scrolls the panorama */
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: rotate 0.3s var(--ease), translate 0.45s var(--ease);
+}
+.tree-star.is-dragging {
+  cursor: grabbing;
+  transition: rotate 0.3s var(--ease);   /* the star follows the pointer at once */
+}
+.tree-star.is-waiting { animation: star-wait 2s ease-in-out infinite alternate; }
+.tree-star.is-placed { cursor: default; pointer-events: none; }
+@keyframes star-wait {
+  from { filter: drop-shadow(0 0 3px var(--star-glow-soft)); }
+  to   { filter: drop-shadow(0 0 14px var(--star-glow)); }
+}
+
+/* Where to drop it: a faint warm light at the tree top, when the star comes near */
+.star-halo {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--lamp-core) 0%, var(--lamp-mid) 35%, transparent 68%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease);
+}
+.star-halo.is-near { opacity: 1; }
+
+/* The hint by the star, handwritten (day 9, until the star is on the tree) */
+.star-hint {
+  position: absolute;
+  rotate: -3deg;
+  font-family: var(--font-hand);
+  font-size: clamp(0.8125rem, 0.95vw, 1.0625rem);
+  line-height: 1.6;
+  color: var(--cream);
+  text-shadow: 0 1px 12px var(--shade);
+  white-space: pre;        /* two short lines */
+  pointer-events: none;
+  animation: fade-in 1s var(--ease) 3.2s backwards;
+  transition: opacity 0.6s var(--ease);
+}
+.star-hint.is-gone { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* no sweep: the tree's lights simply fade in (script.js) */
+  .tree-lights { -webkit-mask-image: none; mask-image: none; }
+  .tree-lights:not(.is-lit) { opacity: 0; }
+  .tree-star.is-waiting { filter: drop-shadow(0 0 8px var(--star-glow)); }   /* a still glow instead of the pulse */
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
