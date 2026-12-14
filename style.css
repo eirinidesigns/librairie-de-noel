@@ -76,6 +76,7 @@
   /* The marshmallows in the hot chocolate (day 11): muted cream-pink, in lamplight */
   --mallow: #e4cdc3;
   --mallow-shade: #b8958c;
+  --cocoa-ripple: rgb(226 190 150 / 0.7);   /* a ring of light on the chocolate */
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -1137,21 +1138,35 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .fabric__for-pick[aria-pressed="true"] { color: var(--ink); text-decoration-color: currentColor; }
 .fabric__for-pick:focus-visible { outline: 1.5px solid var(--ink-70); outline-offset: -4px; }
 
-/* The marshmallows on the hot chocolate (day 11): they drop in, then bob gently */
+/* The marshmallows (day 11): they fall from just above the cup into it. The box is
+   clipped to "the air above the cup + the cup's opening" (an SVG ellipse), so they vanish
+   as they pass the rim. A tiny ripple on the chocolate where each one lands. */
+.cup-drop {
+  position: absolute;
+  pointer-events: none;
+  clip-path: url(#cupOpening);
+}
+.cup-drop > svg { position: absolute; }
 .marshmallow {
   position: absolute;
-  width: 0.5%;
-  translate: -50% -60%;
+  top: var(--surface);
+  width: 21%;                     /* 0.5% of the scene: the box is the opening's width */
   pointer-events: none;
   filter: saturate(0.82) brightness(0.9) sepia(0.12) drop-shadow(0 1px 1px var(--ornament-shadow));
 }
 .marshmallow[hidden] { display: none; }
 .marshmallow svg { display: block; width: 100%; height: auto; overflow: visible; }
-.marshmallow.is-in { animation: mallow-bob 2.6s ease-in-out var(--bob-delay, 0s) infinite alternate; }
-@keyframes mallow-bob {
-  from { transform: translateY(0) rotate(0deg); }
-  to   { transform: translateY(-12%) rotate(3deg); }
+.cup-ripple {
+  position: absolute;
+  top: var(--surface);
+  width: 26%;
+  aspect-ratio: 3.2;
+  border: 1px solid var(--cocoa-ripple);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%);
 }
+
 
 /* ---------- The shop cat (from day 6) ---------- */
 

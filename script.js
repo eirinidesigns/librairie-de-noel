@@ -1382,11 +1382,14 @@ function setupTable(currentDay) {
    by one, each with a tiny plop, then bob gently; the steam puffs up once. 2nd click:
    the recipe card. Later clicks: just the puff. For this visit only. */
 
-const CUP_RIM = { x: 78.55, y: 71.85 };               // measured on the painted cup: its rim runs from 77.4 to 79.8
-const MARSHMALLOWS = [                                // % of the scene, around the rim
-  { dx: -0.62, dy: 0.05, rotate: -12 },
-  { dx: 0.02,  dy: 0.22, rotate: 8 },
-  { dx: 0.6,   dy: 0.0,  rotate: -4 },
+// The cup's opening, an ellipse in % of the scene (measured by eye on the painted cup:
+// its rim runs from x 77.4 to 79.8). The marshmallows are clipped to it, so they vanish into it.
+const CUP_OPENING = { x: 78.59, y: 71.78, rx: 1.12, ry: 0.3 };
+const CUP_DROP = 5;                                   // % of the scene above the opening where they fall from
+const MARSHMALLOWS = [                                // where each lands: 0–1 across the opening
+  { at: 0.34, rotate: -12 },
+  { at: 0.55, rotate: 8 },
+  { at: 0.72, rotate: -4 },
 ];
 
 function marshmallowSVG(i) {
@@ -1407,24 +1410,39 @@ function marshmallowSVG(i) {
 function setupHotChocolate(button, steam) {
   const inner = document.querySelector('.scene__inner');
   const card = document.getElementById('recipeCard');
-  let clicks = 0;
-  const label = () => button.setAttribute('aria-label', clicks === 0
-    ? 'Add marshmallows to the hot chocolate'
-    : clicks === 1 ? 'Read the hot chocolate recipe' : 'Hold your hand over the hot chocolate');
+  let clicks = 0;                                       // odd: marshmallows, even: the recipe
+  const label = () => button.setAttribute('aria-label', clicks % 2 === 0
+    ? 'Drop marshmallows into the hot chocolate' : 'Read the hot chocolate recipe');
   label();
 
-  // The marshmallows sit just under the steam
+  // A box from a little above the cup down to the front of its opening, clipped to
+  // "the air above the cup + the opening": below the rim, the marshmallows are gone
+  const o = CUP_OPENING;
+  const box = document.createElement('div');
+  box.className = 'cup-drop';
+  box.setAttribute('aria-hidden', 'true');
+  placeInScene(box, { x: o.x - o.rx, y: o.y - CUP_DROP, w: o.rx * 2, h: CUP_DROP + o.ry });
+  const surface = CUP_DROP / (CUP_DROP + o.ry);         // the opening's centre line, 0–1 down the box
+  box.innerHTML = `<svg width="0" height="0" aria-hidden="true" focusable="false"><clipPath id="cupOpening" clipPathUnits="objectBoundingBox">
+    <rect x="-1" y="0" width="3" height="${surface}"/>
+    <ellipse cx="0.5" cy="${surface}" rx="0.5" ry="${1 - surface}"/>
+  </clipPath></svg>`;
+  box.style.setProperty('--surface', `${surface * 100}%`);
+  steam.before(box);
+
   const mallows = MARSHMALLOWS.map((m, i) => {
     const el = document.createElement('span');
     el.className = 'marshmallow';
     el.innerHTML = marshmallowSVG(i);
+    el.style.left = `${m.at * 100}%`;
     el.style.rotate = `${m.rotate}deg`;
-    el.style.setProperty('--bob-delay', `${-i * 0.7}s`);
-    placeInScene(el, { x: CUP_RIM.x + m.dx, y: CUP_RIM.y + m.dy });
     el.hidden = true;
-    return el;
+    const ripple = document.createElement('span');
+    ripple.className = 'cup-ripple';
+    ripple.style.left = `${m.at * 100}%`;
+    box.append(el, ripple);
+    return { el, ripple };
   });
-  steam.before(...mallows);
 
   // The steam puffs up once: fuller for a moment, then back
   function puff() {
@@ -1452,25 +1470,29 @@ function setupHotChocolate(button, steam) {
     osc.stop(t + 0.12);
   }
 
+  // Each one falls from just above the cup into it and is gone (the clip), then a
+  // tiny ripple on the chocolate and a plop. After the third, the steam puffs up once.
+  const FALL = 520, GAP = 420;
+  function ripple(r) {
+    r.animate([
+      { opacity: 0.9, transform: 'translate(-50%, -50%) scale(0.3)' },
+      { opacity: 0, transform: 'translate(-50%, -50%) scale(1.6)' },
+    ], { duration: 600, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }
   function drop() {
-    mallows.forEach((el, i) => setTimeout(() => {
-      el.hidden = false;
-      if (reduceMotion) {
-        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
-        el.classList.add('is-in');
-        return;
+    mallows.forEach(({ el, ripple: r }, i) => setTimeout(() => {
+      if (!reduceMotion) {
+        el.hidden = false;
+        const fall = el.animate([
+          { translate: '-50% -560%', easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },     // a little above the cup
+          { translate: '-50% -100%', offset: 0.8, easing: 'linear' },                  // at the surface
+          { translate: '-50% 60%' },                                                    // under it: clipped away
+        ], { duration: FALL });
+        fall.onfinish = () => { el.hidden = true; };
       }
-      el.animate([
-        { translate: '0 -320%', opacity: 0, easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
-        { translate: '0 -320%', opacity: 1, offset: 0.08, easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
-        { translate: '0 0', offset: 0.7, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-        { translate: '0 -22%', offset: 0.85, easing: 'ease-in' },
-        { translate: '0 0' },
-      ], { duration: 560 });
-      setTimeout(plopSound, 390);
-      setTimeout(() => el.classList.add('is-in'), 560);     // then it bobs (style.css)
-    }, i * 380));
-    setTimeout(puff, 3 * 380 + 300);
+      setTimeout(() => { ripple(r); plopSound(); }, reduceMotion ? 0 : FALL * 0.8);
+    }, i * GAP));
+    setTimeout(puff, 2 * GAP + FALL + 200);
   }
 
   // The recipe card: left of the cup on desktop, centred under the title on phones
@@ -1501,9 +1523,8 @@ function setupHotChocolate(button, steam) {
 
   button.addEventListener('click', () => {
     clicks++;
-    if (clicks === 1) drop();
-    else if (clicks === 2) { puff(); openCard(); }
-    else puff();
+    if (clicks % 2 === 1) drop();
+    else openCard();
     label();
   });
 }
