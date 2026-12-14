@@ -42,10 +42,10 @@ const SCONCES = {
 const LAYERS = {
   // The curtains in four other velvets (day 11), in their own box right over the room picture
   // (holder: #curtains), so everything else stays in front of them. Plum = the original, no picture.
-  'curtains-emerald':  { x: 36.627, y: 7.893, w: 27.873, h: 60.709, v: 23, alt: '', holder: 'curtains' },
-  'curtains-bordeaux': { x: 36.627, y: 7.893, w: 27.873, h: 60.709, v: 23, alt: '', holder: 'curtains' },
-  'curtains-midnight': { x: 36.627, y: 7.893, w: 27.873, h: 60.709, v: 23, alt: '', holder: 'curtains' },
-  'curtains-mustard':  { x: 36.627, y: 7.893, w: 27.873, h: 60.709, v: 23, alt: '', holder: 'curtains' },
+  'curtains-emerald':  { x: 36.471, y: 7.893, w: 28.144, h: 60.709, v: 24, alt: '', holder: 'curtains' },
+  'curtains-bordeaux': { x: 36.471, y: 7.893, w: 28.144, h: 60.709, v: 24, alt: '', holder: 'curtains' },
+  'curtains-midnight': { x: 36.471, y: 7.893, w: 28.144, h: 60.709, v: 24, alt: '', holder: 'curtains' },
+  'curtains-mustard':  { x: 36.471, y: 7.893, w: 28.144, h: 60.709, v: 24, alt: '', holder: 'curtains' },
   // From the back to the front: the fairy lights (unlit bulbs under the lit ones), the ladder,
   // the reading corner, its side table, the blown-out candle, then the armchair's velvets.
   // v = a version number, bumped when the picture is replaced (so browsers fetch the new one)
@@ -926,9 +926,29 @@ function setupFog(currentDay, isPreview) {
     return [(e.clientX - r.left) / r.width * canvas.width, (e.clientY - r.top) / r.height * canvas.height];
   }
 
+  // Only the glass itself takes a stroke (window mask alpha > 0.5 under the pointer):
+  // over the curtains, the frame and anything else in the box, the fog stands aside
+  let onGlass = () => true;                            // until the mask is read
+  const glassMask = new Image();
+  glassMask.src = 'assets/window-mask.png?v=17';
+  glassMask.decode().then(() => {
+    const w = glassMask.naturalWidth, h = glassMask.naturalHeight;
+    const c = sizedCanvas(w, h).getContext('2d', { willReadFrequently: true });
+    c.drawImage(glassMask, 0, 0);
+    const data = c.getImageData(0, 0, w, h).data;
+    onGlass = (clientX, clientY) => {
+      const r = canvas.getBoundingClientRect();
+      const x = Math.floor((clientX - r.left) / r.width * w), y = Math.floor((clientY - r.top) / r.height * h);
+      return x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3] > 127;
+    };
+  }).catch(() => { /* no mask: the whole box stays writable, as before */ });
+  canvas.addEventListener('pointermove', e => {
+    if (!drawing) canvas.classList.toggle('is-off-glass', !onGlass(e.clientX, e.clientY));
+  });
+
   let drawing = false;
   canvas.addEventListener('pointerdown', e => {
-    if (e.button > 0) return;
+    if (e.button > 0 || !onGlass(e.clientX, e.clientY)) return;
     const now = performance.now();
     bake(now);
     drawing = true;

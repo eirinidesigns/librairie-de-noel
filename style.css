@@ -247,6 +247,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   animation: fade-in 2s var(--ease) 0.6s backwards;
 }
 .fog[hidden] { display: none; }
+.fog.is-off-glass { cursor: auto; }   /* only the glass takes a stroke (script.js reads the mask) */
 
 /* The sky over the rooftops (day 4+): where the paper planes fly off and wishes
    become stars. Same box and mask as the snow, under the steam on the glass. */
@@ -1368,7 +1369,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .scene__inner.is-over-player,
 .scene__inner.is-over-globe,
 .scene__inner.is-over-globe .fog,
-.scene__inner.is-over-gifts { cursor: pointer; }
+.scene__inner.is-over-gifts,
+.scene__inner.is-over-chair .fog { cursor: pointer; }   /* the curtains (day 11) lie inside the glass's box */
 /* Sleepy z's (and, every third pet, a little heart), floating up from her head,
    and the record player's little notes (position set by script.js) */
 .cat-z,
