@@ -40,12 +40,6 @@ const SCONCES = {
 };
 
 const LAYERS = {
-  // The curtains in four other velvets (day 11), in their own box right over the room picture
-  // (holder: #curtains), so everything else stays in front of them. Plum = the original, no picture.
-  'curtains-emerald':  { x: 36.471, y: 7.893, w: 28.144, h: 60.709, v: 24, alt: '', holder: 'curtains' },
-  'curtains-bordeaux': { x: 36.471, y: 7.893, w: 28.144, h: 60.709, v: 24, alt: '', holder: 'curtains' },
-  'curtains-midnight': { x: 36.471, y: 7.893, w: 28.144, h: 60.709, v: 24, alt: '', holder: 'curtains' },
-  'curtains-mustard':  { x: 36.471, y: 7.893, w: 28.144, h: 60.709, v: 24, alt: '', holder: 'curtains' },
   // From the back to the front: the fairy lights (unlit bulbs under the lit ones), the ladder,
   // the reading corner, its side table, the blown-out candle, then the armchair's velvets.
   // v = a version number, bumped when the picture is replaced (so browsers fetch the new one)
@@ -133,10 +127,9 @@ const DAYS = [
   { day: 10, layer: null, interaction: 'ornaments',
     title: 'Make it yours',
     text: 'The presents under the tree aren’t for sale, they’re for decorating. Open one and make an ornament for the tree. Or ten.' },
-  { day: 11, layer: null, interaction: 'velvet-chocolate',
-    also: ['curtains-emerald', 'curtains-bordeaux', 'curtains-midnight', 'curtains-mustard'],
-    title: 'Velvet & chocolate',
-    text: 'The upholsterer came back with swatches for the curtains too. Try a matching set with the armchair. And there’s hot chocolate on the little table: add a marshmallow. Or three.' },
+  { day: 11, layer: null, interaction: 'reading-receipt',
+    title: 'Your reading receipt',
+    text: 'Before the year closes its covers, let the till print your reading year. Keep the receipt, they say it’s good luck.' },
   { day: 12, layer: 'phone',
     title: 'An old telephone',
     text: 'Brass and polished wood. It hasn’t rung in years. Not yet.' },
@@ -247,7 +240,7 @@ function buildLayers(currentDay) {
     img.id = `layer-${name}`;
     placeInScene(img, layer);
     if (arriving.includes(name)) img.classList.add('is-new');
-    (layer.holder ? document.getElementById(layer.holder) : container).appendChild(img);
+    container.appendChild(img);
 
     // Some objects bring their own light (the reading lamp)
     if (layer.glow) addGlow({ ...layer.glow, speed: 6, delay: -2 });
@@ -928,6 +921,7 @@ function setupFog(currentDay, isPreview) {
 
   // Only the glass itself takes a stroke (window mask alpha > 0.5 under the pointer):
   // over the curtains, the frame and anything else in the box, the fog stands aside
+  // (and the objects there, the plants, the cat, the bulbs, keep their own pointer)
   let onGlass = () => true;                            // until the mask is read
   const glassMask = new Image();
   glassMask.src = 'assets/window-mask.png?v=17';
@@ -1801,14 +1795,13 @@ function setupFairyLights(currentDay) {
    they never take clicks: we read the alpha of one of them and check whether the
    click landed on the chair itself. Not saved: a refresh brings back the green. */
 
-const VELVETS = [                                      // layer: the chair; curtains: the curtains (day 11)
-  { name: 'emerald',       layer: null,                curtains: 'curtains-emerald' },    // the original chair
-  { name: 'bordeaux',      layer: 'armchair-bordeaux', curtains: 'curtains-bordeaux' },
-  { name: 'midnight blue', layer: 'armchair-midnight', curtains: 'curtains-midnight' },
-  { name: 'mustard',       layer: 'armchair-mustard',  curtains: 'curtains-mustard' },
-  { name: 'plum',          layer: 'armchair-plum',     curtains: null },                  // the original curtains
+const VELVETS = [
+  { name: 'emerald',       layer: null },              // the original chair
+  { name: 'bordeaux',      layer: 'armchair-bordeaux' },
+  { name: 'midnight blue', layer: 'armchair-midnight' },
+  { name: 'mustard',       layer: 'armchair-mustard' },
+  { name: 'plum',          layer: 'armchair-plum' },
 ];
-const FABRIC_FOR = ['armchair', 'curtains', 'both'];
 const CHAIR_ALPHA = 0.3;
 
 function setupArmchair(currentDay) {
@@ -1819,116 +1812,66 @@ function setupArmchair(currentDay) {
   const nameText = document.getElementById('fabricName');
   const pics = VELVETS.filter(v => v.layer).map(v => document.getElementById(`layer-${v.layer}`));
   pics.forEach(img => img.classList.add('armchair-velvet'));
-  // Day 11 on: the curtains too (same velvets, the same crossfade)
-  const hasCurtains = currentDay >= 11;
-  const curtainPics = hasCurtains ? VELVETS.filter(v => v.curtains).map(v => document.getElementById(`layer-${v.curtains}`)) : [];
-  curtainPics.forEach(img => img.classList.add('armchair-velvet'));
 
-  // For keyboards and screen readers: real (hidden) buttons
-  const hiddenButton = (text, target) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'visually-hidden chair-switch';
-    b.textContent = text;
-    b.setAttribute('aria-expanded', 'false');
-    b.addEventListener('click', () => (card.hidden ? open(null, target, b) : close()));
-    inner.append(b);
-    return b;
-  };
-  const buttons = [hiddenButton('Choose a velvet for the armchair', 'armchair')];
-  if (hasCurtains) buttons.push(hiddenButton('Choose a velvet for the curtains', 'curtains'));
+  // For keyboards and screen readers: a real (hidden) button
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'visually-hidden chair-switch';
+  button.textContent = 'Choose a velvet for the armchair';
+  button.setAttribute('aria-expanded', 'false');
+  button.addEventListener('click', () => (card.hidden ? open() : close()));
+  inner.append(button);
 
-  // Crossfade (400ms) with no original showing halfway. The pictures keep their order:
+  // Crossfade (400ms) with no green showing halfway. The pictures keep their order:
   // a velvet ABOVE the one on show fades in over it, then the old one goes;
   // a velvet BELOW it appears at once underneath, and the one on top fades away.
+  let shown = null;
   const set = (img, on, instant) => {
     if (instant) img.style.transition = 'none';
     img.classList.toggle('is-shown', on);
     if (instant) { void img.offsetWidth; img.style.transition = ''; }
   };
-  function fader(group) {
-    let shown = null;
-    return next => {
-      if (next === shown) return;
-      const old = shown;
-      shown = next;
-      if (next && (!old || group.indexOf(next) > group.indexOf(old))) {
-        set(next, true);
-        if (old) setTimeout(() => { if (shown !== old) set(old, false, true); }, 400);
-      } else {
-        if (next) set(next, true, true);
-        if (old) set(old, false);
-      }
-    };
-  }
-  const fadeChair = fader(pics), fadeCurtains = fader(curtainPics);
-  const worn = { armchair: VELVETS[0], curtains: VELVETS[4] };   // emerald chair, plum curtains
-  let target = 'armchair';
   function wear(velvet) {
-    if (target !== 'curtains') {
-      worn.armchair = velvet;
-      fadeChair(velvet.layer ? document.getElementById(`layer-${velvet.layer}`) : null);
-    }
-    if (target !== 'armchair') {
-      worn.curtains = velvet;
-      fadeCurtains(velvet.curtains ? document.getElementById(`layer-${velvet.curtains}`) : null);
+    const next = velvet.layer ? document.getElementById(`layer-${velvet.layer}`) : null;
+    if (next === shown) return;
+    const old = shown;
+    shown = next;
+    if (next && (!old || pics.indexOf(next) > pics.indexOf(old))) {
+      set(next, true);
+      if (old) setTimeout(() => { if (shown !== old) set(old, false, true); }, 400);
+    } else {
+      if (next) set(next, true, true);
+      if (old) set(old, false);
     }
   }
 
-  // Day 11 on: "armchair · curtains · both" at the top of the card
-  const forButtons = [];
-  if (hasCurtains) {
-    const group = document.createElement('div');
-    group.className = 'fabric__for';
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', 'Choose what to cover');
-    FABRIC_FOR.forEach(value => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'fabric__for-pick';
-      b.textContent = value;
-      b.addEventListener('click', () => { target = value; sync(); });
-      group.append(b);
-      forButtons.push(b);
-    });
-    list.before(group);
-  }
-
-  const swatches = VELVETS.map(velvet => {
+  VELVETS.forEach((velvet, i) => {
     const swatch = document.createElement('button');
     swatch.type = 'button';
     swatch.className = `swatch swatch--${velvet.name.split(' ')[0]}`;
     swatch.setAttribute('aria-label', `${velvet.name} velvet`);
-    swatch.addEventListener('click', () => { wear(velvet); sync(); });
+    swatch.setAttribute('aria-pressed', String(i === 0));
+    swatch.addEventListener('click', () => {
+      wear(velvet);
+      nameText.textContent = `${velvet.name} velvet`;
+      list.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b === swatch)));
+    });
     list.append(swatch);
-    return swatch;
   });
-  // What the card shows: the velvet on the chosen thing ("both": the set, if they match)
-  function sync() {
-    forButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(FABRIC_FOR[i] === target)));
-    const on = target === 'both' ? (worn.armchair === worn.curtains ? worn.armchair : null) : worn[target];
-    swatches.forEach((b, i) => b.setAttribute('aria-pressed', String(VELVETS[i] === on)));
-    nameText.textContent = !on ? 'pick one for both' : target === 'both' ? `${on.name} velvet, a matching set` : `${on.name} velvet`;
-  }
-  sync();
 
   let openedAt = null;                                 // where the chair was clicked (for placing the card)
-  let openedBy = buttons[0];
-  function open(point, forWhat = 'armchair', by = null) {
+  function open(point) {
     openedAt = point || null;
-    openedBy = by || buttons[0];
-    target = forWhat;
-    sync();
     card.hidden = false;
-    buttons.forEach(b => b.setAttribute('aria-expanded', 'true'));
+    button.setAttribute('aria-expanded', 'true');
     place();
     card.focus({ preventScroll: true });
   }
   function close(returnFocus = true) {
     if (card.hidden) return;
     card.hidden = true;
-    buttons.forEach(b => b.setAttribute('aria-expanded', 'false'));
-    if (returnFocus && !openedAt) openedBy.focus({ preventScroll: true });
+    button.setAttribute('aria-expanded', 'false');
+    if (returnFocus && !openedAt) button.focus({ preventScroll: true });
   }
   document.getElementById('fabricClose').addEventListener('click', () => close());
   card.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
@@ -1940,66 +1883,27 @@ function setupArmchair(currentDay) {
   }).catch(() => { /* no clicks on the picture: the hidden button still works */ });
   // (the book stack's button overlaps the chair's left edge: the chair's pixels win there)
   const free = target => !target.closest('button:not(.reads-spot), a, .fog, .note');
-
-  // Day 11: clicks on the curtains (alpha > 0.3 on the bordeaux curtains), only where
-  // nothing else is painted on top (the garland, the tree, the plants, the cat…).
-  // They sit inside the steamy glass's box, so the glass mustn't get the press there.
-  let onCurtainPixels = () => false;
-  const covers = new Map();                            // a pixel reader per picture in front, made when first needed
-  function covered(x, y) {
-    const pictures = [...document.querySelectorAll('#layers img.layer, #sconcesOff img')];
-    return pictures.some(img => {
-      if (img.classList.contains('armchair-velvet') && !img.classList.contains('is-shown')) return false;
-      if (!img.naturalWidth || getComputedStyle(img).opacity === '0') return false;
-      const r = img.getBoundingClientRect();
-      if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
-      if (!covers.has(img)) {
-        try { covers.set(img, pixelReader(img, 0, CHAIR_ALPHA)); } catch { covers.set(img, () => false); }
-      }
-      return covers.get(img)(x, y);
-    });
-  }
-  const onCurtains = e => hasCurtains
-    && (e.target === inner || e.target.matches('.fog, .scene__base'))
-    && onCurtainPixels(e.clientX, e.clientY) && !covered(e.clientX, e.clientY);
-  if (hasCurtains) {
-    const pic = curtainPics[1];                          // the bordeaux curtains
-    pic.decode().then(() => { onCurtainPixels = pixelReader(pic, 0, CHAIR_ALPHA); }).catch(() => {});
-    inner.addEventListener('pointerdown', e => { if (onCurtains(e)) e.stopPropagation(); }, true);
-  }
-
   inner.addEventListener('click', e => {
-    const chair = free(e.target) && onChair(e.clientX, e.clientY);
-    const curtains = !chair && onCurtains(e);
-    if (!chair && !curtains) return;
-    const forWhat = chair ? 'armchair' : 'curtains';
-    if (card.hidden) open({ x: e.clientX, y: e.clientY }, forWhat);
-    else if (target !== forWhat && target !== 'both') { target = forWhat; sync(); }
-    else close(false);
+    if (!free(e.target) || !onChair(e.clientX, e.clientY)) return;
+    card.hidden ? open({ x: e.clientX, y: e.clientY }) : close(false);
   });
   inner.addEventListener('pointermove', e => {
-    inner.classList.toggle('is-over-chair', (free(e.target) && onChair(e.clientX, e.clientY)) || onCurtains(e));
+    inner.classList.toggle('is-over-chair', free(e.target) && onChair(e.clientX, e.clientY));
   });
   // A click anywhere else puts the swatches away (but not the click that opens them)
   document.addEventListener('pointerdown', e => {
-    if (card.hidden || card.contains(e.target) || buttons.includes(e.target)) return;
+    if (card.hidden || card.contains(e.target) || e.target === button) return;
     if (free(e.target) && onChair(e.clientX, e.clientY)) return;
     close(false);
   });
 
-  // Desktop: left of the armchair, level with its back (from the curtains: beside the click).
-  // Phones: centred, under the title.
+  // Desktop: left of the armchair, level with its back. Phones: centred, under the title.
   function place() {
     const r = pics[0].getBoundingClientRect();
     const w = card.offsetWidth, h = card.offsetHeight;
     const vw = window.innerWidth, vh = window.innerHeight;
-    const byCurtains = target === 'curtains' && openedAt;
-    let left = r.left - 24 - w, top = r.top;
-    if (byCurtains) {
-      left = openedAt.x + 32 + w < vw - 16 ? openedAt.x + 32 : openedAt.x - 32 - w;
-      top = openedAt.y - h / 2;
-    }
-    if (vw < 640) { left = (vw - w) / 2; top = 96; }
+    const left = vw < 640 ? (vw - w) / 2 : r.left - 24 - w;
+    const top = vw < 640 ? 96 : r.top;
     card.style.left = `${clamp(left, 16, vw - w - 16)}px`;
     card.style.top = `${clamp(top, 72, vh - h - 16)}px`;
   }
@@ -4110,6 +4014,515 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
 }
 
 
+/* ---------- 10p. The reading receipt (from day 11) ----------
+   "print your reading receipt ↓" by the calendar opens a paper card with six quick
+   questions, one per step. Then the till prints a receipt out of a slot (in small
+   steps, with a soft dot-matrix sound). The answers are kept (localStorage), so
+   reopening shows the receipt straight away. "save for your story" draws it again
+   on a 1080×1920 canvas from the data (crisp, not a screenshot). All the visitor's
+   words go in with textContent. */
+
+const RECEIPT_KEY = 'librairie-de-noel:receipt';
+const RECEIPT_PLACES = ['in bed', 'on the train', 'in the bath', 'at a café', 'on the beach', 'under a blanket', 'in a queue'];
+const RECEIPT_PAID = ['late nights & coffee', '“just one more chapter”', 'cancelled plans', 'hot chocolate', 'stolen lunch breaks'];
+const RECEIPT_STEPS = [
+  { q: 'Who is this receipt for?', key: 'name', kind: 'text', max: 18, placeholder: 'first name (optional)' },
+  { q: 'How many books did you read in 2026?', key: 'books', kind: 'number' },
+  { q: 'Your favourite book of the year?', key: 'favourite', kind: 'text', max: 80, placeholder: 'title (optional)' },
+  { q: 'The one you didn’t finish?', key: 'dnf', kind: 'dnf', max: 80, placeholder: 'title' },
+  { q: 'Where did you read the most?', key: 'place', kind: 'choice' },
+  { q: 'Your 2026 in one word?', key: 'word', kind: 'text', max: 14, placeholder: 'one word', required: true },
+];
+const receiptDefaults = () => ({ name: '', books: 12, favourite: '', dnf: '', finishedAll: false, place: '', word: '' });
+
+function getReceipt() {
+  try {
+    const d = JSON.parse(localStorage.getItem(RECEIPT_KEY));
+    if (!d || typeof d !== 'object' || !Number.isInteger(d.books) || !RECEIPT_PLACES.includes(d.place)) return null;
+    return d;
+  } catch { return null; }
+}
+function setReceipt(d) {
+  try { localStorage.setItem(RECEIPT_KEY, JSON.stringify(d)); } catch { /* fine: just this visit */ }
+}
+
+// 12 345 → "12 345" with thin spaces
+const thinNumber = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const upper = t => String(t).toLocaleUpperCase('fr-FR');
+
+// The receipt as a list of lines, used for the page and for the story picture alike
+function receiptLines(d) {
+  const pages = d.books * 310;
+  const dnf = d.finishedAll ? 'NONE. RESPECT.' : d.dnf.trim() ? upper(d.dnf.trim()) : '—';
+  return [
+    { kind: 'shop', text: 'Librairie de Noël' },
+    { kind: 'center', text: 'RUE DES FLOCONS · PARIS' },
+    { kind: 'center', text: 'READING RECEIPT · 2026' },
+    { kind: 'gap' },
+    { kind: 'line', text: upper(d.printed) },
+    d.name.trim() && { kind: 'line', text: `RECEIPT FOR: ${upper(d.name.trim())}` },
+    { kind: 'line', text: 'SERVED BY: THE SHOP CAT' },
+    { kind: 'rule' },
+    { kind: 'kv', key: 'BOOKS READ', value: `×${d.books}` },
+    { kind: 'kv', key: 'FAVOURITE', value: d.favourite.trim() ? upper(d.favourite.trim()) : '—' },
+    { kind: 'kv', key: 'DID NOT FINISH', value: dnf },
+    { kind: 'kv', key: 'READ MOSTLY', value: upper(d.place) },
+    { kind: 'kv', key: 'PAGES (EST.)', value: thinNumber(pages) },
+    { kind: 'kv', key: 'HOURS (EST.)', value: thinNumber(Math.round(pages / 40)) },
+    { kind: 'rule' },
+    { kind: 'kv', key: 'TOTAL', value: d.books === 0 ? '0 BOOKS · 2027 IS YOURS' : `${d.books} ${d.books === 1 ? 'BOOK' : 'BOOKS'}`, bold: true },
+    d.books >= 52 && { kind: 'center', text: '★ A BOOK A WEEK CLUB' },
+    { kind: 'gap' },
+    { kind: 'line', text: `PAID WITH: ${upper(d.paid)}` },
+    { kind: 'line', text: `WORD OF THE YEAR: ${d.word.trim() ? upper(d.word.trim()) : '—'}` },
+    { kind: 'barcode' },
+    { kind: 'center', text: 'MERCI · À L’ANNÉE PROCHAINE' },
+    { kind: 'center', text: 'librairiedenoel.netlify.app', lower: true },
+  ].filter(Boolean);
+}
+
+// A barcode from a hash of the answers: [x, width] bars on a 0–100 line
+function receiptBars(d) {
+  let h = 2166136261;
+  for (const ch of JSON.stringify([d.name, d.books, d.favourite, d.dnf, d.finishedAll, d.place, d.word])) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  const random = () => {                               // mulberry32
+    h = (h + 0x6d2b79f5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const bars = [];
+  let x = 0;
+  while (x < 96) {
+    const w = 0.6 + Math.floor(random() * 3) * 0.6;
+    bars.push([x, w]);
+    x += w + 0.6 + Math.floor(random() * 2) * 0.6;
+  }
+  return bars;
+}
+
+function setupReceipt(currentDay) {
+  if (currentDay < 11) return;
+  const link = document.getElementById('receiptLink');
+  const card = document.getElementById('receiptCard');
+  const ask = document.getElementById('receiptAsk');
+  const out = document.getElementById('receiptOut');
+  const field = document.getElementById('receiptField');
+  const question = document.getElementById('receiptQ');
+  const count = document.getElementById('receiptCount');
+  const progress = document.getElementById('receiptProgress');
+  const back = document.getElementById('receiptBack');
+  const next = document.getElementById('receiptNext');
+  const paper = document.getElementById('receipt');
+  const status = document.getElementById('receiptStatus');
+  const saveButton = document.getElementById('receiptSave');
+  link.hidden = false;
+
+  let answers = receiptDefaults();
+  let step = 0;
+  let saved = getReceipt();
+
+  // --- The questions ---
+  const make = (tag, className, text) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text != null) el.textContent = text;
+    return el;
+  };
+  function input(s) {
+    const el = make('input', 'receipt-card__input');
+    el.type = 'text';
+    el.maxLength = s.max;
+    el.placeholder = s.placeholder;
+    el.autocomplete = 'off';
+    el.value = answers[s.key];
+    el.setAttribute('aria-labelledby', 'receiptQ');
+    el.addEventListener('input', () => { answers[s.key] = el.value; check(); });
+    return el;
+  }
+  function valid() {
+    const s = RECEIPT_STEPS[step];
+    if (s.kind === 'choice') return RECEIPT_PLACES.includes(answers.place);
+    if (s.required) return answers[s.key].trim().length > 0;
+    return true;
+  }
+  const check = () => { next.disabled = !valid(); };
+
+  function render() {
+    const s = RECEIPT_STEPS[step];
+    question.textContent = s.q;
+    count.textContent = `${step + 1} of ${RECEIPT_STEPS.length}`;
+    progress.style.width = `${(step + 1) / RECEIPT_STEPS.length * 100}%`;
+    back.hidden = step === 0;
+    next.textContent = step === RECEIPT_STEPS.length - 1 ? 'print it' : 'next';
+    field.replaceChildren();
+    let first = null;
+
+    if (s.kind === 'text') {
+      first = input(s);
+      field.append(first);
+    } else if (s.kind === 'number') {
+      const row = make('div', 'receipt-card__stepper');
+      const minus = make('button', 'receipt-card__step', '−');
+      const plus = make('button', 'receipt-card__step', '+');
+      minus.type = plus.type = 'button';
+      minus.setAttribute('aria-label', 'One book fewer');
+      plus.setAttribute('aria-label', 'One book more');
+      const num = make('input', 'receipt-card__input');
+      num.type = 'number';
+      num.inputMode = 'numeric';
+      num.min = 0;
+      num.max = 365;
+      num.value = answers.books;
+      num.setAttribute('aria-labelledby', 'receiptQ');
+      const set = n => { answers.books = clamp(Math.round(Number(n) || 0), 0, 365); num.value = answers.books; };
+      num.addEventListener('change', () => set(num.value));
+      num.addEventListener('input', () => { if (num.value !== '') answers.books = clamp(Math.round(Number(num.value) || 0), 0, 365); });
+      minus.addEventListener('click', () => set(answers.books - 1));
+      plus.addEventListener('click', () => set(answers.books + 1));
+      row.append(minus, num, plus);
+      field.append(row);
+      first = num;
+    } else if (s.kind === 'dnf') {
+      const text = input(s);
+      const chip = make('button', 'receipt-card__chip receipt-card__chip--solo', 'I finished them all');
+      chip.type = 'button';
+      const show = () => {
+        chip.setAttribute('aria-pressed', String(answers.finishedAll));
+        text.disabled = answers.finishedAll;
+      };
+      chip.addEventListener('click', () => { answers.finishedAll = !answers.finishedAll; show(); if (!answers.finishedAll) text.focus(); });
+      show();
+      field.append(text, chip);
+      first = answers.finishedAll ? chip : text;
+    } else if (s.kind === 'choice') {
+      const group = make('div', 'receipt-card__chips');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-labelledby', 'receiptQ');
+      const chips = RECEIPT_PLACES.map(place => {
+        const chip = make('button', 'receipt-card__chip', place);
+        chip.type = 'button';
+        chip.addEventListener('click', () => {
+          answers.place = place;
+          chips.forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
+          check();
+        });
+        chip.setAttribute('aria-pressed', String(answers.place === place));
+        return chip;
+      });
+      group.append(...chips);
+      field.append(group);
+      first = chips.find(c => c.getAttribute('aria-pressed') === 'true') || chips[0];
+    }
+    check();
+    first.focus({ preventScroll: true });
+  }
+
+  ask.addEventListener('submit', e => {                 // "next", and Enter in a field
+    e.preventDefault();
+    if (!valid()) return;
+    if (step < RECEIPT_STEPS.length - 1) { step++; render(); return; }
+    print();
+  });
+  back.addEventListener('click', () => { if (step > 0) { step--; render(); } });
+
+  // --- The receipt ---
+  function fillPaper(d) {
+    paper.replaceChildren();
+    receiptLines(d).forEach(line => {
+      if (line.kind === 'shop') paper.append(make('p', 'receipt__shop', line.text));
+      else if (line.kind === 'center') {
+        const p = make('p', 'receipt__center', line.text);
+        if (line.lower) p.style.textTransform = 'none';
+        paper.append(p);
+      } else if (line.kind === 'line') paper.append(make('p', 'receipt__line', line.text));
+      else if (line.kind === 'rule') paper.append(make('div', 'receipt__rule'));
+      else if (line.kind === 'gap') paper.append(make('div', 'receipt__gap'));
+      else if (line.kind === 'kv') {
+        const row = make('p', `receipt__kv${line.bold ? ' receipt__total' : ''}`);
+        row.append(make('span', 'receipt__key', line.key), make('span', 'receipt__dots'), make('span', 'receipt__val', line.value));
+        paper.append(row);
+      } else if (line.kind === 'barcode') {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('class', 'receipt__barcode');
+        svg.setAttribute('viewBox', '0 0 100 30');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.setAttribute('aria-hidden', 'true');
+        receiptBars(d).forEach(([x, w]) => {
+          const r = document.createElementNS(ns, 'rect');
+          r.setAttribute('x', x);
+          r.setAttribute('width', w);
+          r.setAttribute('height', 30);
+          svg.append(r);
+        });
+        paper.append(svg);
+      }
+    });
+    paper.setAttribute('aria-label', receiptLines(d).filter(l => l.text || l.key).map(l => l.text || `${l.key}: ${l.value}`).join('. '));
+  }
+
+  let story = null;                                    // the story picture, made as soon as the receipt shows
+  function showReceipt(d, animate) {
+    ask.hidden = true;
+    out.hidden = false;
+    fillPaper(d);
+    paper.classList.remove('is-printing');
+    if (animate && !reduceMotion) {
+      void paper.offsetWidth;
+      paper.classList.add('is-printing');
+      printerSound();
+    }
+    status.textContent = 'Your reading receipt is printed.';
+    story = drawReceiptStory(d);
+    card.focus({ preventScroll: true });
+  }
+  function print() {
+    const now = new Date();
+    const date = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    saved = {
+      ...answers,
+      name: answers.name.trim(),
+      paid: RECEIPT_PAID[Math.floor(Math.random() * RECEIPT_PAID.length)],
+      printed: `${date} · ${time}`,
+    };
+    setReceipt(saved);
+    showReceipt(saved, true);
+  }
+  function ask1() {
+    answers = receiptDefaults();
+    step = 0;
+    out.hidden = true;
+    ask.hidden = false;
+    status.textContent = '';
+    render();
+  }
+  document.getElementById('receiptAgain').addEventListener('click', ask1);
+
+  // A soft dot-matrix printer: little bursts of ticks, a line at a time (~1.6s)
+  let noise = null;
+  function printerSound() {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    if (!noise) {
+      noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.02), ctx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const t0 = ctx.currentTime + 0.02;
+    for (let line = 0; line < 16; line++) {
+      for (let dot = 0; dot < 7; dot++) {
+        const t = t0 + line * 0.1 + dot * 0.011 + Math.random() * 0.003;
+        const src = ctx.createBufferSource();
+        src.buffer = noise;
+        const band = ctx.createBiquadFilter();
+        band.type = 'bandpass';
+        band.frequency.value = 2400 + Math.random() * 900;
+        band.Q.value = 2.2;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.045, t + 0.001);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.009);
+        src.connect(band).connect(gain).connect(out);
+        src.start(t);
+        src.stop(t + 0.012);
+      }
+    }
+  }
+
+  // --- Save for your story ---
+  saveButton.addEventListener('click', async () => {
+    const blob = await (story || (saved && drawReceiptStory(saved)));
+    if (!blob) return;
+    const name = 'reading-receipt-2026.png';
+    const file = new File([blob], name, { type: 'image/png' });
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        status.textContent = 'Saved for your story.';
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    status.textContent = 'Saved for your story.';
+  });
+
+  // --- Open and close ---
+  let openedFrom = null;
+  function open() {
+    openedFrom = document.activeElement;
+    card.hidden = false;
+    link.setAttribute('aria-expanded', 'true');
+    if (saved) showReceipt(saved, false);               // printed before: straight to it, no animation
+    else ask1();
+  }
+  function close() {
+    if (card.hidden) return;
+    card.hidden = true;
+    link.setAttribute('aria-expanded', 'false');
+    if (openedFrom && (card.contains(document.activeElement) || document.activeElement === card || document.activeElement === document.body)) {
+      openedFrom.focus({ preventScroll: true });
+    }
+  }
+  link.addEventListener('click', () => (card.hidden ? open() : close()));
+  document.getElementById('receiptClose').addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.addEventListener('pointerdown', e => {
+    if (card.hidden || card.contains(e.target) || link.contains(e.target)) return;
+    close();
+  });
+}
+
+// The receipt for a story: 1080×1920, night plum with soft snow, the receipt drawn
+// from the data (so the type is crisp), a little crooked, with a soft shadow.
+async function drawReceiptStory(d) {
+  await document.fonts.ready;
+  await Promise.all([
+    document.fonts.load('26px "Courier Prime"'),
+    document.fonts.load('bold 26px "Courier Prime"'),
+    document.fonts.load('52px Gloock'),
+    document.fonts.load('italic 34px "Instrument Serif"'),
+  ]).catch(() => {});
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const paperColour = token('--receipt-paper'), inkColour = token('--receipt-ink');
+
+  // 1. The receipt on its own canvas
+  const W = 820, PAD = 56, FS = 25, LH = FS * 1.5;
+  const lines = receiptLines(d);
+  const probe = sizedCanvas(1, 1).getContext('2d');
+  probe.font = `${FS}px "Courier Prime"`;
+  const charW = probe.measureText('M').width;
+  const cols = Math.floor((W - PAD * 2) / charW);
+  const wrap = (text, width) => {
+    const words = String(text).split(' ');
+    const rows = [];
+    let row = '';
+    words.forEach(word => {
+      while (word.length > width) {                       // a very long word: cut it
+        if (row) { rows.push(row); row = ''; }
+        rows.push(word.slice(0, width));
+        word = word.slice(width);
+      }
+      if (!row) row = word;
+      else if ((row + ' ' + word).length <= width) row += ' ' + word;
+      else { rows.push(row); row = word; }
+    });
+    if (row) rows.push(row);
+    return rows.length ? rows : [''];
+  };
+  // Lay it out first (to know the height), then draw
+  const ops = [];
+  let y = PAD;
+  lines.forEach(line => {
+    if (line.kind === 'shop') { ops.push({ shop: line.text, y: y + 52 }); y += 80; }
+    else if (line.kind === 'gap') y += LH * 0.5;
+    else if (line.kind === 'rule') { ops.push({ rule: true, y: y + LH * 0.45 }); y += LH; }
+    else if (line.kind === 'barcode') { ops.push({ barcode: true, y: y + 14 }); y += 120; }
+    else if (line.kind === 'center' || line.kind === 'line') {
+      wrap(line.text, cols).forEach(row => { ops.push({ text: row, align: line.kind === 'center' ? 'center' : 'left', y: y + FS }); y += LH; });
+    } else if (line.kind === 'kv') {
+      const room = cols - line.key.length - 2;
+      const rows = wrap(line.value, Math.max(8, room));
+      rows.forEach((row, i) => {
+        const text = i === 0 ? `${line.key} ${'.'.repeat(Math.max(2, cols - line.key.length - row.length - 2))} ${row}` : row;
+        ops.push({ text, align: i === 0 ? 'left' : 'right', bold: line.bold, y: y + FS });
+        y += LH;
+      });
+    }
+  });
+  const H = Math.round(y + PAD + 14);
+  const r = sizedCanvas(W, H);
+  const o = r.getContext('2d');
+  // the paper, with its torn zigzag bottom
+  o.beginPath();
+  o.moveTo(0, 0);
+  o.lineTo(W, 0);
+  o.lineTo(W, H - 14);
+  for (let x = W, up = false; x > 0; x -= 14, up = !up) o.lineTo(Math.max(0, x - 14), up ? H - 14 : H);
+  o.lineTo(0, H - 14);
+  o.closePath();
+  o.fillStyle = paperColour;
+  o.fill();
+  o.save();
+  o.clip();
+  o.fillStyle = token('--receipt-grain');                // a faint grain
+  for (let i = 0; i < W * H / 90; i++) o.fillRect(Math.random() * W, Math.random() * H, 1.4, 1.4);
+  o.restore();
+  o.fillStyle = inkColour;
+  o.strokeStyle = inkColour;
+  o.textBaseline = 'alphabetic';
+  ops.forEach(op => {
+    if (op.shop) {
+      o.font = '52px Gloock';
+      o.textAlign = 'center';
+      o.fillText(op.shop, W / 2, op.y);
+    } else if (op.rule) {
+      o.save();
+      o.globalAlpha = 0.7;
+      o.setLineDash([9, 7]);
+      o.lineWidth = 2;
+      o.beginPath();
+      o.moveTo(PAD, op.y);
+      o.lineTo(W - PAD, op.y);
+      o.stroke();
+      o.restore();
+    } else if (op.barcode) {
+      const bw = (W - PAD * 2) * 0.86, bx = (W - bw) / 2;
+      receiptBars(d).forEach(([x, w]) => o.fillRect(bx + x / 100 * bw, op.y, w / 100 * bw, 90));
+    } else {
+      o.font = `${op.bold ? 'bold ' : ''}${FS}px "Courier Prime"`;
+      o.textAlign = op.align;
+      o.fillText(op.text, op.align === 'center' ? W / 2 : op.align === 'right' ? W - PAD : PAD, op.y);
+    }
+  });
+
+  // 2. The story
+  const SW = 1080, SH = 1920;
+  const s = sizedCanvas(SW, SH);
+  const c = s.getContext('2d');
+  c.fillStyle = token('--plum');
+  c.fillRect(0, 0, SW, SH);
+  c.fillStyle = token('--cream');
+  for (let i = 0; i < 140; i++) {                        // soft snow
+    c.globalAlpha = 0.08 + Math.random() * 0.22;
+    c.beginPath();
+    c.arc(Math.random() * SW, Math.random() * SH, 1.5 + Math.random() * 3.5, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  const scale = Math.min(1, 1560 / H);                   // a very long receipt still fits
+  c.save();
+  c.translate(SW / 2, SH / 2 - 40);
+  c.rotate(-2 * Math.PI / 180);
+  c.scale(scale, scale);
+  c.shadowColor = 'rgb(0 0 0 / 0.5)';
+  c.shadowBlur = 50;
+  c.shadowOffsetY = 22;
+  c.drawImage(r, -W / 2, -H / 2);
+  c.restore();
+  c.fillStyle = token('--cream');
+  c.font = 'italic 34px "Instrument Serif"';
+  c.textAlign = 'center';
+  c.fillText('librairiedenoel.netlify.app', SW / 2, SH - 90);
+  return new Promise(resolve => s.toBlob(resolve, 'image/png'));
+}
+
+
 /* ---------- 11. Start ---------- */
 
 const { day: currentDay, isPreview } = getCurrentDay();
@@ -4136,6 +4549,7 @@ setupRecordPlayer(currentDay);     // drop the needle: five records (day 7+)
 setupPoinsettias(currentDay);      // two étoiles de Noël on the sill (day 7+)
 setupGlobe(currentDay);            // spin the globe: a Christmas tradition (day 8+)
 setupTree(currentDay);             // the tree waits for its star; parcels not to peek at (day 9+)
+setupReceipt(currentDay);          // print your reading receipt (day 11+)
 setupSoundToggle();
 buildCalendar(currentDay);
 setupNote(currentDay);

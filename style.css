@@ -76,10 +76,15 @@
   /* The marshmallows in the hot chocolate (day 11): muted cream-pink, in lamplight */
   --mallow: #e4cdc3;
   --mallow-shade: #b8958c;
+  /* The reading receipt (day 11): thermal paper, the till's ink, its grain */
+  --receipt-paper: #fbf8f1;
+  --receipt-ink: #2a2622;
+  --receipt-grain: rgb(60 50 40 / 0.05);
   --cocoa-ripple: rgb(226 190 150 / 0.7);   /* a ring of light on the chocolate */
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
+  --font-mono: "Courier Prime", "Courier New", monospace;   /* the till's receipt (day 11) */
 
   /* One easing for the whole site: fast start, very soft landing */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -1109,35 +1114,6 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 /* The pointer only over the chair itself (script.js checks the pixels) */
 .scene__inner.is-over-chair { cursor: pointer; }
 
-/* Day 11: what the velvet covers, "armchair · curtains · both", above the swatches */
-.fabric__for {
-  display: flex;
-  align-items: center;
-  margin: 6px -8px 0;
-}
-.fabric__for-pick {
-  min-height: 44px;
-  padding: 0 8px;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 1rem;
-  color: var(--ink-70);
-  cursor: pointer;
-  text-decoration: underline 1px transparent;
-  text-underline-offset: 5px;
-  transition: color 0.2s var(--ease), text-decoration-color 0.2s var(--ease);
-}
-.fabric__for-pick + .fabric__for-pick::before {
-  content: '·';
-  display: inline-block;          /* no underline under the dot */
-  margin: 0 10px 0 -6px;
-  color: var(--ink-70);
-}
-.fabric__for-pick:hover { color: var(--ink); }
-.fabric__for-pick[aria-pressed="true"] { color: var(--ink); text-decoration-color: currentColor; }
-.fabric__for-pick:focus-visible { outline: 1.5px solid var(--ink-70); outline-offset: -4px; }
-
 /* The marshmallows (day 11): they fall from just above the cup into it. The box is
    clipped to "the air above the cup + the cup's opening" (an SVG ellipse), so they vanish
    as they pass the rim. A tiny ripple on the chocolate where each one lands. */
@@ -1384,8 +1360,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .scene__inner.is-over-player,
 .scene__inner.is-over-globe,
 .scene__inner.is-over-globe .fog,
-.scene__inner.is-over-gifts,
-.scene__inner.is-over-chair .fog { cursor: pointer; }   /* the curtains (day 11) lie inside the glass's box */
+.scene__inner.is-over-gifts { cursor: pointer; }
 /* Sleepy z's (and, every third pet, a little heart), floating up from her head,
    and the record player's little notes (position set by script.js) */
 .cat-z,
@@ -1699,6 +1674,28 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   text-shadow: 0 1px 10px var(--shade);
 }
 .preview[hidden] { display: none; }
+
+/* Day 11: "print your reading receipt ↓", a handwritten line like the countdown */
+.receipt-link {
+  pointer-events: auto;           /* .calendar ignores the mouse, the link must not */
+  min-height: 32px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-family: var(--font-hand);
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  color: var(--cream);
+  white-space: nowrap;
+  text-shadow: 0 1px 10px var(--shade);
+  rotate: -4deg;
+  transform-origin: 0 100%;
+  cursor: pointer;
+  transition: translate 0.25s var(--ease);
+}
+.receipt-link[hidden] { display: none; }
+.receipt-link:hover { translate: 0 -3px; }
+.receipt-link:focus-visible { outline: 1px solid var(--cream); outline-offset: 4px; }
 
 /* ---------- 8. The bookseller's note, pinned bottom right ---------- */
 
@@ -2291,4 +2288,210 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   }
   /* the plane's invitation stays as a still, soft glow */
   .is-candle-out .wish-plane:not(.is-used)::before { opacity: 0.6; }
+}
+
+
+/* ---------- The reading receipt (day 11) ----------
+   A paper card in the middle of the screen: six questions, one per step, then the till
+   prints a receipt out of a slot at the top of the card (it scrolls inside the card). */
+.note.receipt-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  translate: -50% -50%;
+  z-index: 6;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100svh - 32px);
+  margin: 0;
+  padding: 26px 24px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  rotate: -0.6deg;
+  animation: fade-in 0.35s var(--ease) backwards;
+}
+.receipt-card__progress {
+  height: 1px;
+  margin-right: 40px;             /* clear of the ✕ */
+  margin-top: 14px;
+  background: var(--ink-30);
+}
+.receipt-card__progress span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--ink);
+  transition: width 0.35s var(--ease);
+}
+.receipt-card__count {
+  margin-top: 10px;
+  font-style: italic;
+  font-size: 0.9375rem;
+  color: var(--ink-70);
+}
+.receipt-card__q { margin-top: 2px; padding-right: 8px; }
+.receipt-card__field { margin-top: 14px; }
+.receipt-card__input {
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--ink-70);
+  background: none;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+.receipt-card__input::placeholder { color: var(--ink-70); font-style: italic; }
+.receipt-card__input:focus-visible { outline: none; border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
+.receipt-card__input:disabled { opacity: 0.4; }
+.receipt-card__stepper { display: flex; align-items: center; gap: 10px; }
+.receipt-card__stepper .receipt-card__input { width: 4.5ch; text-align: center; font-size: 1.75rem; -moz-appearance: textfield; }
+.receipt-card__stepper .receipt-card__input::-webkit-inner-spin-button,
+.receipt-card__stepper .receipt-card__input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.receipt-card__step,
+.receipt-card__chip {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1px solid var(--ink-30);
+  border-radius: 999px;
+  background: none;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.receipt-card__step { font-size: 1.375rem; line-height: 1; padding: 0; }
+.receipt-card__step:hover,
+.receipt-card__chip:hover { border-color: var(--ink); }
+.receipt-card__chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.receipt-card__step:focus-visible,
+.receipt-card__chip:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.receipt-card__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.receipt-card__field .receipt-card__chip--solo { margin-top: 12px; }
+.receipt-card__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+.receipt-card__back,
+.receipt-card__again {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  color: var(--ink-70);
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.receipt-card__back:hover,
+.receipt-card__again:hover { color: var(--ink); }
+.receipt-card__back[hidden] { display: block; visibility: hidden; }
+.receipt-card__next,
+.receipt-card__save {
+  min-height: 44px;
+  padding: 6px 22px;
+  border: 1px solid var(--ink);
+  background: none;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.125rem;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), opacity 0.2s var(--ease);
+}
+.receipt-card__next:hover:not(:disabled),
+.receipt-card__save:hover { background: var(--ink); color: var(--paper); }
+.receipt-card__next:disabled { opacity: 0.35; cursor: default; }
+.receipt-card__back:focus-visible,
+.receipt-card__again:focus-visible,
+.receipt-card__next:focus-visible,
+.receipt-card__save:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+
+/* The till's slot, and the receipt coming out of it */
+.receipt-card__out { margin-top: 18px; }
+.receipt-card__out[hidden] { display: none; }
+.receipt-slot {
+  position: relative;
+  z-index: 1;
+  height: 8px;
+  margin: 0 6px;
+  border-radius: 4px;
+  background: var(--ink);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.6);
+}
+.receipt-window {
+  margin: -4px 22px 0;            /* a touch narrower than the slot */
+  overflow: hidden;
+}
+.receipt {
+  padding: 22px 16px 30px;
+  background-color: var(--receipt-paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.2 0 0 0 0 0.16 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  color: var(--receipt-ink);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  /* the torn zigzag bottom edge */
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 7px repeat-x;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 7px repeat-x;
+}
+.receipt.is-printing { animation: receipt-print 1.6s steps(16, end) both; }
+@keyframes receipt-print {
+  from { translate: 0 -100%; }
+  to   { translate: 0 0; }
+}
+.receipt__shop {
+  font-family: var(--font-sign);
+  font-size: 1.5rem;
+  line-height: 1.2;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: center;
+}
+.receipt__center { text-align: center; }
+.receipt__rule { margin: 8px 0; border-top: 1px dashed currentColor; opacity: 0.7; }
+.receipt__gap { height: 8px; }
+.receipt__kv { display: flex; align-items: baseline; }
+.receipt__key { white-space: nowrap; }
+.receipt__dots { flex: 1; min-width: 12px; overflow: hidden; white-space: nowrap; opacity: 0.6; }
+.receipt__dots::before { content: " ................................................................"; }
+.receipt__val { max-width: 58%; text-align: right; overflow-wrap: anywhere; }
+.receipt__total { font-weight: 700; }
+.receipt__barcode { display: block; width: 86%; height: 46px; margin: 12px auto 4px; }
+.receipt__barcode rect { fill: currentColor; }
+.receipt-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 18px;
+}
+@media (max-width: 639px) {
+  /* Phones: the line sits just above the pad, clear of the note tab and the
+     bottom-right corner (out of the grid's flow, so the calendar's height stays put) */
+  .receipt-link {
+    position: absolute;
+    left: 0;
+    bottom: 100%;
+    margin-bottom: 4px;
+    font-size: 0.875rem;
+  }
+  .note.receipt-card { padding: 24px 18px 18px; }
+  .receipt-window { margin-inline: 12px; }
+  .receipt { padding-inline: 12px; font-size: 0.75rem; }
 }

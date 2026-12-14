@@ -18,13 +18,13 @@
        + Homemade Apple (the bookseller's handwriting) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Gloock&family=Homemade+Apple&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Gloock&family=Homemade+Apple&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css">
-  <script src="script.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=25">
+  <script src="script.js?v=25" defer></script>
 </head>
 <body>
 
@@ -37,9 +37,6 @@
       <div class="scene__inner">
         <img class="scene__base" src="assets/room-empty.webp?v=21" width="5152" height="2876"
              alt="An empty Parisian bookshop at night: tall wooden shelves full of old books, and an arched window with purple curtains looking out on a snowy street.">
-
-        <!-- From day 11: the curtains in other velvets, right over the room picture (filled in by script.js) -->
-        <div class="curtains" id="curtains"></div>
 
         <!-- The wall sconces switched off: these pictures fade in over the lit ones -->
         <div class="sconces-off" id="sconcesOff" aria-hidden="true"></div>
@@ -129,6 +126,8 @@
     <div class="calendar__above">
       <p class="countdown" id="countdown" aria-hidden="true">20 more nights…</p>
       <p class="preview" id="previewTag" hidden>preview</p>
+      <!-- From day 11: the till prints your reading year -->
+      <button class="receipt-link" id="receiptLink" type="button" aria-haspopup="dialog" hidden>print your reading receipt <span aria-hidden="true">↓</span></button>
     </div>
 
     <div class="pad" id="pad" data-under="3" aria-hidden="true">
@@ -260,6 +259,33 @@
     <h2 class="note__title" id="recipeTitle">Chocolat chaud, the Paris way</h2>
     <p class="note__text recipe-card__list">500 ml whole milk · 100 g dark chocolate (70%), finely chopped · 1–2 tsp sugar · a pinch of salt.</p>
     <p class="note__text">Warm the milk until it steams (don’t let it boil). Off the heat, stir in the chocolate until melted. Back on low heat, whisk for 2–3 minutes until thick and glossy. Sweeten to taste. Serves two, or one very good evening.</p>
+  </aside>
+
+  <!-- ============ THE READING RECEIPT (day 11+) ============
+       Six quick questions, one per step, then the till prints a receipt. -->
+  <aside class="note receipt-card" id="receiptCard" role="dialog" aria-labelledby="receiptQ" tabindex="-1" hidden>
+    <button class="note__close" id="receiptClose" type="button" aria-label="Close">✕</button>
+    <form class="receipt-card__ask" id="receiptAsk" novalidate>
+      <div class="receipt-card__progress" aria-hidden="true"><span id="receiptProgress"></span></div>
+      <p class="receipt-card__count" id="receiptCount">1 of 6</p>
+      <h2 class="note__title receipt-card__q" id="receiptQ">Who is this receipt for?</h2>
+      <div class="receipt-card__field" id="receiptField"></div>
+      <div class="receipt-card__nav">
+        <button class="receipt-card__back" id="receiptBack" type="button">back</button>
+        <button class="receipt-card__next" id="receiptNext" type="submit">next</button>
+      </div>
+    </form>
+    <div class="receipt-card__out" id="receiptOut" hidden>
+      <div class="receipt-slot" aria-hidden="true"></div>
+      <div class="receipt-window">
+        <div class="receipt" id="receipt" role="img" aria-label="Your reading receipt"></div>
+      </div>
+      <div class="receipt-card__actions">
+        <button class="receipt-card__save" id="receiptSave" type="button">save for your story</button>
+        <button class="receipt-card__again" id="receiptAgain" type="button">print another</button>
+      </div>
+      <p class="visually-hidden" id="receiptStatus" role="status"></p>
+    </div>
   </aside>
 
   <!-- Says "Postcard saved" to screen readers after the stamp is used -->
