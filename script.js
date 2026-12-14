@@ -40,6 +40,12 @@ const SCONCES = {
 };
 
 const LAYERS = {
+  // The curtains in four other velvets (day 11), in their own box right over the room picture
+  // (holder: #curtains), so everything else stays in front of them. Plum = the original, no picture.
+  'curtains-emerald':  { x: 36.627, y: 7.893, w: 27.873, h: 60.709, v: 23, alt: '', holder: 'curtains' },
+  'curtains-bordeaux': { x: 36.627, y: 7.893, w: 27.873, h: 60.709, v: 23, alt: '', holder: 'curtains' },
+  'curtains-midnight': { x: 36.627, y: 7.893, w: 27.873, h: 60.709, v: 23, alt: '', holder: 'curtains' },
+  'curtains-mustard':  { x: 36.627, y: 7.893, w: 27.873, h: 60.709, v: 23, alt: '', holder: 'curtains' },
   // From the back to the front: the fairy lights (unlit bulbs under the lit ones), the ladder,
   // the reading corner, its side table, the blown-out candle, then the armchair's velvets.
   // v = a version number, bumped when the picture is replaced (so browsers fetch the new one)
@@ -127,10 +133,10 @@ const DAYS = [
   { day: 10, layer: null, interaction: 'ornaments',
     title: 'Make it yours',
     text: 'The presents under the tree aren’t for sale, they’re for decorating. Open one and make an ornament for the tree. Or ten.' },
-  // Day 11 is free since the garland moved to day 8 (placeholder until it gets its own thing)
-  { day: 11, layer: null,
-    title: 'Snow on the rooftops',
-    text: 'Nothing new tonight. Watch the snow settle over the rooftops of Paris, and stay a little longer.' },
+  { day: 11, layer: null, interaction: 'velvet-chocolate',
+    also: ['curtains-emerald', 'curtains-bordeaux', 'curtains-midnight', 'curtains-mustard'],
+    title: 'Velvet & chocolate',
+    text: 'The upholsterer came back with swatches for the curtains too. Try a matching set with the armchair. And there’s hot chocolate on the little table: add a marshmallow. Or three.' },
   { day: 12, layer: 'phone',
     title: 'An old telephone',
     text: 'Brass and polished wood. It hasn’t rung in years. Not yet.' },
@@ -241,7 +247,7 @@ function buildLayers(currentDay) {
     img.id = `layer-${name}`;
     placeInScene(img, layer);
     if (arriving.includes(name)) img.classList.add('is-new');
-    container.appendChild(img);
+    (layer.holder ? document.getElementById(layer.holder) : container).appendChild(img);
 
     // Some objects bring their own light (the reading lamp)
     if (layer.glow) addGlow({ ...layer.glow, speed: 6, delay: -2 });
@@ -1347,7 +1353,139 @@ function setupTable(currentDay) {
       tapTimer = setTimeout(() => { if (document.activeElement !== button) strong(false); }, 3000);
     });
     inner.append(button);
+    if (currentDay >= 11) setupHotChocolate(button, steam);
   }
+}
+
+/* ---------- 10c+. The hot chocolate (from day 11) ----------
+   The same button over the cup. 1st click: three marshmallows drop onto the rim, one
+   by one, each with a tiny plop, then bob gently; the steam puffs up once. 2nd click:
+   the recipe card. Later clicks: just the puff. For this visit only. */
+
+const CUP_RIM = { x: 78.55, y: 71.85 };               // measured on the painted cup: its rim runs from 77.4 to 79.8
+const MARSHMALLOWS = [                                // % of the scene, around the rim
+  { dx: -0.62, dy: 0.05, rotate: -12 },
+  { dx: 0.02,  dy: 0.22, rotate: 8 },
+  { dx: 0.6,   dy: 0.0,  rotate: -4 },
+];
+
+function marshmallowSVG(i) {
+  const id = `mallow${i}`;
+  return `<svg viewBox="0 0 20 18" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="${id}" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" style="stop-color: var(--mallow)"/>
+      <stop offset="1" style="stop-color: var(--mallow-shade)"/>
+    </linearGradient>
+  </defs>
+  <path d="M2.5 7 Q 2.5 4.2, 5.4 4.2 H 15.2 Q 17.8 4.2, 17.8 6.8 V 13.6 Q 17.8 16.6, 14.8 16.6 H 5.4 Q 2.5 16.6, 2.5 13.6 Z" style="fill: url(#${id})"/>
+  <path d="M3.2 6.6 Q 4 3, 7 3 H 15.6 Q 18.2 3.2, 17.4 6 Q 16.4 7.6, 13.6 7.6 H 6.2 Q 3.6 7.6, 3.2 6.6 Z" style="fill: var(--mallow)"/>
+  <path d="M14.6 7.4 Q 17.2 7, 17.8 5.6 V 13.6 Q 17.8 16.4, 15 16.6 Q 15.6 12, 14.6 7.4 Z" style="fill: var(--mallow-shade)" opacity="0.55"/>
+</svg>`;
+}
+
+function setupHotChocolate(button, steam) {
+  const inner = document.querySelector('.scene__inner');
+  const card = document.getElementById('recipeCard');
+  let clicks = 0;
+  const label = () => button.setAttribute('aria-label', clicks === 0
+    ? 'Add marshmallows to the hot chocolate'
+    : clicks === 1 ? 'Read the hot chocolate recipe' : 'Hold your hand over the hot chocolate');
+  label();
+
+  // The marshmallows sit just under the steam
+  const mallows = MARSHMALLOWS.map((m, i) => {
+    const el = document.createElement('span');
+    el.className = 'marshmallow';
+    el.innerHTML = marshmallowSVG(i);
+    el.style.rotate = `${m.rotate}deg`;
+    el.style.setProperty('--bob-delay', `${-i * 0.7}s`);
+    placeInScene(el, { x: CUP_RIM.x + m.dx, y: CUP_RIM.y + m.dy });
+    el.hidden = true;
+    return el;
+  });
+  steam.before(...mallows);
+
+  // The steam puffs up once: fuller for a moment, then back
+  function puff() {
+    steam.classList.add('is-strong');
+    if (!reduceMotion) {
+      steam.animate([{ scale: '1' }, { scale: '1.25 1.4' }, { scale: '1' }],
+        { duration: 1400, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
+    setTimeout(() => { if (!button.matches(':hover, :focus-visible')) steam.classList.remove('is-strong'); }, 1600);
+  }
+
+  function plopSound() {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx, t = ctx.currentTime;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(190, t + 0.07);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.05, t + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    osc.connect(gain).connect(out);
+    osc.start(t);
+    osc.stop(t + 0.12);
+  }
+
+  function drop() {
+    mallows.forEach((el, i) => setTimeout(() => {
+      el.hidden = false;
+      if (reduceMotion) {
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+        el.classList.add('is-in');
+        return;
+      }
+      el.animate([
+        { translate: '0 -320%', opacity: 0, easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
+        { translate: '0 -320%', opacity: 1, offset: 0.08, easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
+        { translate: '0 0', offset: 0.7, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        { translate: '0 -22%', offset: 0.85, easing: 'ease-in' },
+        { translate: '0 0' },
+      ], { duration: 560 });
+      setTimeout(plopSound, 390);
+      setTimeout(() => el.classList.add('is-in'), 560);     // then it bobs (style.css)
+    }, i * 380));
+    setTimeout(puff, 3 * 380 + 300);
+  }
+
+  // The recipe card: left of the cup on desktop, centred under the title on phones
+  let cardFrom = null;
+  function openCard() {
+    cardFrom = document.activeElement;
+    card.hidden = false;
+    const r = button.getBoundingClientRect();
+    const w = card.offsetWidth, h = card.offsetHeight;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const left = vw < 640 ? (vw - w) / 2 : r.left - 24 - w;
+    const top = vw < 640 ? 96 : r.top - h / 2;
+    card.style.left = `${clamp(left, 16, vw - w - 16)}px`;
+    card.style.top = `${clamp(top, 72, vh - h - 16)}px`;
+    card.focus({ preventScroll: true });
+  }
+  function closeCard() {
+    if (card.hidden) return;
+    card.hidden = true;
+    if (cardFrom && (card.contains(document.activeElement) || document.activeElement === card)) cardFrom.focus({ preventScroll: true });
+  }
+  document.getElementById('recipeClose').addEventListener('click', closeCard);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+  document.addEventListener('pointerdown', e => {
+    if (card.hidden || card.contains(e.target) || e.target === button) return;
+    closeCard();
+  });
+
+  button.addEventListener('click', () => {
+    clicks++;
+    if (clicks === 1) drop();
+    else if (clicks === 2) { puff(); openCard(); }
+    else puff();
+    label();
+  });
 }
 
 // The smoke of a blown-out candle: a thin grey thread that rises slowly, sways and
@@ -1622,13 +1760,14 @@ function setupFairyLights(currentDay) {
    they never take clicks: we read the alpha of one of them and check whether the
    click landed on the chair itself. Not saved: a refresh brings back the green. */
 
-const VELVETS = [
-  { name: 'emerald',       layer: null },              // the original chair
-  { name: 'bordeaux',      layer: 'armchair-bordeaux' },
-  { name: 'midnight blue', layer: 'armchair-midnight' },
-  { name: 'mustard',       layer: 'armchair-mustard' },
-  { name: 'plum',          layer: 'armchair-plum' },
+const VELVETS = [                                      // layer: the chair; curtains: the curtains (day 11)
+  { name: 'emerald',       layer: null,                curtains: 'curtains-emerald' },    // the original chair
+  { name: 'bordeaux',      layer: 'armchair-bordeaux', curtains: 'curtains-bordeaux' },
+  { name: 'midnight blue', layer: 'armchair-midnight', curtains: 'curtains-midnight' },
+  { name: 'mustard',       layer: 'armchair-mustard',  curtains: 'curtains-mustard' },
+  { name: 'plum',          layer: 'armchair-plum',     curtains: null },                  // the original curtains
 ];
+const FABRIC_FOR = ['armchair', 'curtains', 'both'];
 const CHAIR_ALPHA = 0.3;
 
 function setupArmchair(currentDay) {
@@ -1639,66 +1778,116 @@ function setupArmchair(currentDay) {
   const nameText = document.getElementById('fabricName');
   const pics = VELVETS.filter(v => v.layer).map(v => document.getElementById(`layer-${v.layer}`));
   pics.forEach(img => img.classList.add('armchair-velvet'));
+  // Day 11 on: the curtains too (same velvets, the same crossfade)
+  const hasCurtains = currentDay >= 11;
+  const curtainPics = hasCurtains ? VELVETS.filter(v => v.curtains).map(v => document.getElementById(`layer-${v.curtains}`)) : [];
+  curtainPics.forEach(img => img.classList.add('armchair-velvet'));
 
-  // For keyboards and screen readers: a real (hidden) button
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'visually-hidden chair-switch';
-  button.textContent = 'Choose a velvet for the armchair';
-  button.setAttribute('aria-expanded', 'false');
-  button.addEventListener('click', () => (card.hidden ? open() : close()));
-  inner.append(button);
+  // For keyboards and screen readers: real (hidden) buttons
+  const hiddenButton = (text, target) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'visually-hidden chair-switch';
+    b.textContent = text;
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => (card.hidden ? open(null, target, b) : close()));
+    inner.append(b);
+    return b;
+  };
+  const buttons = [hiddenButton('Choose a velvet for the armchair', 'armchair')];
+  if (hasCurtains) buttons.push(hiddenButton('Choose a velvet for the curtains', 'curtains'));
 
-  // Crossfade (400ms) with no green showing halfway. The pictures keep their order:
+  // Crossfade (400ms) with no original showing halfway. The pictures keep their order:
   // a velvet ABOVE the one on show fades in over it, then the old one goes;
   // a velvet BELOW it appears at once underneath, and the one on top fades away.
-  let shown = null;
   const set = (img, on, instant) => {
     if (instant) img.style.transition = 'none';
     img.classList.toggle('is-shown', on);
     if (instant) { void img.offsetWidth; img.style.transition = ''; }
   };
+  function fader(group) {
+    let shown = null;
+    return next => {
+      if (next === shown) return;
+      const old = shown;
+      shown = next;
+      if (next && (!old || group.indexOf(next) > group.indexOf(old))) {
+        set(next, true);
+        if (old) setTimeout(() => { if (shown !== old) set(old, false, true); }, 400);
+      } else {
+        if (next) set(next, true, true);
+        if (old) set(old, false);
+      }
+    };
+  }
+  const fadeChair = fader(pics), fadeCurtains = fader(curtainPics);
+  const worn = { armchair: VELVETS[0], curtains: VELVETS[4] };   // emerald chair, plum curtains
+  let target = 'armchair';
   function wear(velvet) {
-    const next = velvet.layer ? document.getElementById(`layer-${velvet.layer}`) : null;
-    if (next === shown) return;
-    const old = shown;
-    shown = next;
-    if (next && (!old || pics.indexOf(next) > pics.indexOf(old))) {
-      set(next, true);
-      if (old) setTimeout(() => { if (shown !== old) set(old, false, true); }, 400);
-    } else {
-      if (next) set(next, true, true);
-      if (old) set(old, false);
+    if (target !== 'curtains') {
+      worn.armchair = velvet;
+      fadeChair(velvet.layer ? document.getElementById(`layer-${velvet.layer}`) : null);
+    }
+    if (target !== 'armchair') {
+      worn.curtains = velvet;
+      fadeCurtains(velvet.curtains ? document.getElementById(`layer-${velvet.curtains}`) : null);
     }
   }
 
-  VELVETS.forEach((velvet, i) => {
+  // Day 11 on: "armchair · curtains · both" at the top of the card
+  const forButtons = [];
+  if (hasCurtains) {
+    const group = document.createElement('div');
+    group.className = 'fabric__for';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Choose what to cover');
+    FABRIC_FOR.forEach(value => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fabric__for-pick';
+      b.textContent = value;
+      b.addEventListener('click', () => { target = value; sync(); });
+      group.append(b);
+      forButtons.push(b);
+    });
+    list.before(group);
+  }
+
+  const swatches = VELVETS.map(velvet => {
     const swatch = document.createElement('button');
     swatch.type = 'button';
     swatch.className = `swatch swatch--${velvet.name.split(' ')[0]}`;
     swatch.setAttribute('aria-label', `${velvet.name} velvet`);
-    swatch.setAttribute('aria-pressed', String(i === 0));
-    swatch.addEventListener('click', () => {
-      wear(velvet);
-      nameText.textContent = `${velvet.name} velvet`;
-      list.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b === swatch)));
-    });
+    swatch.addEventListener('click', () => { wear(velvet); sync(); });
     list.append(swatch);
+    return swatch;
   });
+  // What the card shows: the velvet on the chosen thing ("both": the set, if they match)
+  function sync() {
+    forButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(FABRIC_FOR[i] === target)));
+    const on = target === 'both' ? (worn.armchair === worn.curtains ? worn.armchair : null) : worn[target];
+    swatches.forEach((b, i) => b.setAttribute('aria-pressed', String(VELVETS[i] === on)));
+    nameText.textContent = !on ? 'pick one for both' : target === 'both' ? `${on.name} velvet, a matching set` : `${on.name} velvet`;
+  }
+  sync();
 
   let openedAt = null;                                 // where the chair was clicked (for placing the card)
-  function open(point) {
+  let openedBy = buttons[0];
+  function open(point, forWhat = 'armchair', by = null) {
     openedAt = point || null;
+    openedBy = by || buttons[0];
+    target = forWhat;
+    sync();
     card.hidden = false;
-    button.setAttribute('aria-expanded', 'true');
+    buttons.forEach(b => b.setAttribute('aria-expanded', 'true'));
     place();
     card.focus({ preventScroll: true });
   }
   function close(returnFocus = true) {
     if (card.hidden) return;
     card.hidden = true;
-    button.setAttribute('aria-expanded', 'false');
-    if (returnFocus && !openedAt) button.focus({ preventScroll: true });
+    buttons.forEach(b => b.setAttribute('aria-expanded', 'false'));
+    if (returnFocus && !openedAt) openedBy.focus({ preventScroll: true });
   }
   document.getElementById('fabricClose').addEventListener('click', () => close());
   card.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
@@ -1710,27 +1899,66 @@ function setupArmchair(currentDay) {
   }).catch(() => { /* no clicks on the picture: the hidden button still works */ });
   // (the book stack's button overlaps the chair's left edge: the chair's pixels win there)
   const free = target => !target.closest('button:not(.reads-spot), a, .fog, .note');
+
+  // Day 11: clicks on the curtains (alpha > 0.3 on the bordeaux curtains), only where
+  // nothing else is painted on top (the garland, the tree, the plants, the cat…).
+  // They sit inside the steamy glass's box, so the glass mustn't get the press there.
+  let onCurtainPixels = () => false;
+  const covers = new Map();                            // a pixel reader per picture in front, made when first needed
+  function covered(x, y) {
+    const pictures = [...document.querySelectorAll('#layers img.layer, #sconcesOff img')];
+    return pictures.some(img => {
+      if (img.classList.contains('armchair-velvet') && !img.classList.contains('is-shown')) return false;
+      if (!img.naturalWidth || getComputedStyle(img).opacity === '0') return false;
+      const r = img.getBoundingClientRect();
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+      if (!covers.has(img)) {
+        try { covers.set(img, pixelReader(img, 0, CHAIR_ALPHA)); } catch { covers.set(img, () => false); }
+      }
+      return covers.get(img)(x, y);
+    });
+  }
+  const onCurtains = e => hasCurtains
+    && (e.target === inner || e.target.matches('.fog, .scene__base'))
+    && onCurtainPixels(e.clientX, e.clientY) && !covered(e.clientX, e.clientY);
+  if (hasCurtains) {
+    const pic = curtainPics[1];                          // the bordeaux curtains
+    pic.decode().then(() => { onCurtainPixels = pixelReader(pic, 0, CHAIR_ALPHA); }).catch(() => {});
+    inner.addEventListener('pointerdown', e => { if (onCurtains(e)) e.stopPropagation(); }, true);
+  }
+
   inner.addEventListener('click', e => {
-    if (!free(e.target) || !onChair(e.clientX, e.clientY)) return;
-    card.hidden ? open({ x: e.clientX, y: e.clientY }) : close(false);
+    const chair = free(e.target) && onChair(e.clientX, e.clientY);
+    const curtains = !chair && onCurtains(e);
+    if (!chair && !curtains) return;
+    const forWhat = chair ? 'armchair' : 'curtains';
+    if (card.hidden) open({ x: e.clientX, y: e.clientY }, forWhat);
+    else if (target !== forWhat && target !== 'both') { target = forWhat; sync(); }
+    else close(false);
   });
   inner.addEventListener('pointermove', e => {
-    inner.classList.toggle('is-over-chair', free(e.target) && onChair(e.clientX, e.clientY));
+    inner.classList.toggle('is-over-chair', (free(e.target) && onChair(e.clientX, e.clientY)) || onCurtains(e));
   });
   // A click anywhere else puts the swatches away (but not the click that opens them)
   document.addEventListener('pointerdown', e => {
-    if (card.hidden || card.contains(e.target) || e.target === button) return;
+    if (card.hidden || card.contains(e.target) || buttons.includes(e.target)) return;
     if (free(e.target) && onChair(e.clientX, e.clientY)) return;
     close(false);
   });
 
-  // Desktop: left of the armchair, level with its back. Phones: centred, under the title.
+  // Desktop: left of the armchair, level with its back (from the curtains: beside the click).
+  // Phones: centred, under the title.
   function place() {
     const r = pics[0].getBoundingClientRect();
     const w = card.offsetWidth, h = card.offsetHeight;
     const vw = window.innerWidth, vh = window.innerHeight;
-    const left = vw < 640 ? (vw - w) / 2 : r.left - 24 - w;
-    const top = vw < 640 ? 96 : r.top;
+    const byCurtains = target === 'curtains' && openedAt;
+    let left = r.left - 24 - w, top = r.top;
+    if (byCurtains) {
+      left = openedAt.x + 32 + w < vw - 16 ? openedAt.x + 32 : openedAt.x - 32 - w;
+      top = openedAt.y - h / 2;
+    }
+    if (vw < 640) { left = (vw - w) / 2; top = 96; }
     card.style.left = `${clamp(left, 16, vw - w - 16)}px`;
     card.style.top = `${clamp(top, 72, vh - h - 16)}px`;
   }

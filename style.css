@@ -73,6 +73,9 @@
   --velvet-midnight: #222c4d;
   --velvet-mustard: #b98d2f;
   --velvet-plum: #53284b;
+  /* The marshmallows in the hot chocolate (day 11): muted cream-pink, in lamplight */
+  --mallow: #e4cdc3;
+  --mallow-shade: #b8958c;
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -881,7 +884,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .note.cat-slip,
 .note.star-slip,
 .note.gift-slip,
-.note.globe-card {
+.note.globe-card,
+.note.recipe-card {
   left: auto;                     /* left / top are set by script.js */
   right: auto;
   bottom: auto;
@@ -896,6 +900,9 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .note.cat-slip { width: 260px; rotate: 1.5deg; }
 .note.star-slip { width: 260px; rotate: -1deg; }
 .note.gift-slip { width: 240px; rotate: 1deg; }
+.note.recipe-card { width: 300px; rotate: 1deg; }
+.note.recipe-card .note__title { padding-right: 44px; }
+.recipe-card__list { font-style: italic; }
 .note.cat-slip .note__text,
 .note.star-slip .note__text,
 .note.gift-slip .note__text { margin-top: 0; padding-right: 44px; }   /* room for the ✕ */
@@ -1099,6 +1106,51 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .armchair-velvet.is-shown { opacity: 1; }
 /* The pointer only over the chair itself (script.js checks the pixels) */
 .scene__inner.is-over-chair { cursor: pointer; }
+
+/* Day 11: what the velvet covers, "armchair · curtains · both", above the swatches */
+.fabric__for {
+  display: flex;
+  align-items: center;
+  margin: 6px -8px 0;
+}
+.fabric__for-pick {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink-70);
+  cursor: pointer;
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 5px;
+  transition: color 0.2s var(--ease), text-decoration-color 0.2s var(--ease);
+}
+.fabric__for-pick + .fabric__for-pick::before {
+  content: '·';
+  display: inline-block;          /* no underline under the dot */
+  margin: 0 10px 0 -6px;
+  color: var(--ink-70);
+}
+.fabric__for-pick:hover { color: var(--ink); }
+.fabric__for-pick[aria-pressed="true"] { color: var(--ink); text-decoration-color: currentColor; }
+.fabric__for-pick:focus-visible { outline: 1.5px solid var(--ink-70); outline-offset: -4px; }
+
+/* The marshmallows on the hot chocolate (day 11): they drop in, then bob gently */
+.marshmallow {
+  position: absolute;
+  width: 0.5%;
+  translate: -50% -60%;
+  pointer-events: none;
+  filter: saturate(0.82) brightness(0.9) sepia(0.12) drop-shadow(0 1px 1px var(--ornament-shadow));
+}
+.marshmallow[hidden] { display: none; }
+.marshmallow svg { display: block; width: 100%; height: auto; overflow: visible; }
+.marshmallow.is-in { animation: mallow-bob 2.6s ease-in-out var(--bob-delay, 0s) infinite alternate; }
+@keyframes mallow-bob {
+  from { transform: translateY(0) rotate(0deg); }
+  to   { transform: translateY(-12%) rotate(3deg); }
+}
 
 /* ---------- The shop cat (from day 6) ---------- */
 
