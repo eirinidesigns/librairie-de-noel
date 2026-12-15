@@ -4590,11 +4590,8 @@ async function drawReceiptStory(d, bg = 'plum') {
   c.fillStyle = onGround;
   c.textAlign = 'center';
   c.font = 'italic 36px "Instrument Serif"';
-  c.fillText('print yours → librairiedenoel.netlify.app', SW / 2, SH - 132);
-  c.globalAlpha = 0.7;
-  c.font = 'italic 28px "Instrument Serif"';
-  c.fillText('made by @eirinidesigns', SW / 2, SH - 86);
-  c.globalAlpha = 1;
+  c.textBaseline = 'middle';
+  c.fillText('print yours → librairiedenoel.netlify.app', SW / 2, SH - 110);   // centred in the band under the receipt
   return new Promise(resolve => s.toBlob(resolve, 'image/png'));
 }
 
