@@ -4097,6 +4097,8 @@ function receiptLines(d) {
     { kind: 'barcode' },
     { kind: 'center', text: 'MERCI · À L’ANNÉE PROCHAINE' },
     { kind: 'center', text: 'librairiedenoel.netlify.app', lower: true },
+    { kind: 'rule', short: true },
+    { kind: 'credit', text: 'DESIGNED BY @EIRINIDESIGNS', href: 'https://www.instagram.com/eirinidesigns/' },
   ].filter(Boolean);
 }
 
@@ -4296,7 +4298,16 @@ function setupReceipt(currentDay) {
         if (line.lower) p.style.textTransform = 'none';
         paper.append(p);
       } else if (line.kind === 'line') paper.append(make('p', 'receipt__line', line.text));
-      else if (line.kind === 'rule') paper.append(make('div', 'receipt__rule'));
+      else if (line.kind === 'rule') paper.append(make('div', `receipt__rule${line.short ? ' receipt__rule--short' : ''}`));
+      else if (line.kind === 'credit') {
+        const p = make('p', 'receipt__credit');
+        const a = make('a', null, line.text);
+        a.href = line.href;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        p.append(a);
+        paper.append(p);
+      }
       else if (line.kind === 'gap') paper.append(make('div', 'receipt__gap'));
       else if (line.kind === 'kv') {
         const row = make('p', `receipt__kv${line.bold ? ' receipt__total' : ''}`);
@@ -4319,7 +4330,7 @@ function setupReceipt(currentDay) {
         paper.append(svg);
       }
     });
-    paper.setAttribute('aria-label', receiptLines(d).filter(l => l.text || l.key).map(l => l.text || `${l.key}: ${l.value}`).join('. '));
+    // (a group, not an image: its lines are read as they are, and the credit link stays a link)
   }
 
   let story = null;                                    // the story picture, made as soon as the receipt shows
@@ -4488,7 +4499,8 @@ async function drawReceiptStory(d, bg = 'plum') {
   lines.forEach(line => {
     if (line.kind === 'shop') { ops.push({ shop: line.text, y: y + 52 }); y += 80; }
     else if (line.kind === 'gap') y += LH * 0.5;
-    else if (line.kind === 'rule') { ops.push({ rule: true, y: y + LH * 0.45 }); y += LH; }
+    else if (line.kind === 'rule') { ops.push({ rule: true, short: line.short, y: y + LH * 0.45 }); y += LH; }
+    else if (line.kind === 'credit') { ops.push({ text: line.text, align: 'center', small: true, y: y + FS * 0.8 }); y += LH * 0.9; }
     else if (line.kind === 'barcode') { ops.push({ barcode: true, y: y + 14 }); y += 120; }
     else if (line.kind === 'center' || line.kind === 'line') {
       wrap(line.text, cols).forEach(row => { ops.push({ text: row, align: line.kind === 'center' ? 'center' : 'left', y: y + FS }); y += LH; });
@@ -4534,15 +4546,16 @@ async function drawReceiptStory(d, bg = 'plum') {
       o.setLineDash([9, 7]);
       o.lineWidth = 2;
       o.beginPath();
-      o.moveTo(PAD, op.y);
-      o.lineTo(W - PAD, op.y);
+      const inset = op.short ? W * 0.32 : PAD;           // the short one under the url: a third of the width
+      o.moveTo(inset, op.y);
+      o.lineTo(W - inset, op.y);
       o.stroke();
       o.restore();
     } else if (op.barcode) {
       const bw = (W - PAD * 2) * 0.86, bx = (W - bw) / 2;
       receiptBars(d).forEach(([x, w]) => o.fillRect(bx + x / 100 * bw, op.y, w / 100 * bw, 90));
     } else {
-      o.font = `${op.bold ? 'bold ' : ''}${FS}px "Courier Prime"`;
+      o.font = `${op.bold ? 'bold ' : ''}${op.small ? Math.round(FS * 0.8) : FS}px "Courier Prime"`;
       o.textAlign = op.align;
       o.fillText(op.text, op.align === 'center' ? W / 2 : op.align === 'right' ? W - PAD : PAD, op.y);
     }
@@ -4564,7 +4577,7 @@ async function drawReceiptStory(d, bg = 'plum') {
     c.fill();
   }
   c.globalAlpha = 1;
-  const scale = Math.min(1, 1560 / H);                   // a very long receipt still fits
+  const scale = Math.min(1, 1500 / H);                   // a very long receipt still fits, clear of the lines below
   c.save();
   c.translate(SW / 2, SH / 2 - 40);
   c.rotate(-2 * Math.PI / 180);
@@ -4575,9 +4588,13 @@ async function drawReceiptStory(d, bg = 'plum') {
   c.drawImage(r, -W / 2, -H / 2);
   c.restore();
   c.fillStyle = onGround;
-  c.font = 'italic 34px "Instrument Serif"';
   c.textAlign = 'center';
-  c.fillText('librairiedenoel.netlify.app', SW / 2, SH - 90);
+  c.font = 'italic 36px "Instrument Serif"';
+  c.fillText('print yours → librairiedenoel.netlify.app', SW / 2, SH - 132);
+  c.globalAlpha = 0.7;
+  c.font = 'italic 28px "Instrument Serif"';
+  c.fillText('made by @eirinidesigns', SW / 2, SH - 86);
+  c.globalAlpha = 1;
   return new Promise(resolve => s.toBlob(resolve, 'image/png'));
 }
 

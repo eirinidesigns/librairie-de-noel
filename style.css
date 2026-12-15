@@ -2575,6 +2575,16 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   text-align: center;
 }
 .receipt__center { text-align: center; }
+.receipt__rule--short { width: 36%; margin-inline: auto; }
+.receipt__credit { margin-top: 2px; text-align: center; font-size: 0.6875rem; }
+.receipt__credit a {
+  color: inherit;
+  text-decoration: underline transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.2s var(--ease);
+}
+.receipt__credit a:hover { text-decoration-color: currentColor; }
+.receipt__credit a:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
 .receipt__rule { margin: 8px 0; border-top: 1px dashed currentColor; opacity: 0.7; }
 .receipt__gap { height: 8px; }
 .receipt__kv { display: flex; align-items: baseline; }
