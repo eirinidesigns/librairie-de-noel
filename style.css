@@ -1992,11 +1992,11 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   }
   /* The tab sits at the pad's bottom-right, out of the grid's flow, so showing
      or hiding it never changes the calendar's height (the open note sits on that) */
-  /* tucked over the pad's blank right edge, so its right end stays clear of the
-     Netlify badge (about 202×64px in the bottom-right corner) */
+  /* beside the pad again, as close as it goes, so the words end before the Netlify badge
+     (only the tab's folded corner may slip under it) */
   .note-tab {
     position: absolute;
-    left: calc(var(--pad-w) - 14px);
+    left: calc(var(--pad-w) + 4px);
     bottom: 0;
     margin: 0;
   }
