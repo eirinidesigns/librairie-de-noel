@@ -4023,6 +4023,15 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
    words go in with textContent. */
 
 const RECEIPT_KEY = 'librairie-de-noel:receipt';
+const RECEIPT_BG_KEY = 'librairie-de-noel:receipt-bg';
+const RECEIPT_BGS = ['plum', 'bordeaux', 'fir', 'midnight', 'cream'];   // story backgrounds (tokens --story-*)
+function getReceiptBg() {
+  try { const bg = localStorage.getItem(RECEIPT_BG_KEY); return RECEIPT_BGS.includes(bg) ? bg : 'plum'; }
+  catch { return 'plum'; }
+}
+function setReceiptBg(bg) {
+  try { localStorage.setItem(RECEIPT_BG_KEY, bg); } catch { /* fine: just this visit */ }
+}
 const RECEIPT_PLACES = ['in bed', 'on the train', 'in the bath', 'at a café', 'on the beach', 'under a blanket', 'in a queue'];
 const RECEIPT_ERAS = ['romance', 'thriller', 'fantasy', 'classics', 'self-help', 'a bit of everything'];
 const RECEIPT_PAID = ['late nights & coffee', '“just one more chapter”', 'cancelled plans', 'hot chocolate', 'stolen lunch breaks'];
@@ -4124,6 +4133,24 @@ function setupReceipt(currentDay) {
   const status = document.getElementById('receiptStatus');
   const saveButton = document.getElementById('receiptSave');
   link.hidden = false;
+
+  // The story background: chosen under the receipt, previewed on the stage behind it
+  const stage = document.getElementById('receiptStage');
+  const swatches = [...document.querySelectorAll('.receipt-swatch')];
+  let bg = getReceiptBg();
+  function showBg() {
+    stage.dataset.bg = bg;
+    swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  }
+  showBg();
+  swatches.forEach(s => s.addEventListener('click', () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    setReceiptBg(bg);
+    showBg();
+    if (saved) story = drawReceiptStory(saved, bg);   // make the picture again in the new colour
+  }));
+
   // A one-time cue when the strip is first in view: right away if the note is folded,
   // otherwise the first time the note is folded away (its tab shows up then)
   const noteTab = document.getElementById('noteTab');
@@ -4301,7 +4328,7 @@ function setupReceipt(currentDay) {
       printerSound();
     }
     status.textContent = 'Your reading receipt is printed.';
-    story = drawReceiptStory(d);
+    story = drawReceiptStory(d, bg);
     card.focus({ preventScroll: true });
   }
   function print() {
@@ -4361,7 +4388,7 @@ function setupReceipt(currentDay) {
 
   // --- Save for your story ---
   saveButton.addEventListener('click', async () => {
-    const blob = await (story || (saved && drawReceiptStory(saved)));
+    const blob = await (story || (saved && drawReceiptStory(saved, bg)));
     if (!blob) return;
     const name = 'reading-receipt-2026.png';
     const file = new File([blob], name, { type: 'image/png' });
@@ -4413,7 +4440,7 @@ function setupReceipt(currentDay) {
 
 // The receipt for a story: 1080×1920, night plum with soft snow, the receipt drawn
 // from the data (so the type is crisp), a little crooked, with a soft shadow.
-async function drawReceiptStory(d) {
+async function drawReceiptStory(d, bg = 'plum') {
   await document.fonts.ready;
   await Promise.all([
     document.fonts.load('26px "Courier Prime"'),
@@ -4519,11 +4546,13 @@ async function drawReceiptStory(d) {
   const SW = 1080, SH = 1920;
   const s = sizedCanvas(SW, SH);
   const c = s.getContext('2d');
-  c.fillStyle = token('--plum');
+  const light = bg === 'cream';                          // a light ground: ink snow and text, a deeper shadow
+  const onGround = token(light ? '--ink' : '--cream');
+  c.fillStyle = token(`--story-${RECEIPT_BGS.includes(bg) ? bg : 'plum'}`);
   c.fillRect(0, 0, SW, SH);
-  c.fillStyle = token('--cream');
+  c.fillStyle = onGround;
   for (let i = 0; i < 140; i++) {                        // soft snow
-    c.globalAlpha = 0.08 + Math.random() * 0.22;
+    c.globalAlpha = light ? 0.08 + Math.random() * 0.14 : 0.08 + Math.random() * 0.22;
     c.beginPath();
     c.arc(Math.random() * SW, Math.random() * SH, 1.5 + Math.random() * 3.5, 0, Math.PI * 2);
     c.fill();
@@ -4534,12 +4563,12 @@ async function drawReceiptStory(d) {
   c.translate(SW / 2, SH / 2 - 40);
   c.rotate(-2 * Math.PI / 180);
   c.scale(scale, scale);
-  c.shadowColor = 'rgb(0 0 0 / 0.5)';
-  c.shadowBlur = 50;
-  c.shadowOffsetY = 22;
+  c.shadowColor = light ? 'rgb(43 34 48 / 0.42)' : 'rgb(0 0 0 / 0.5)';
+  c.shadowBlur = light ? 56 : 50;
+  c.shadowOffsetY = light ? 26 : 22;
   c.drawImage(r, -W / 2, -H / 2);
   c.restore();
-  c.fillStyle = token('--cream');
+  c.fillStyle = onGround;
   c.font = 'italic 34px "Instrument Serif"';
   c.textAlign = 'center';
   c.fillText('librairiedenoel.netlify.app', SW / 2, SH - 90);

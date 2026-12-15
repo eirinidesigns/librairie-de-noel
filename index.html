@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=27">
-  <script src="script.js?v=27" defer></script>
+  <link rel="stylesheet" href="style.css?v=28">
+  <script src="script.js?v=28" defer></script>
 </head>
 <body>
 
@@ -278,9 +278,22 @@
       </div>
     </form>
     <div class="receipt-card__out" id="receiptOut" hidden>
-      <div class="receipt-slot" aria-hidden="true"></div>
-      <div class="receipt-window">
-        <div class="receipt" id="receipt" role="img" aria-label="Your reading receipt"></div>
+      <!-- The stage takes the story background chosen below, as a live preview -->
+      <div class="receipt-stage" id="receiptStage">
+        <div class="receipt-slot" aria-hidden="true"></div>
+        <div class="receipt-window">
+          <div class="receipt" id="receipt" role="img" aria-label="Your reading receipt"></div>
+        </div>
+      </div>
+      <div class="receipt-card__bg">
+        <span class="receipt-card__bg-label" id="receiptBgLabel">background</span>
+        <div class="receipt-card__swatches" id="receiptSwatches" role="group" aria-labelledby="receiptBgLabel">
+          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="true"></button>
+          <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
+        </div>
       </div>
       <div class="receipt-card__actions">
         <button class="receipt-card__save" id="receiptSave" type="button">save for your story</button>
