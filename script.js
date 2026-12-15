@@ -4463,7 +4463,7 @@ async function drawReceiptStory(d, bg = 'plum') {
     document.fonts.load('26px "Courier Prime"'),
     document.fonts.load('bold 26px "Courier Prime"'),
     document.fonts.load('52px Gloock'),
-    document.fonts.load('italic 34px "Instrument Serif"'),
+    document.fonts.load('30px "Courier Prime"'),
   ]).catch(() => {});
   const css = getComputedStyle(document.documentElement);
   const token = name => css.getPropertyValue(name).trim();
@@ -4589,7 +4589,7 @@ async function drawReceiptStory(d, bg = 'plum') {
   c.restore();
   c.fillStyle = onGround;
   c.textAlign = 'center';
-  c.font = 'italic 36px "Instrument Serif"';
+  c.font = '30px "Courier Prime"';                       // the till's type, straight
   c.textBaseline = 'middle';
   c.fillText('print yours → librairiedenoel.netlify.app', SW / 2, SH - 110);   // centred in the band under the receipt
   return new Promise(resolve => s.toBlob(resolve, 'image/png'));
