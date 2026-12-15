@@ -2474,39 +2474,28 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .receipt-card__next:focus-visible,
 .receipt-card__save:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
 
-/* After printing: the story itself (the 1080×1920 canvas, drawn by script.js at the
-   screen's pixel density). Wide screens (900px+): the picture and a narrow column of
-   controls side by side. Narrower: the picture as wide as the card, the controls in a
-   bar stuck to the card's bottom; only the card scrolls, without a visible scrollbar. */
+/* After printing: the story itself (the 1080×1920 canvas), as tall as the screen allows,
+   with the colours and the buttons below it. script.js sets its size so the whole card
+   fits without scrolling, and draws it at the screen's pixel density. */
 .receipt-card__out { margin-top: 18px; }
 .receipt-card__out[hidden] { display: none; }
 .note.receipt-card.is-printed {
-  width: auto;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100svh - 16px);
-  scrollbar-width: none;
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  max-height: 92svh;
+  scrollbar-width: none;           /* if a very short screen ever needs it, the card scrolls, quietly */
 }
 .note.receipt-card.is-printed::-webkit-scrollbar { display: none; }
-.receipt-card.is-printed .receipt-card__out {
-  display: grid;
-  grid-template-columns: auto 240px;
-  align-items: end;
-  gap: 28px;
-  margin-top: 0;
-}
 .receipt-preview {
   position: relative;
+  width: fit-content;
+  margin-inline: auto;
   border-radius: 6px;
   overflow: hidden;
   background: var(--plum);
   box-shadow: 0 1px 2px var(--paper-shadow);
 }
-.receipt-preview__canvas {
-  display: block;
-  height: min(88svh, 900px);
-  width: auto;
-  aspect-ratio: 9 / 16;
-}
+.receipt-preview__canvas { display: block; width: 240px; height: auto; }   /* real size from script.js */
 .receipt-preview__wait {
   position: absolute;
   inset: 0;
@@ -2534,7 +2523,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .receipt-preview__credit {
   position: absolute;
   translate: -50% -50%;
-  rotate: -1.5deg;
+  rotate: -1deg;
   border-radius: 2px;
 }
 /* the drawn line is only ~13px tall: a taller, invisible tap area around it (44px+) */
@@ -2546,21 +2535,23 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 /* Background swatches for the story picture */
 .receipt-card__bg {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 10px;
+  margin-top: 12px;
 }
 .receipt-card__bg-label {
   font-style: italic;
   font-size: 0.9375rem;
   color: var(--ink-70);
 }
-.receipt-card__swatches { display: grid; grid-template-columns: repeat(3, 44px); margin-left: -2px; }
+.receipt-card__swatches { display: flex; }
 .receipt-swatch {
   --swatch: var(--story-plum);
   display: grid;
   place-items: center;
-  width: 44px;                     /* touch target; the dot itself is 28px */
+  width: 40px;                     /* touch target; the dot itself is 28px */
   height: 44px;
   padding: 0;
   border: 0;
@@ -2592,13 +2583,12 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .receipt-swatch[data-bg="cream"]    { --swatch: var(--story-cream); }
 .receipt-card__actions {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  margin-top: 22px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
 }
-.receipt-card__actions .receipt-card__again { align-self: flex-start; }
-
 /* The full-size receipt: the picture as large as the screen allows, on a dark scrim */
 .receipt-zoom {
   position: fixed;
@@ -2637,31 +2627,19 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .receipt-zoom__close:hover { color: var(--paper); }
 .receipt-zoom__close:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
 
+/* Phones and narrow tablets: the card's bottom edge 64px above the screen's, clear of
+   the Netlify badge; script.js makes the picture as tall as the rest allows */
 @media (max-width: 899px) {
   .note.receipt-card.is-printed {
-    width: calc(100vw - 16px);
-    max-width: none;
-    padding: 20px 16px 0;          /* no bottom padding: the bar sits on the card's bottom edge */
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    translate: -50% 0;
+    max-height: calc(100svh - 72px - env(safe-area-inset-bottom));
   }
-  .receipt-card.is-printed .receipt-card__out { display: block; margin-top: 22px; }
-  .receipt-preview__canvas { width: 100%; height: auto; }
-  .receipt-card__panel {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    margin: 0 -16px;
-    padding: 6px 16px calc(72px + env(safe-area-inset-bottom));   /* the Netlify badge's corner stays free */
-    background: var(--paper);
-    box-shadow: 0 -10px 16px -12px var(--paper-shadow);
-  }
-  .receipt-card__bg { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; }
-  .receipt-card__swatches { display: flex; margin-left: 0; }
-  .receipt-swatch { width: 40px; }
-  /* "save" full width, "print another" centred under it: nothing in the bottom-right corner */
-  .receipt-card__actions { gap: 0; margin-top: 4px; }
-  .receipt-card__actions .receipt-card__again { align-self: center; }
 }
 @media (max-width: 639px) {
   .note.receipt-card { padding: 24px 18px 18px; }
+  /* phones: the full width, so the colours and the buttons each keep to one row */
+  .note.receipt-card.is-printed { width: calc(100vw - 24px); padding: 22px 14px 14px; }
   .receipt-card__bg-label { font-size: 0.8125rem; }
 }

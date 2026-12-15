@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=36">
-  <script src="script.js?v=36" defer></script>
+  <link rel="stylesheet" href="style.css?v=37">
+  <script src="script.js?v=37" defer></script>
 </head>
 <body>
 
@@ -286,23 +286,20 @@
         <button class="receipt-preview__zoom" id="receiptZoomOpen" type="button" aria-label="See your receipt full size" hidden></button>
         <a class="receipt-preview__credit" id="receiptCredit" href="https://www.instagram.com/eirinidesigns/" target="_blank" rel="noopener" hidden><span class="visually-hidden">Designed by @eirinidesigns, on Instagram</span></a>
       </div>
-      <!-- the controls: a column beside the picture on wide screens, a bar along the card's bottom on narrow ones -->
-      <div class="receipt-card__panel">
-        <div class="receipt-card__bg">
-          <span class="receipt-card__bg-label" id="receiptBgLabel">background</span>
-          <div class="receipt-card__swatches" id="receiptSwatches" role="group" aria-labelledby="receiptBgLabel">
-            <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
-            <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
-            <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
-            <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
-            <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
-            <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
-          </div>
+      <div class="receipt-card__bg">
+        <span class="receipt-card__bg-label" id="receiptBgLabel">background</span>
+        <div class="receipt-card__swatches" id="receiptSwatches" role="group" aria-labelledby="receiptBgLabel">
+          <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
+          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
         </div>
-        <div class="receipt-card__actions">
-          <button class="receipt-card__save" id="receiptSave" type="button">save for your story</button>
-          <button class="receipt-card__again" id="receiptAgain" type="button">print another</button>
-        </div>
+      </div>
+      <div class="receipt-card__actions">
+        <button class="receipt-card__save" id="receiptSave" type="button">save for your story</button>
+        <button class="receipt-card__again" id="receiptAgain" type="button">print another</button>
       </div>
       <p class="visually-hidden" id="receiptStatus" role="status"></p>
     </div>

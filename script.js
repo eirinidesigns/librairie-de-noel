@@ -4145,7 +4145,7 @@ function drawReceipt(d) {
 
   // Lay everything out first (to know the height), as a list of drawing steps
   const ops = [];
-  let y = DEPTH + 52;
+  let y = DEPTH + 44;
   // one line of text, its capitals centred in a line box of height lh
   const line = (text, font, lh, align = 'left', tracking = 0) => {
     const base = y + lh / 2 + capHeight(font) / 2;
@@ -4160,15 +4160,15 @@ function drawReceipt(d) {
   y += 8;
   line('Reading Receipt', sign(80), 92, 'center');
   line('2026', sign(150), 150, 'center');
-  y += 22; divider(); y += 24;
+  y += 14; divider(); y += 16;
   line('LIBRAIRIE DE NOËL · RUE DES FLOCONS, PARIS', mono(20), 30, 'center');
-  y += 14;
+  y += 10;
   line(upper(d.printed), mono(24), 36);
   if (d.name.trim()) line(`RECEIPT FOR: ${upper(d.name.trim())}`, mono(24), 36);
   line('SERVED BY: THE SHOP CAT', mono(24), 36);
 
   // Hero stats: books · pages · hours, in a thin box
-  y += 26;
+  y += 18;
   const boxTop = y, boxH = 150, colW = CW / 3;
   ops.push({ type: 'box', x: L, y: boxTop, w: CW, h: boxH, cols: 3 });
   [[enNumber(d.books), 'BOOKS'], [enNumber(receiptPages(d)), 'PAGES'], [enNumber(receiptHours(d)), 'HOURS']].forEach(([n, label], i) => {
@@ -4178,7 +4178,7 @@ function drawReceipt(d) {
     ops.push({ type: 'text', text: n, font: sign(size), align: 'center', x: cx, base: boxTop + 26 + 64 / 2 + capHeight(sign(size)) / 2 });
     ops.push({ type: 'text', text: label, font: mono(18), align: 'center', tracking: 18 * 0.2, x: cx, base: boxTop + 104 + 13 + capHeight(mono(18)) / 2 });
   });
-  y = boxTop + boxH + 26;
+  y = boxTop + boxH + 18;
 
   // Items with dot leaders. The value always ends at the same right edge R; dots sit on
   // the character grid counted from R, so they line up from row to row.
@@ -4218,11 +4218,11 @@ function drawReceipt(d) {
   };
   const era = d.era === 'a bit of everything' ? 'A BIT OF EVERYTHING' : `${upper(d.era)} ERA`;
   const dnf = d.finishedAll ? 'NONE. RESPECT.' : d.dnf.trim() ? upper(d.dnf.trim()) : '—';
-  row('READING ERA', era, 28, false, 28 * 1.55);
-  row('FAVOURITE', d.favourite.trim() ? upper(d.favourite.trim()) : '—', 28, false, 28 * 1.55);
-  row('DID NOT FINISH', dnf, 28, false, 28 * 1.55);
-  row('READ MOSTLY', upper(d.place), 28, false, 28 * 1.55);
-  y += 16; divider(); y += 20;
+  row('READING ERA', era, 28, false, 28 * 1.45);
+  row('FAVOURITE', d.favourite.trim() ? upper(d.favourite.trim()) : '—', 28, false, 28 * 1.45);
+  row('DID NOT FINISH', dnf, 28, false, 28 * 1.45);
+  row('READ MOSTLY', upper(d.place), 28, false, 28 * 1.45);
+  y += 10; divider(); y += 14;
 
   // Totals, and the red PAID stamp over the dots between them (never over a number)
   const books = `${d.books} ${d.books === 1 ? 'BOOK' : 'BOOKS'}`;
@@ -4238,29 +4238,29 @@ function drawReceipt(d) {
   sw *= k; sh *= k; [bw, bh] = bbox(sw, sh);
   const stamp = { type: 'stamp', w: sw, h: sh, k, angle, cx: gapTo - bw / 2, cy: (t1.top + t2.bottom) / 2 };
   ops.push(stamp);
-  y = Math.max(y, stamp.cy + bh / 2) + 18;
+  y = Math.max(y, stamp.cy + bh / 2) + 12;
   if (d.books === 0) line('2027 IS YOURS', mono(24, true), 36, 'center');
   if (d.books >= 52) line('★ A BOOK A WEEK CLUB', mono(24, true), 36, 'center');
 
   // Paid with, the barcode and its digits, the shop's goodbye, the credit
-  y += 6;
+  y += 2;
   const paidFont = mono(24);
   const paidText = `PAID WITH: ${upper(d.paid)}`;
   line(paidText, paidFont, 36);
-  y += 30;
+  y += 20;
   ops.push({ type: 'barcode', x: (W - 640) / 2, y, w: 640, h: 110 });
   y += 110 + 8;
   const pad4 = n => String(n).padStart(4, '0');
   line(`2026 ${pad4(d.books)} ${pad4(d.goal)} ${pad4(receiptPages(d))}`, mono(20), 30, 'center', 20 * 0.12);
-  y += 24;
+  y += 16;
   line('MERCI · À L’ANNÉE PROCHAINE', mono(22), 34, 'center');
   line('librairiedenoel.netlify.app', mono(22), 34, 'center');
-  y += 26; divider(200); y += 24;
+  y += 16; divider(200); y += 16;
   const creditTop = y;
   line('DESIGNED BY @EIRINIDESIGNS', mono(18), 28, 'center', 18 * 0.06);
   const creditW = width('DESIGNED BY @EIRINIDESIGNS', mono(18), 18 * 0.06);
   const credit = { x: W / 2 - creditW / 2 - 8, y: creditTop - 4, w: creditW + 16, h: 36 };
-  const H = Math.ceil(y + 52 + DEPTH);
+  const H = Math.ceil(y + 44 + DEPTH);
 
   // --- Draw (at 2×) ---
   const S = 2;
@@ -4385,7 +4385,7 @@ function drawReceipt(d) {
 
 /* --- 2. The story: 1080×1920 --- */
 const STORY_W = 1080, STORY_H = 1920;
-const STORY_TILT = -1.5 * Math.PI / 180;
+const STORY_TILT = -1 * Math.PI / 180;
 let roomImage = null;
 function loadRoomImage() {
   if (!roomImage) {
@@ -4455,13 +4455,15 @@ async function storyGround(bg) {
   storyGrounds.set(bg, g);
   return g;
 }
-// Where the receipt goes: as large as possible inside x 80–1000, y 230–1560 (the
-// Instagram-safe area), tilted −1.5°
+// Where the receipt goes: tilted −1°, as large as possible inside x 40–1040 and from
+// y 200 down to where "print yours" still fits 36px under it and above y 1630
+const STORY_TOP = 200, STORY_LINE = 1630, STORY_LINE_GAP = 36, STORY_LINE_H = 28;
 function placeReceipt(r) {
   const cos = Math.cos(STORY_TILT), sin = Math.abs(Math.sin(STORY_TILT));
   const bw = r.w * cos + r.h * sin, bh = r.w * sin + r.h * cos;
-  const s = Math.min(920 / bw, 1330 / bh);
-  const cx = STORY_W / 2, cy = 230 + 1330 / 2;
+  const room = STORY_LINE - STORY_LINE_H - STORY_LINE_GAP - STORY_TOP;
+  const s = Math.min(1000 / bw, room / bh);
+  const cx = STORY_W / 2, cy = STORY_TOP + room / 2;
   return { s, cx, cy, lowest: cy + bh * s / 2 };
 }
 function drawReceiptInto(c, r, at, shift = 0, light = false, k = 1) {   // k: the canvas's scale (shadows don't follow transforms)
@@ -4502,8 +4504,8 @@ function paintStory(ground, r, bg, k = 1) {
   c.textBaseline = 'alphabetic';
   const text = 'print yours → librairiedenoel.netlify.app';
   const m = c.measureText(text);
-  let base = at.lowest + 40 + m.actualBoundingBoxAscent;               // 40px under the receipt's lowest point
-  base = Math.min(base, 1620 - m.actualBoundingBoxDescent);            // and never below 1620
+  let base = at.lowest + STORY_LINE_GAP + m.actualBoundingBoxAscent;   // 36px under the receipt's lowest point
+  base = Math.min(base, STORY_LINE - m.actualBoundingBoxDescent);      // and never below 1630
   c.fillText(text, STORY_W / 2, base);
   const story = sizedCanvas(W, H);
   const s = story.getContext('2d');
@@ -4686,11 +4688,24 @@ function setupReceipt(currentDay) {
   const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
   showBg();
 
-  // The card's picture: CSS sets its size; the canvas gets one pixel per screen pixel
+  // The picture as tall as the screen allows, the whole card without scrolling (under
+  // 900px the card ends 64px above the screen's bottom, clear of the Netlify badge);
+  // the canvas gets one pixel per screen pixel
   const viewK = () => view.width / STORY_W;
   function fit() {
     if (card.hidden || out.hidden) return;
-    const k = storyScale(view.clientHeight);
+    const narrow = window.innerWidth < 900;
+    const maxH = narrow ? window.innerHeight - 72 : window.innerHeight * 0.92;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const maxW = Math.min(window.innerWidth - 24, window.innerWidth < 640 ? Infinity : 720) - padX;
+    for (let pass = 0; pass < 2; pass++) {                  // twice: the rows below may rewrap
+      const chrome = card.scrollHeight - view.offsetHeight;
+      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
+      view.style.height = `${h}px`;
+      view.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+    const k = storyScale(view.offsetHeight);
     if (Math.abs(k - viewK()) < 1e-6) return;
     view.width = Math.round(STORY_W * k);
     view.height = Math.round(STORY_H * k);
@@ -4833,6 +4848,7 @@ function setupReceipt(currentDay) {
     card.classList.remove('is-printed');
     card.removeAttribute('aria-label');
     card.setAttribute('aria-labelledby', 'receiptQ');
+    view.style.width = view.style.height = '';
     printing = false;
     status.textContent = '';
     render();
