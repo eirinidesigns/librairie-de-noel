@@ -1979,7 +1979,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
     max-height: 40svh;
     padding: 22px 18px 14px;
   }
-  .note-tab__paper { font-size: 1rem; padding: 6px 18px 6px 12px; }
+  .note-tab__paper { font-size: 1rem; padding: 6px 14px 6px 9px; }
 
   /* "20 more nights…" and "preview" sit right of the pad, level with its top,
      so they read as part of the calendar; the note tab waits below them */
@@ -1992,9 +1992,11 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   }
   /* The tab sits at the pad's bottom-right, out of the grid's flow, so showing
      or hiding it never changes the calendar's height (the open note sits on that) */
+  /* tucked over the pad's blank right edge, so its right end stays clear of the
+     Netlify badge (about 202×64px in the bottom-right corner) */
   .note-tab {
     position: absolute;
-    left: calc(var(--pad-w) + 10px);
+    left: calc(var(--pad-w) - 14px);
     bottom: 0;
     margin: 0;
   }
@@ -2390,6 +2392,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .receipt-card__field { margin-top: 14px; }
 .receipt-card__input {
   width: 100%;
+  min-height: 44px;                /* a full-size tap target */
   padding: 6px 0;
   border: 0;
   border-bottom: 1px solid var(--ink-70);
@@ -2534,6 +2537,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   rotate: -1.5deg;
   border-radius: 2px;
 }
+/* the drawn line is only ~13px tall: a taller, invisible tap area around it (44px+) */
+.receipt-preview__credit::after { content: ""; position: absolute; inset: -16px -6px; }
 .receipt-preview__credit:hover { box-shadow: inset 0 -1px 0 var(--ink-70); }
 .receipt-preview__credit:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
 .receipt-preview__credit[hidden] { display: none; }
@@ -2645,15 +2650,16 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
     bottom: 0;
     z-index: 1;
     margin: 0 -16px;
-    padding: 6px 16px 10px;
+    padding: 6px 16px calc(72px + env(safe-area-inset-bottom));   /* the Netlify badge's corner stays free */
     background: var(--paper);
     box-shadow: 0 -10px 16px -12px var(--paper-shadow);
   }
   .receipt-card__bg { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; }
   .receipt-card__swatches { display: flex; margin-left: 0; }
   .receipt-swatch { width: 40px; }
-  .receipt-card__actions { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
-  .receipt-card__actions .receipt-card__again { align-self: auto; }
+  /* "save" full width, "print another" centred under it: nothing in the bottom-right corner */
+  .receipt-card__actions { gap: 0; margin-top: 4px; }
+  .receipt-card__actions .receipt-card__again { align-self: center; }
 }
 @media (max-width: 639px) {
   .note.receipt-card { padding: 24px 18px 18px; }
