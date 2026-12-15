@@ -4015,7 +4015,7 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
 
 
 /* ---------- 10p. The reading receipt (from day 11) ----------
-   "print your reading receipt ↓" by the calendar opens a paper card with six quick
+   "your receipt" (the till strip by the note tab) opens a paper card with seven quick
    questions, one per step. Then the till prints a receipt out of a slot (in small
    steps, with a soft dot-matrix sound). The answers are kept (localStorage), so
    reopening shows the receipt straight away. "save for your story" draws it again
@@ -4024,21 +4024,24 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
 
 const RECEIPT_KEY = 'librairie-de-noel:receipt';
 const RECEIPT_PLACES = ['in bed', 'on the train', 'in the bath', 'at a café', 'on the beach', 'under a blanket', 'in a queue'];
+const RECEIPT_ERAS = ['romance', 'thriller', 'fantasy', 'classics', 'self-help', 'a bit of everything'];
 const RECEIPT_PAID = ['late nights & coffee', '“just one more chapter”', 'cancelled plans', 'hot chocolate', 'stolen lunch breaks'];
 const RECEIPT_STEPS = [
   { q: 'Who is this receipt for?', key: 'name', kind: 'text', max: 18, placeholder: 'first name (optional)' },
-  { q: 'How many books did you read in 2026?', key: 'books', kind: 'number' },
+  { q: 'How many books did you read in 2026?', key: 'books', kind: 'number', min: 0 },
+  { q: 'What was your reading era?', key: 'era', kind: 'choice', options: RECEIPT_ERAS },
   { q: 'Your favourite book of the year?', key: 'favourite', kind: 'text', max: 80, placeholder: 'title (optional)' },
   { q: 'The one you didn’t finish?', key: 'dnf', kind: 'dnf', max: 80, placeholder: 'title' },
-  { q: 'Where did you read the most?', key: 'place', kind: 'choice' },
-  { q: 'Your 2026 in one word?', key: 'word', kind: 'text', max: 14, placeholder: 'one word', required: true },
+  { q: 'Where did you read the most?', key: 'place', kind: 'choice', options: RECEIPT_PLACES },
+  { q: 'Your 2027 reading goal?', key: 'goal', kind: 'number', min: 1 },
 ];
-const receiptDefaults = () => ({ name: '', books: 12, favourite: '', dnf: '', finishedAll: false, place: '', word: '' });
+const receiptDefaults = () => ({ name: '', books: 12, era: '', favourite: '', dnf: '', finishedAll: false, place: '', goal: null });
 
 function getReceipt() {
   try {
     const d = JSON.parse(localStorage.getItem(RECEIPT_KEY));
     if (!d || typeof d !== 'object' || !Number.isInteger(d.books) || !RECEIPT_PLACES.includes(d.place)) return null;
+    if (!RECEIPT_ERAS.includes(d.era) || !Number.isInteger(d.goal)) return null;   // an older receipt: ask again
     return d;
   } catch { return null; }
 }
@@ -4064,6 +4067,7 @@ function receiptLines(d) {
     { kind: 'line', text: 'SERVED BY: THE SHOP CAT' },
     { kind: 'rule' },
     { kind: 'kv', key: 'BOOKS READ', value: `×${d.books}` },
+    { kind: 'kv', key: 'READING ERA', value: d.era === 'a bit of everything' ? 'A BIT OF EVERYTHING' : `${upper(d.era)} ERA` },
     { kind: 'kv', key: 'FAVOURITE', value: d.favourite.trim() ? upper(d.favourite.trim()) : '—' },
     { kind: 'kv', key: 'DID NOT FINISH', value: dnf },
     { kind: 'kv', key: 'READ MOSTLY', value: upper(d.place) },
@@ -4071,10 +4075,10 @@ function receiptLines(d) {
     { kind: 'kv', key: 'HOURS (EST.)', value: thinNumber(Math.round(pages / 40)) },
     { kind: 'rule' },
     { kind: 'kv', key: 'TOTAL', value: d.books === 0 ? '0 BOOKS · 2027 IS YOURS' : `${d.books} ${d.books === 1 ? 'BOOK' : 'BOOKS'}`, bold: true },
+    { kind: 'kv', key: 'PRE-ORDER 2027', value: `${d.goal} ${d.goal === 1 ? 'BOOK' : 'BOOKS'}`, bold: true },
     d.books >= 52 && { kind: 'center', text: '★ A BOOK A WEEK CLUB' },
     { kind: 'gap' },
     { kind: 'line', text: `PAID WITH: ${upper(d.paid)}` },
-    { kind: 'line', text: `WORD OF THE YEAR: ${d.word.trim() ? upper(d.word.trim()) : '—'}` },
     { kind: 'barcode' },
     { kind: 'center', text: 'MERCI · À L’ANNÉE PROCHAINE' },
     { kind: 'center', text: 'librairiedenoel.netlify.app', lower: true },
@@ -4084,7 +4088,7 @@ function receiptLines(d) {
 // A barcode from a hash of the answers: [x, width] bars on a 0–100 line
 function receiptBars(d) {
   let h = 2166136261;
-  for (const ch of JSON.stringify([d.name, d.books, d.favourite, d.dnf, d.finishedAll, d.place, d.word])) {
+  for (const ch of JSON.stringify([d.name, d.books, d.era, d.favourite, d.dnf, d.finishedAll, d.place, d.goal])) {
     h ^= ch.codePointAt(0);
     h = Math.imul(h, 16777619);
   }
@@ -4158,7 +4162,7 @@ function setupReceipt(currentDay) {
   }
   function valid() {
     const s = RECEIPT_STEPS[step];
-    if (s.kind === 'choice') return RECEIPT_PLACES.includes(answers.place);
+    if (s.kind === 'choice') return s.options.includes(answers[s.key]);
     if (s.required) return answers[s.key].trim().length > 0;
     return true;
   }
@@ -4178,24 +4182,31 @@ function setupReceipt(currentDay) {
       first = input(s);
       field.append(first);
     } else if (s.kind === 'number') {
+      const max = 365;
+      if (s.key === 'goal' && answers.goal == null) answers.goal = clamp(answers.books + 3, 1, max);   // this year + 3
       const row = make('div', 'receipt-card__stepper');
       const minus = make('button', 'receipt-card__step', '−');
       const plus = make('button', 'receipt-card__step', '+');
       minus.type = plus.type = 'button';
       minus.setAttribute('aria-label', 'One book fewer');
       plus.setAttribute('aria-label', 'One book more');
+      const key = s.key, min = s.min;
       const num = make('input', 'receipt-card__input');
       num.type = 'number';
       num.inputMode = 'numeric';
-      num.min = 0;
-      num.max = 365;
-      num.value = answers.books;
+      num.min = min;
+      num.max = max;
+      num.value = answers[key];
       num.setAttribute('aria-labelledby', 'receiptQ');
-      const set = n => { answers.books = clamp(Math.round(Number(n) || 0), 0, 365); num.value = answers.books; };
+      const set = n => {
+        answers[key] = clamp(Math.round(Number(n) || 0), min, max);
+        num.value = answers[key];
+        if (key === 'books') answers.goal = null;        // the goal follows a changed year (+3)
+      };
       num.addEventListener('change', () => set(num.value));
-      num.addEventListener('input', () => { if (num.value !== '') answers.books = clamp(Math.round(Number(num.value) || 0), 0, 365); });
-      minus.addEventListener('click', () => set(answers.books - 1));
-      plus.addEventListener('click', () => set(answers.books + 1));
+      num.addEventListener('input', () => { if (num.value !== '') answers[key] = clamp(Math.round(Number(num.value) || 0), min, max); });
+      minus.addEventListener('click', () => set(answers[key] - 1));
+      plus.addEventListener('click', () => set(answers[key] + 1));
       row.append(minus, num, plus);
       field.append(row);
       first = num;
@@ -4215,15 +4226,15 @@ function setupReceipt(currentDay) {
       const group = make('div', 'receipt-card__chips');
       group.setAttribute('role', 'group');
       group.setAttribute('aria-labelledby', 'receiptQ');
-      const chips = RECEIPT_PLACES.map(place => {
-        const chip = make('button', 'receipt-card__chip', place);
+      const chips = s.options.map(option => {
+        const chip = make('button', 'receipt-card__chip', option);
         chip.type = 'button';
         chip.addEventListener('click', () => {
-          answers.place = place;
+          answers[s.key] = option;
           chips.forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
           check();
         });
-        chip.setAttribute('aria-pressed', String(answers.place === place));
+        chip.setAttribute('aria-pressed', String(answers[s.key] === option));
         return chip;
       });
       group.append(...chips);
