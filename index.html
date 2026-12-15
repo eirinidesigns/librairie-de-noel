@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=28">
-  <script src="script.js?v=28" defer></script>
+  <link rel="stylesheet" href="style.css?v=29">
+  <script src="script.js?v=29" defer></script>
 </head>
 <body>
 
@@ -285,6 +285,8 @@
           <div class="receipt" id="receipt" role="img" aria-label="Your reading receipt"></div>
         </div>
       </div>
+      <!-- Colours and buttons stay at the bottom of the card while a tall receipt scrolls under them -->
+      <div class="receipt-card__dock">
       <div class="receipt-card__bg">
         <span class="receipt-card__bg-label" id="receiptBgLabel">background</span>
         <div class="receipt-card__swatches" id="receiptSwatches" role="group" aria-labelledby="receiptBgLabel">
@@ -298,6 +300,7 @@
       <div class="receipt-card__actions">
         <button class="receipt-card__save" id="receiptSave" type="button">save for your story</button>
         <button class="receipt-card__again" id="receiptAgain" type="button">print another</button>
+      </div>
       </div>
       <p class="visually-hidden" id="receiptStatus" role="status"></p>
     </div>

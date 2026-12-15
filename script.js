@@ -3198,7 +3198,7 @@ function setupGlobe(currentDay) {
 const TREE = { x: 19.546, y: 23.331, w: 26.320, h: 73.853 };   // % of the scene (= LAYERS['tree-base'])
 const STAR = { x: 28.96, y: 16.3, w: 4.35, v: 22 };           // its home on the tree top (% of the scene)
 const STAR_FLOOR = { x: 39.7, y: 72.8, rotate: -18 };            // where it waits: just right of the parcels
-const STAR_FLOOR_PHONE = { x: 39.7, y: 72.8, rotate: -18 };      // phones: a little further back, clear of the calendar
+const STAR_FLOOR_PHONE = { x: 47.5, y: 71.2, rotate: -18 };      // phones: on the floor right of the receipt strip, clear of the calendar
 const STAR_SNAP = 6;                                           // % of the scene width: close enough to drop it
 try { localStorage.removeItem('librairie-de-noel:star-placed'); } catch { /* the star isn't remembered any more: clear the old key */ }
 const GIFTS_ALPHA = 0.3;
@@ -3219,7 +3219,12 @@ function keepHintOnScreen(hint) {
   };
   let queued = false;
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; keepOnScreen(); }); } };
+  // It follows the room's own opening scroll (centring on the window), then stops as soon as
+  // the visitor touches the room: from there it stays put in the room, with its star
   stage.addEventListener('scroll', queue, { passive: true });
+  const stop = () => stage.removeEventListener('scroll', queue);
+  ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(type =>
+    stage.addEventListener(type, stop, { once: true, passive: true }));
   window.addEventListener('resize', queue);
   document.fonts.ready.then(queue);
   queue();
@@ -3280,7 +3285,8 @@ function setupTree(currentDay) {
   star.before(halo);
 
   // Every day: a handwritten hint right above the star, centred on it (it follows STAR_REST).
-  // On phones the panorama shows only part of the room: the hint slides sideways to stay on screen.
+  // On phones the panorama shows only part of the room: the hint is nudged sideways once, so it
+// starts on screen, then stays with the star as the room is panned.
   let hint = null;
   if (!placed) {
     hint = document.createElement('p');

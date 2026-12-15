@@ -1997,11 +1997,11 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
     bottom: 0;
     margin: 0;
   }
-  /* The receipt strip: above the note tab's column, over the "10 more nights…" line
-     (right on top of the tab it would cover that line, and beside it the badge corner) */
+  /* The receipt strip: above the date pad, on the left (clear of the "10 more nights…"
+     line, the note tab and the badge corner) */
   .receipt-tab {
     position: absolute;
-    left: calc(var(--pad-w) + 10px);
+    left: 0;
     bottom: calc(100% + 6px);
     margin: 0;
   }
@@ -2585,6 +2585,18 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .receipt__total { font-weight: 700; }
 .receipt__barcode { display: block; width: 86%; height: 46px; margin: 12px auto 4px; }
 .receipt__barcode rect { fill: currentColor; }
+/* The dock: swatches + buttons stay in view at the bottom of the card; the receipt
+   scrolls under it. It reaches over the card's side and bottom padding, so the paper
+   behind it is seamless, with a soft edge on top. */
+.receipt-card__dock {
+  position: sticky;
+  bottom: -20px;                  /* the card's bottom padding */
+  z-index: 2;
+  margin: 0 -24px -20px;
+  padding: 2px 24px 20px;
+  background: var(--paper);
+  box-shadow: 0 -10px 12px -10px var(--paper-shadow);
+}
 .receipt-card__actions {
   display: flex;
   flex-wrap: wrap;
@@ -2595,6 +2607,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 }
 @media (max-width: 639px) {
   .note.receipt-card { padding: 24px 18px 18px; }
+  .receipt-card__dock { bottom: -18px; margin: 0 -18px -18px; padding: 2px 18px 18px; }
   .receipt-window { margin-inline: 12px; }
   .receipt-stage { padding-inline: 6px; }
   .receipt { padding-inline: 12px; font-size: 0.75rem; }
