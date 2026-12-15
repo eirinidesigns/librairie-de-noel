@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=25">
-  <script src="script.js?v=25" defer></script>
+  <link rel="stylesheet" href="style.css?v=26">
+  <script src="script.js?v=26" defer></script>
 </head>
 <body>
 
@@ -126,8 +126,6 @@
     <div class="calendar__above">
       <p class="countdown" id="countdown" aria-hidden="true">20 more nights…</p>
       <p class="preview" id="previewTag" hidden>preview</p>
-      <!-- From day 11: the till prints your reading year -->
-      <button class="receipt-link" id="receiptLink" type="button" aria-haspopup="dialog" hidden>print your reading receipt <span aria-hidden="true">↓</span></button>
     </div>
 
     <div class="pad" id="pad" data-under="3" aria-hidden="true">
@@ -151,6 +149,10 @@
     <!-- The folded note waits right next to the calendar (bottom-left), keeping the
          bottom-right corner free for the Netlify badge -->
     <button class="note-tab" id="noteTab" type="button" hidden><span class="note-tab__paper">today’s note</span></button>
+    <!-- From day 11: a little till receipt strip under the note tab, opens the reading receipt -->
+    <button class="receipt-tab" id="receiptTab" type="button" aria-haspopup="dialog" aria-expanded="false" hidden>
+      <span class="receipt-tab__paper">your receipt<span class="receipt-tab__bars" aria-hidden="true"></span></span>
+    </button>
   </footer>
 
   <!-- ============ TODAY'S NOTE FROM THE BOOKSELLER ============

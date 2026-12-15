@@ -4106,7 +4106,7 @@ function receiptBars(d) {
 
 function setupReceipt(currentDay) {
   if (currentDay < 11) return;
-  const link = document.getElementById('receiptLink');
+  const link = document.getElementById('receiptTab');
   const card = document.getElementById('receiptCard');
   const ask = document.getElementById('receiptAsk');
   const out = document.getElementById('receiptOut');
@@ -4120,6 +4120,19 @@ function setupReceipt(currentDay) {
   const status = document.getElementById('receiptStatus');
   const saveButton = document.getElementById('receiptSave');
   link.hidden = false;
+  // A one-time cue when the strip is first in view: right away if the note is folded,
+  // otherwise the first time the note is folded away (its tab shows up then)
+  const noteTab = document.getElementById('noteTab');
+  const cue = () => { if (!reduceMotion) link.classList.add('is-cued'); };
+  requestAnimationFrame(() => {
+    if (!noteTab.hidden) return cue();
+    const watch = new MutationObserver(() => {
+      if (noteTab.hidden) return;
+      watch.disconnect();
+      cue();
+    });
+    watch.observe(noteTab, { attributes: true, attributeFilter: ['hidden'] });
+  });
 
   let answers = receiptDefaults();
   let step = 0;

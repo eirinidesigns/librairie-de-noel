@@ -1557,7 +1557,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   grid-template-columns: var(--pad-w) auto;
   grid-template-areas:
     "above above"
-    "pad   tab";
+    "pad   tab"
+    "pad   receipt";
   align-items: start;
   column-gap: 14px;
   row-gap: 4px;
@@ -1675,27 +1676,6 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 }
 .preview[hidden] { display: none; }
 
-/* Day 11: "print your reading receipt ↓", a handwritten line like the countdown */
-.receipt-link {
-  pointer-events: auto;           /* .calendar ignores the mouse, the link must not */
-  min-height: 32px;
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  font-family: var(--font-hand);
-  font-size: 1.0625rem;
-  line-height: 1.7;
-  color: var(--cream);
-  white-space: nowrap;
-  text-shadow: 0 1px 10px var(--shade);
-  rotate: -4deg;
-  transform-origin: 0 100%;
-  cursor: pointer;
-  transition: translate 0.25s var(--ease);
-}
-.receipt-link[hidden] { display: none; }
-.receipt-link:hover { translate: 0 -3px; }
-.receipt-link:focus-visible { outline: 1px solid var(--cream); outline-offset: 4px; }
 
 /* ---------- 8. The bookseller's note, pinned bottom right ---------- */
 
@@ -1853,6 +1833,66 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .note-tab:hover { translate: 0 -3px; }
 .note-tab:focus-visible { outline: 1px solid var(--cream); outline-offset: 4px; }
 
+/* Day 11: a little till receipt under the note tab, opens the reading receipt.
+   Same tilt, shadow and hover lift as the tab; thermal paper with a torn bottom edge. */
+.receipt-tab {
+  grid-area: receipt;
+  position: relative;
+  justify-self: start;
+  margin-top: 8px;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  rotate: -2deg;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 8px var(--paper-shadow));
+  transition: translate 0.25s var(--ease);
+}
+.receipt-tab[hidden] { display: none; }
+.receipt-tab:hover { translate: 0 -3px; }
+.receipt-tab:active { translate: 0 0; }
+.receipt-tab:focus-visible { outline: 1px solid var(--cream); outline-offset: 4px; }
+.receipt-tab__paper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 8px 16px 13px;
+  background: var(--receipt-paper);
+  color: var(--receipt-ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 8px 5px repeat-x;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 8px 5px repeat-x;
+}
+/* a tiny barcode line under the words */
+.receipt-tab__bars {
+  display: block;
+  width: 100%;
+  height: 6px;
+  background: repeating-linear-gradient(90deg,
+    currentColor 0 1px, transparent 1px 3px, currentColor 3px 5px, transparent 5px 6px,
+    currentColor 6px 7px, transparent 7px 10px, currentColor 10px 11px, transparent 11px 12px);
+  opacity: 0.8;
+}
+/* Once, when it first shows: it slides down a little and settles, like paper out of a till */
+.receipt-tab.is-cued { animation: receipt-tab-out 0.8s var(--ease) backwards; }
+@keyframes receipt-tab-out {
+  0%   { translate: 0 -6px; opacity: 0; }
+  35%  { opacity: 1; }
+  70%  { translate: 0 1px; }
+  100% { translate: 0 0; }
+}
+
 .note-tab__paper {
   display: flex;
   align-items: center;
@@ -1951,6 +1991,15 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
     bottom: 0;
     margin: 0;
   }
+  /* The receipt strip: above the note tab's column, over the "10 more nights…" line
+     (right on top of the tab it would cover that line, and beside it the badge corner) */
+  .receipt-tab {
+    position: absolute;
+    left: calc(var(--pad-w) + 10px);
+    bottom: calc(100% + 6px);
+    margin: 0;
+  }
+  .receipt-tab__paper { font-size: 0.6875rem; padding: 6px 12px 11px; min-height: 40px; }
 
   /* The hint sits in the middle of the glass */
   .window-hint { top: 38.2%; }
@@ -2482,15 +2531,6 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   margin-top: 18px;
 }
 @media (max-width: 639px) {
-  /* Phones: the line sits just above the pad, clear of the note tab and the
-     bottom-right corner (out of the grid's flow, so the calendar's height stays put) */
-  .receipt-link {
-    position: absolute;
-    left: 0;
-    bottom: 100%;
-    margin-bottom: 4px;
-    font-size: 0.875rem;
-  }
   .note.receipt-card { padding: 24px 18px 18px; }
   .receipt-window { margin-inline: 12px; }
   .receipt { padding-inline: 12px; font-size: 0.75rem; }
