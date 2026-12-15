@@ -4464,7 +4464,7 @@ function placeReceipt(r) {
   const cx = STORY_W / 2, cy = 230 + 1330 / 2;
   return { s, cx, cy, lowest: cy + bh * s / 2 };
 }
-function drawReceiptInto(c, r, at, shift = 0, light = false) {
+function drawReceiptInto(c, r, at, shift = 0, light = false, k = 1) {   // k: the canvas's scale (shadows don't follow transforms)
   c.save();
   c.translate(at.cx, at.cy);
   c.rotate(STORY_TILT);
@@ -4473,25 +4473,29 @@ function drawReceiptInto(c, r, at, shift = 0, light = false) {
   const x = -r.w / 2, y = -r.h / 2 + shift;
   // a soft, real shadow: one wide, one tight
   c.shadowColor = light ? 'rgb(43 34 48 / 0.34)' : 'rgb(0 0 0 / 0.42)';
-  c.shadowBlur = 70;
-  c.shadowOffsetY = 36;
+  c.shadowBlur = 70 * k;
+  c.shadowOffsetY = 36 * k;
   c.drawImage(r.canvas, x, y, r.w, r.h);
   c.shadowColor = light ? 'rgb(43 34 48 / 0.3)' : 'rgb(0 0 0 / 0.38)';
-  c.shadowBlur = 6;
-  c.shadowOffsetY = 3;
+  c.shadowBlur = 6 * k;
+  c.shadowOffsetY = 3 * k;
   c.drawImage(r.canvas, x, y, r.w, r.h);
   c.restore();
 }
-// The story without the receipt (background + "print yours"), and with it
-async function composeStory(r, bg) {
+// The story without the receipt (background + "print yours"), and with it, drawn at
+// scale k (1 = the 1080×1920 file; the card and the full-size view use their own k, so
+// they stay crisp at the screen's pixel density with the very same layout)
+function paintStory(ground, r, bg, k = 1) {
   const css = getComputedStyle(document.documentElement);
   const token = name => css.getPropertyValue(name).trim();
-  const ground = await storyGround(bg);
   const at = placeReceipt(r);
   const light = bg === 'cream';
-  const under = sizedCanvas(STORY_W, STORY_H);
+  const W = Math.round(STORY_W * k), H = Math.round(STORY_H * k);
+  const under = sizedCanvas(W, H);
   const c = under.getContext('2d');
-  c.drawImage(ground, 0, 0);
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(ground, 0, 0, W, H);
+  c.scale(k, k);
   c.fillStyle = token(light ? '--ink' : '--cream');
   c.font = '30px "Courier Prime"';
   c.textAlign = 'center';
@@ -4501,11 +4505,21 @@ async function composeStory(r, bg) {
   let base = at.lowest + 40 + m.actualBoundingBoxAscent;               // 40px under the receipt's lowest point
   base = Math.min(base, 1620 - m.actualBoundingBoxDescent);            // and never below 1620
   c.fillText(text, STORY_W / 2, base);
-  const story = sizedCanvas(STORY_W, STORY_H);
+  const story = sizedCanvas(W, H);
   const s = story.getContext('2d');
   s.drawImage(under, 0, 0);
-  drawReceiptInto(s, r, at, 0, light);
-  return { under, story, at, light };
+  s.scale(k, k);
+  drawReceiptInto(s, r, at, 0, light, k);
+  return { under, story, at, light, ground, k };
+}
+async function composeStory(r, bg) {
+  return paintStory(await storyGround(bg), r, bg, 1);
+}
+// The scale for a canvas shown `cssHeight` px tall: one canvas pixel per screen pixel
+// (a height in steps of 16, so 9:16 stays exact), at most 1.5× the file
+function storyScale(cssHeight) {
+  const h = Math.round(cssHeight * (window.devicePixelRatio || 1) / 16) * 16;
+  return clamp(h, 320, STORY_H * 1.5) / STORY_H;
 }
 
 function setupReceipt(currentDay) {
@@ -4526,6 +4540,10 @@ function setupReceipt(currentDay) {
   const creditLink = document.getElementById('receiptCredit');
   const status = document.getElementById('receiptStatus');
   const saveButton = document.getElementById('receiptSave');
+  const zoomOpen = document.getElementById('receiptZoomOpen');
+  const zoom = document.getElementById('receiptZoom');
+  const zoomCanvas = document.getElementById('receiptZoomCanvas');
+  const zoomClose = document.getElementById('receiptZoomClose');
   link.hidden = false;
 
   // A one-time cue when the strip is first in view: right away if the note is folded,
@@ -4659,29 +4677,32 @@ function setupReceipt(currentDay) {
   // --- The story picture in the card ---
   let bg = getReceiptBg();
   let receipt = null;          // the drawn receipt (drawReceipt)
-  let story = null;            // { under, story, at, light } for the current background
+  let story = null;            // { under, story, at, light, ground, k } for the current background (k = 1: the file)
+  let shown = null;            // the same, drawn at the card's own scale
+  let printing = false;        // the print animation is running
   let blob = null;             // the PNG of the story, made ahead (so sharing stays inside the tap)
   let run = 0;                 // cancels an older drawing or animation
   const swatches = [...document.querySelectorAll('.receipt-swatch')];
   const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
   showBg();
 
-  // The picture as tall as the screen allows, the whole card without scrolling
+  // The card's picture: CSS sets its size; the canvas gets one pixel per screen pixel
+  const viewK = () => view.width / STORY_W;
   function fit() {
     if (card.hidden || out.hidden) return;
-    const phone = window.innerWidth < 640;
-    const maxH = phone ? window.innerHeight - 24 : window.innerHeight * 0.92;
-    const cs = getComputedStyle(card);
-    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-    const maxW = Math.min(window.innerWidth - 24, phone ? Infinity : 720) - padX;
-    for (let pass = 0; pass < 2; pass++) {                  // twice: the rows below may rewrap
-      const chrome = card.scrollHeight - view.offsetHeight;
-      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
-      view.style.height = `${h}px`;
-      view.style.width = `${Math.round(h * 9 / 16)}px`;
-    }
+    const k = storyScale(view.clientHeight);
+    if (Math.abs(k - viewK()) < 1e-6) return;
+    view.width = Math.round(STORY_W * k);
+    view.height = Math.round(STORY_H * k);
+    if (!story) return;
+    shown = paintStory(story.ground, receipt, bg, k);
+    if (!printing) viewCtx.drawImage(shown.story, 0, 0);
   }
-  window.addEventListener('resize', () => fit());
+  let fitting = 0;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(fitting);
+    fitting = requestAnimationFrame(() => { fit(); fitZoom(); });
+  });
 
   function placeCredit() {
     const { at } = story;
@@ -4699,20 +4720,23 @@ function setupReceipt(currentDay) {
 
   // A frame of the print: the receipt `p` (0–1) out of a slot at its top edge
   function printFrame(p, slot) {
-    const { under, at, light } = story;
+    const { under, at, light, k } = shown;
+    viewCtx.setTransform(1, 0, 0, 1, 0, 0);
     viewCtx.drawImage(under, 0, 0);
     viewCtx.save();
+    viewCtx.setTransform(k, 0, 0, k, 0, 0);                 // story units from here on
     viewCtx.translate(at.cx, at.cy);
     viewCtx.rotate(STORY_TILT);
     viewCtx.scale(at.s, at.s);
     viewCtx.beginPath();
     viewCtx.rect(-receipt.w, -receipt.h / 2, receipt.w * 2, receipt.h * 2);   // nothing shows above the slot
     viewCtx.clip();
-    viewCtx.setTransform(1, 0, 0, 1, 0, 0);
-    drawReceiptInto(viewCtx, receipt, at, -(1 - p) * receipt.h, light);
+    viewCtx.setTransform(k, 0, 0, k, 0, 0);
+    drawReceiptInto(viewCtx, receipt, at, -(1 - p) * receipt.h, light, k);
     viewCtx.restore();
     if (slot > 0) {                                         // the till's slot, a dark bar
       viewCtx.save();
+      viewCtx.setTransform(k, 0, 0, k, 0, 0);
       viewCtx.translate(at.cx, at.cy);
       viewCtx.rotate(STORY_TILT);
       viewCtx.scale(at.s, at.s);
@@ -4754,11 +4778,14 @@ function setupReceipt(currentDay) {
     card.removeAttribute('aria-labelledby');
     card.setAttribute('aria-label', 'Your reading receipt');
     creditLink.hidden = true;
+    zoomOpen.hidden = true;
     wait.hidden = false;
-    viewCtx.clearRect(0, 0, STORY_W, STORY_H);
+    story = shown = null;
     view.setAttribute('aria-label', receiptSummary(d));
     status.textContent = 'Printing your reading receipt…';
     fit();
+    viewCtx.clearRect(0, 0, view.width, view.height);
+    card.scrollTop = 0;
     card.focus({ preventScroll: true });
     await receiptFontsReady();
     if (bg === 'shop') await loadRoomImage();
@@ -4766,15 +4793,20 @@ function setupReceipt(currentDay) {
     receipt = drawReceipt(d);
     story = await composeStory(receipt, bg);
     if (token !== run) return;
+    shown = paintStory(story.ground, receipt, bg, viewK());
     makeBlob();
     wait.hidden = true;
     if (animate && !reduceMotion) {
       printerSound();
+      printing = true;
       await animatePrint(token);
+      printing = false;
       if (token !== run) return;
     }
-    viewCtx.drawImage(story.story, 0, 0);
+    viewCtx.setTransform(1, 0, 0, 1, 0, 0);
+    viewCtx.drawImage(shown.story, 0, 0);
     placeCredit();
+    zoomOpen.hidden = false;
     status.textContent = 'Your reading receipt is printed.';
   }
   function print() {
@@ -4801,7 +4833,7 @@ function setupReceipt(currentDay) {
     card.classList.remove('is-printed');
     card.removeAttribute('aria-label');
     card.setAttribute('aria-labelledby', 'receiptQ');
-    view.style.width = view.style.height = '';
+    printing = false;
     status.textContent = '';
     render();
   }
@@ -4818,10 +4850,13 @@ function setupReceipt(currentDay) {
     const before = copyCanvas(view);
     story = await composeStory(receipt, bg);
     if (token !== run) return;
+    shown = paintStory(story.ground, receipt, bg, viewK());
     makeBlob();
     placeCredit();
     wait.hidden = true;
-    if (reduceMotion) { viewCtx.drawImage(story.story, 0, 0); return; }
+    printing = false;
+    zoomOpen.hidden = false;
+    if (reduceMotion) { viewCtx.drawImage(shown.story, 0, 0); return; }
     const start = performance.now();
     const fade = now => {
       if (token !== run) return;
@@ -4829,7 +4864,7 @@ function setupReceipt(currentDay) {
       viewCtx.globalAlpha = 1;
       viewCtx.drawImage(before, 0, 0);
       viewCtx.globalAlpha = k;
-      viewCtx.drawImage(story.story, 0, 0);
+      viewCtx.drawImage(shown.story, 0, 0);
       viewCtx.globalAlpha = 1;
       if (k < 1) requestAnimationFrame(fade);
     };
@@ -4894,6 +4929,31 @@ function setupReceipt(currentDay) {
     status.textContent = 'Saved for your story.';
   });
 
+  // --- The full-size view: the same picture, as large as the screen allows ---
+  function fitZoom() {
+    if (zoom.hidden || !story) return;
+    const k = storyScale(zoomCanvas.clientHeight);
+    zoomCanvas.width = Math.round(STORY_W * k);
+    zoomCanvas.height = Math.round(STORY_H * k);
+    zoomCanvas.getContext('2d').drawImage(paintStory(story.ground, receipt, bg, k).story, 0, 0);
+  }
+  function openZoom() {
+    if (!story) return;
+    zoom.hidden = false;
+    fitZoom();
+    zoomClose.focus({ preventScroll: true });
+  }
+  function closeZoom() {
+    if (zoom.hidden) return false;
+    zoom.hidden = true;
+    zoomOpen.focus({ preventScroll: true });
+    return true;
+  }
+  zoomOpen.addEventListener('click', openZoom);
+  zoomClose.addEventListener('click', closeZoom);
+  zoom.addEventListener('click', e => { if (e.target === zoom) closeZoom(); });   // a tap on the dark around it
+  zoom.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); zoomClose.focus(); } });   // focus stays in it
+
   // --- Open and close ---
   let openedFrom = null;
   function open() {
@@ -4906,6 +4966,7 @@ function setupReceipt(currentDay) {
   function close() {
     if (card.hidden) return;
     run++;
+    printing = false;
     card.hidden = true;
     link.setAttribute('aria-expanded', 'false');
     if (openedFrom && (card.contains(document.activeElement) || document.activeElement === card || document.activeElement === document.body)) {
@@ -4914,9 +4975,12 @@ function setupReceipt(currentDay) {
   }
   link.addEventListener('click', () => (card.hidden ? open() : close()));
   document.getElementById('receiptClose').addEventListener('click', close);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!closeZoom()) close();                            // Esc closes the full-size view first
+  });
   document.addEventListener('pointerdown', e => {
-    if (card.hidden || card.contains(e.target) || link.contains(e.target)) return;
+    if (card.hidden || card.contains(e.target) || link.contains(e.target) || zoom.contains(e.target)) return;
     close();
   });
 }

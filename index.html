@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=34">
-  <script src="script.js?v=34" defer></script>
+  <link rel="stylesheet" href="style.css?v=35">
+  <script src="script.js?v=35" defer></script>
 </head>
 <body>
 
@@ -283,26 +283,36 @@
       <div class="receipt-preview" id="receiptPreview">
         <canvas class="receipt-preview__canvas" id="receiptCanvas" width="1080" height="1920" role="img" aria-label="Your reading receipt"></canvas>
         <p class="receipt-preview__wait" id="receiptWait" aria-hidden="true">printing…</p>
+        <button class="receipt-preview__zoom" id="receiptZoomOpen" type="button" aria-label="See your receipt full size" hidden></button>
         <a class="receipt-preview__credit" id="receiptCredit" href="https://www.instagram.com/eirinidesigns/" target="_blank" rel="noopener" hidden><span class="visually-hidden">Designed by @eirinidesigns, on Instagram</span></a>
       </div>
-      <div class="receipt-card__bg">
-        <span class="receipt-card__bg-label" id="receiptBgLabel">background</span>
-        <div class="receipt-card__swatches" id="receiptSwatches" role="group" aria-labelledby="receiptBgLabel">
-          <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
-          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
-          <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
-          <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
-          <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
-          <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
+      <!-- the controls: a column beside the picture on wide screens, a bar along the card's bottom on narrow ones -->
+      <div class="receipt-card__panel">
+        <div class="receipt-card__bg">
+          <span class="receipt-card__bg-label" id="receiptBgLabel">background</span>
+          <div class="receipt-card__swatches" id="receiptSwatches" role="group" aria-labelledby="receiptBgLabel">
+            <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
+            <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
+            <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
+            <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
+            <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
+            <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
+          </div>
         </div>
-      </div>
-      <div class="receipt-card__actions">
-        <button class="receipt-card__save" id="receiptSave" type="button">save for your story</button>
-        <button class="receipt-card__again" id="receiptAgain" type="button">print another</button>
+        <div class="receipt-card__actions">
+          <button class="receipt-card__save" id="receiptSave" type="button">save for your story</button>
+          <button class="receipt-card__again" id="receiptAgain" type="button">print another</button>
+        </div>
       </div>
       <p class="visually-hidden" id="receiptStatus" role="status"></p>
     </div>
   </aside>
+
+  <!-- The receipt, full size: a tap on the picture opens it (outside the card, which is turned) -->
+  <div class="receipt-zoom" id="receiptZoom" role="dialog" aria-modal="true" aria-label="Your reading receipt, full size" hidden>
+    <canvas class="receipt-zoom__canvas" id="receiptZoomCanvas" width="1080" height="1920" aria-hidden="true"></canvas>
+    <button class="receipt-zoom__close" id="receiptZoomClose" type="button" aria-label="Close the full-size receipt">✕</button>
+  </div>
 
   <!-- Says "Postcard saved" to screen readers after the stamp is used -->
   <p class="visually-hidden" id="postcardStatus" role="status"></p>
