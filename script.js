@@ -4022,18 +4022,19 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
 
 /* ---------- 10p. The reading receipt (from day 11) ----------
    "your receipt" (the till strip by the note tab) opens a paper card with seven quick
-   questions, one per step. Then the till prints a receipt out of a slot (in small
-   steps, with a soft dot-matrix sound). The answers are kept (localStorage), so
-   reopening shows the receipt straight away. "save for your story" draws it again
-   on a 1080×1920 canvas from the data (crisp, not a screenshot). All the visitor's
-   words go in with textContent. */
+   questions, one per step. Then the till prints the receipt.
+   ONE renderer: the receipt is drawn once on a canvas (2×, from the data), and that same
+   drawing goes into the 1080×1920 story picture. The card shows that story picture
+   itself, so what you see is exactly what you save. The receipt slides out of a slot
+   into the picture, in small steps, with a soft dot-matrix sound. The answers and the
+   chosen background are kept (localStorage); reopening shows the receipt straight away. */
 
 const RECEIPT_KEY = 'librairie-de-noel:receipt';
 const RECEIPT_BG_KEY = 'librairie-de-noel:receipt-bg';
-const RECEIPT_BGS = ['plum', 'bordeaux', 'fir', 'midnight', 'cream'];   // story backgrounds (tokens --story-*)
+const RECEIPT_BGS = ['shop', 'plum', 'bordeaux', 'fir', 'midnight', 'cream'];   // story backgrounds ("shop" = the room, blurred)
 function getReceiptBg() {
-  try { const bg = localStorage.getItem(RECEIPT_BG_KEY); return RECEIPT_BGS.includes(bg) ? bg : 'plum'; }
-  catch { return 'plum'; }
+  try { const bg = localStorage.getItem(RECEIPT_BG_KEY); return RECEIPT_BGS.includes(bg) ? bg : 'shop'; }
+  catch { return 'shop'; }
 }
 function setReceiptBg(bg) {
   try { localStorage.setItem(RECEIPT_BG_KEY, bg); } catch { /* fine: just this visit */ }
@@ -4045,8 +4046,8 @@ const RECEIPT_STEPS = [
   { q: 'Who is this receipt for?', key: 'name', kind: 'text', max: 18, placeholder: 'first name (optional)' },
   { q: 'How many books did you read in 2026?', key: 'books', kind: 'number', min: 0 },
   { q: 'What was your reading era?', key: 'era', kind: 'choice', options: RECEIPT_ERAS },
-  { q: 'Your favourite book of the year?', key: 'favourite', kind: 'text', max: 80, placeholder: 'title (optional)' },
-  { q: 'The one you didn’t finish?', key: 'dnf', kind: 'dnf', max: 80, placeholder: 'title' },
+  { q: 'Your favourite book of the year?', key: 'favourite', kind: 'text', max: 40, placeholder: 'title (optional)' },
+  { q: 'The one you didn’t finish?', key: 'dnf', kind: 'dnf', max: 40, placeholder: 'title' },
   { q: 'Where did you read the most?', key: 'place', kind: 'choice', options: RECEIPT_PLACES },
   { q: 'Your 2027 reading goal?', key: 'goal', kind: 'number', min: 1 },
 ];
@@ -4057,6 +4058,8 @@ function getReceipt() {
     const d = JSON.parse(localStorage.getItem(RECEIPT_KEY));
     if (!d || typeof d !== 'object' || !Number.isInteger(d.books) || !RECEIPT_PLACES.includes(d.place)) return null;
     if (!RECEIPT_ERAS.includes(d.era) || !Number.isInteger(d.goal)) return null;   // an older receipt: ask again
+    if (typeof d.name !== 'string' || typeof d.favourite !== 'string' || typeof d.dnf !== 'string'
+        || typeof d.paid !== 'string' || typeof d.printed !== 'string') return null;
     return d;
   } catch { return null; }
 }
@@ -4064,57 +4067,33 @@ function setReceipt(d) {
   try { localStorage.setItem(RECEIPT_KEY, JSON.stringify(d)); } catch { /* fine: just this visit */ }
 }
 
-// 12 345 → "12 345" with thin spaces
-const thinNumber = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const upper = t => String(t).toLocaleUpperCase('fr-FR');
+const enNumber = n => Number(n).toLocaleString('en-US');          // 1550 → "1,550"
+const receiptPages = d => d.books * 310;
+const receiptHours = d => Math.round(receiptPages(d) / 40);
 
-// The receipt as a list of lines, used for the page and for the story picture alike
-function receiptLines(d) {
-  const pages = d.books * 310;
-  const dnf = d.finishedAll ? 'NONE. RESPECT.' : d.dnf.trim() ? upper(d.dnf.trim()) : '—';
-  return [
-    { kind: 'shop', text: 'Librairie de Noël' },
-    { kind: 'center', text: 'RUE DES FLOCONS · PARIS' },
-    { kind: 'center', text: 'READING RECEIPT · 2026' },
-    { kind: 'gap' },
-    { kind: 'line', text: upper(d.printed) },
-    d.name.trim() && { kind: 'line', text: `RECEIPT FOR: ${upper(d.name.trim())}` },
-    { kind: 'line', text: 'SERVED BY: THE SHOP CAT' },
-    { kind: 'rule' },
-    { kind: 'kv', key: 'BOOKS READ', value: `×${d.books}` },
-    { kind: 'kv', key: 'READING ERA', value: d.era === 'a bit of everything' ? 'A BIT OF EVERYTHING' : `${upper(d.era)} ERA` },
-    { kind: 'kv', key: 'FAVOURITE', value: d.favourite.trim() ? upper(d.favourite.trim()) : '—' },
-    { kind: 'kv', key: 'DID NOT FINISH', value: dnf },
-    { kind: 'kv', key: 'READ MOSTLY', value: upper(d.place) },
-    { kind: 'kv', key: 'PAGES (EST.)', value: thinNumber(pages) },
-    { kind: 'kv', key: 'HOURS (EST.)', value: thinNumber(Math.round(pages / 40)) },
-    { kind: 'rule' },
-    { kind: 'kv', key: 'TOTAL', value: d.books === 0 ? '0 BOOKS · 2027 IS YOURS' : `${d.books} ${d.books === 1 ? 'BOOK' : 'BOOKS'}`, bold: true },
-    { kind: 'kv', key: 'PRE-ORDER 2027', value: `${d.goal} ${d.goal === 1 ? 'BOOK' : 'BOOKS'}`, bold: true },
-    d.books >= 52 && { kind: 'center', text: '★ A BOOK A WEEK CLUB' },
-    { kind: 'gap' },
-    { kind: 'line', text: `PAID WITH: ${upper(d.paid)}` },
-    { kind: 'barcode' },
-    { kind: 'center', text: 'MERCI · À L’ANNÉE PROCHAINE' },
-    { kind: 'center', text: 'librairiedenoel.netlify.app', lower: true },
-    { kind: 'rule', short: true },
-    { kind: 'credit', text: 'DESIGNED BY @EIRINIDESIGNS', href: 'https://www.instagram.com/eirinidesigns/' },
-  ].filter(Boolean);
-}
-
-// A barcode from a hash of the answers: [x, width] bars on a 0–100 line
-function receiptBars(d) {
+// A small seeded random (mulberry32), so a receipt's grain, stamp and barcode are the
+// same every time it is drawn
+function receiptSeed(d) {
   let h = 2166136261;
   for (const ch of JSON.stringify([d.name, d.books, d.era, d.favourite, d.dnf, d.finishedAll, d.place, d.goal])) {
     h ^= ch.codePointAt(0);
     h = Math.imul(h, 16777619);
   }
-  const random = () => {                               // mulberry32
+  return h;
+}
+function seededRandom(seed) {
+  let h = seed | 0;
+  return () => {
     h = (h + 0x6d2b79f5) | 0;
     let t = Math.imul(h ^ (h >>> 15), 1 | h);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+// A barcode from a hash of the answers: [x, width] bars on a 0–100 line
+function receiptBars(d) {
+  const random = seededRandom(receiptSeed(d));
   const bars = [];
   let x = 0;
   while (x < 96) {
@@ -4123,6 +4102,410 @@ function receiptBars(d) {
     x += w + 0.6 + Math.floor(random() * 2) * 0.6;
   }
   return bars;
+}
+
+// What a screen reader hears for the picture
+function receiptSummary(d) {
+  const dnf = d.finishedAll ? 'none, I finished them all' : d.dnf.trim() || 'none named';
+  return [
+    `Reading receipt 2026${d.name.trim() ? ` for ${d.name.trim()}` : ''}`,
+    `${d.books} ${d.books === 1 ? 'book' : 'books'}, about ${enNumber(receiptPages(d))} pages and ${enNumber(receiptHours(d))} hours`,
+    `reading era: ${d.era}`,
+    `favourite: ${d.favourite.trim() || 'not named'}`,
+    `did not finish: ${dnf}`,
+    `read mostly ${d.place}`,
+    `pre-order 2027: ${d.goal} ${d.goal === 1 ? 'book' : 'books'}`,
+    `paid with ${d.paid}`,
+  ].map(t => t.charAt(0).toUpperCase() + t.slice(1)).join('. ') + '.';
+}
+
+const RECEIPT_FONTS = ['24px "Courier Prime"', 'bold 24px "Courier Prime"', '80px Gloock'];
+async function receiptFontsReady() {
+  await document.fonts.ready;
+  await Promise.all(RECEIPT_FONTS.map(f => document.fonts.load(f))).catch(() => {});
+}
+
+/* --- 1. The receipt, drawn once (story units: 900 wide; the canvas is 2×) --- */
+const RECEIPT_W = 900;
+function drawReceipt(d) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const PAPER = token('--receipt-paper'), INK = token('--ink'), STAMP = token('--stamp-red');
+  const W = RECEIPT_W, PX = 64, L = PX, R = W - PX, CW = R - L;
+  const TOOTH = 18, DEPTH = 9;                                   // the torn zigzag edges
+  const mono = (size, bold) => `${bold ? 'bold ' : ''}${size}px "Courier Prime"`;
+  const sign = size => `${size}px Gloock`;
+  const probe = sizedCanvas(1, 1).getContext('2d');
+  const width = (text, font, tracking = 0) => {
+    probe.font = font;
+    return probe.measureText(text).width + tracking * Math.max(0, [...text].length - 1);
+  };
+  const capHeight = font => { probe.font = font; return probe.measureText('H').actualBoundingBoxAscent; };
+  const random = seededRandom(receiptSeed(d) ^ 0x5bd1e995);
+
+  // Lay everything out first (to know the height), as a list of drawing steps
+  const ops = [];
+  let y = DEPTH + 52;
+  // one line of text, its capitals centred in a line box of height lh
+  const line = (text, font, lh, align = 'left', tracking = 0) => {
+    const base = y + lh / 2 + capHeight(font) / 2;
+    ops.push({ type: 'text', text, font, align, tracking, base });
+    y += lh;
+    return base;
+  };
+  const divider = (w = CW) => { ops.push({ type: 'rule', x: (W - w) / 2, w, y }); };
+
+  // Header
+  line('MY YEAR IN BOOKS', mono(24), 34, 'center', 24 * 0.2);
+  y += 8;
+  line('Reading Receipt', sign(80), 92, 'center');
+  line('2026', sign(150), 150, 'center');
+  y += 22; divider(); y += 24;
+  line('LIBRAIRIE DE NOËL · RUE DES FLOCONS, PARIS', mono(20), 30, 'center');
+  y += 14;
+  line(upper(d.printed), mono(24), 36);
+  if (d.name.trim()) line(`RECEIPT FOR: ${upper(d.name.trim())}`, mono(24), 36);
+  line('SERVED BY: THE SHOP CAT', mono(24), 36);
+
+  // Hero stats: books · pages · hours, in a thin box
+  y += 26;
+  const boxTop = y, boxH = 150, colW = CW / 3;
+  ops.push({ type: 'box', x: L, y: boxTop, w: CW, h: boxH, cols: 3 });
+  [[enNumber(d.books), 'BOOKS'], [enNumber(receiptPages(d)), 'PAGES'], [enNumber(receiptHours(d)), 'HOURS']].forEach(([n, label], i) => {
+    let size = 64;
+    while (size > 30 && width(n, sign(size)) > colW - 24) size -= 2;   // 113,150 still fits its column
+    const cx = L + colW * i + colW / 2;
+    ops.push({ type: 'text', text: n, font: sign(size), align: 'center', x: cx, base: boxTop + 26 + 64 / 2 + capHeight(sign(size)) / 2 });
+    ops.push({ type: 'text', text: label, font: mono(18), align: 'center', tracking: 18 * 0.2, x: cx, base: boxTop + 104 + 13 + capHeight(mono(18)) / 2 });
+  });
+  y = boxTop + boxH + 26;
+
+  // Items with dot leaders. The value always ends at the same right edge R; dots sit on
+  // the character grid counted from R, so they line up from row to row.
+  const row = (label, value, size, bold, lh) => {
+    const font = mono(size, bold);
+    const ch = width('M', font);
+    const lw = width(label, font), vw = width(value, font);
+    const x1 = L + lw + ch;                                       // a space after the label
+    const fits = R - vw - ch - x1 >= ch * 3;                       // room for at least 3 dots
+    const top = y;
+    const base = line(label, font, lh);
+    if (fits) {
+      ops.push({ type: 'dots', font, from: x1, to: R - vw - ch, ch, base });
+      ops.push({ type: 'text', text: value, font, align: 'right', x: R, base });
+      return { top, bottom: y, labelEnd: L + lw, valueStart: R - vw };
+    }
+    ops.push({ type: 'dots', font, from: x1, to: R, ch, base });  // dots to the edge, the value below
+    const cols = Math.floor(CW / ch);
+    const words = value.split(' ');
+    const rows = [];
+    let current = '';
+    words.forEach(word => {
+      while (word.length > cols) { if (current) { rows.push(current); current = ''; } rows.push(word.slice(0, cols)); word = word.slice(cols); }
+      if (!current) current = word;
+      else if ((current + ' ' + word).length <= cols) current += ' ' + word;
+      else { rows.push(current); current = word; }
+    });
+    if (current) rows.push(current);
+    if (rows.length > 2) {                                        // max two lines, then "…"
+      let last = rows[1];
+      while (last.length > cols - 1) last = last.slice(0, -1);
+      rows.length = 2;
+      rows[1] = last.trimEnd() + '…';
+    }
+    rows.forEach(text => line(text, font, lh, 'right'));
+    return { top, bottom: y, labelEnd: L + lw, valueStart: R - Math.max(...rows.map(t => width(t, font))) };
+  };
+  const era = d.era === 'a bit of everything' ? 'A BIT OF EVERYTHING' : `${upper(d.era)} ERA`;
+  const dnf = d.finishedAll ? 'NONE. RESPECT.' : d.dnf.trim() ? upper(d.dnf.trim()) : '—';
+  row('READING ERA', era, 28, false, 28 * 1.55);
+  row('FAVOURITE', d.favourite.trim() ? upper(d.favourite.trim()) : '—', 28, false, 28 * 1.55);
+  row('DID NOT FINISH', dnf, 28, false, 28 * 1.55);
+  row('READ MOSTLY', upper(d.place), 28, false, 28 * 1.55);
+  y += 16; divider(); y += 20;
+
+  // Totals, and the red PAID stamp over the dots between them (never over a number)
+  const books = `${d.books} ${d.books === 1 ? 'BOOK' : 'BOOKS'}`;
+  const t1 = row('TOTAL', books, 34, true, 50);
+  const t2 = row('PRE-ORDER 2027', `${d.goal} ${d.goal === 1 ? 'BOOK' : 'BOOKS'}`, 34, true, 50);
+  const gapFrom = Math.max(t1.labelEnd, t2.labelEnd) + 18, gapTo = Math.min(t1.valueStart, t2.valueStart) - 18;
+  const angle = -12 * Math.PI / 180;
+  const stampFont = mono(50, true);
+  let sw = width('PAID', stampFont, 50 * 0.16) + 60, sh = 86;
+  const bbox = (w, h) => [w * Math.cos(-angle) + h * Math.sin(-angle), w * Math.sin(-angle) + h * Math.cos(-angle)];
+  let [bw, bh] = bbox(sw, sh);
+  const k = clamp((gapTo - gapFrom) / bw, 0.6, 1);                 // shrink only if the gap is ever too narrow
+  sw *= k; sh *= k; [bw, bh] = bbox(sw, sh);
+  const stamp = { type: 'stamp', w: sw, h: sh, k, angle, cx: gapTo - bw / 2, cy: (t1.top + t2.bottom) / 2 };
+  ops.push(stamp);
+  y = Math.max(y, stamp.cy + bh / 2) + 18;
+  if (d.books === 0) line('2027 IS YOURS', mono(24, true), 36, 'center');
+  if (d.books >= 52) line('★ A BOOK A WEEK CLUB', mono(24, true), 36, 'center');
+
+  // Paid with, the barcode and its digits, the shop's goodbye, the credit
+  y += 6;
+  const paidFont = mono(24);
+  const paidText = `PAID WITH: ${upper(d.paid)}`;
+  line(paidText, paidFont, 36);
+  y += 30;
+  ops.push({ type: 'barcode', x: (W - 640) / 2, y, w: 640, h: 110 });
+  y += 110 + 8;
+  const pad4 = n => String(n).padStart(4, '0');
+  line(`2026 ${pad4(d.books)} ${pad4(d.goal)} ${pad4(receiptPages(d))}`, mono(20), 30, 'center', 20 * 0.12);
+  y += 24;
+  line('MERCI · À L’ANNÉE PROCHAINE', mono(22), 34, 'center');
+  line('librairiedenoel.netlify.app', mono(22), 34, 'center');
+  y += 26; divider(200); y += 24;
+  const creditTop = y;
+  line('DESIGNED BY @EIRINIDESIGNS', mono(18), 28, 'center', 18 * 0.06);
+  const creditW = width('DESIGNED BY @EIRINIDESIGNS', mono(18), 18 * 0.06);
+  const credit = { x: W / 2 - creditW / 2 - 8, y: creditTop - 4, w: creditW + 16, h: 36 };
+  const H = Math.ceil(y + 52 + DEPTH);
+
+  // --- Draw (at 2×) ---
+  const S = 2;
+  const canvas = sizedCanvas(W * S, H * S);
+  const o = canvas.getContext('2d');
+  o.scale(S, S);
+  // the paper, torn top and bottom
+  o.beginPath();
+  o.moveTo(0, DEPTH);
+  for (let x = 0, i = 0; x < W; x += TOOTH / 2, i++) o.lineTo(Math.min(W, x + TOOTH / 2), i % 2 ? DEPTH : 0);
+  o.lineTo(W, H - DEPTH);
+  for (let x = W, i = 0; x > 0; x -= TOOTH / 2, i++) o.lineTo(Math.max(0, x - TOOTH / 2), i % 2 ? H - DEPTH : H);
+  o.closePath();
+  o.fillStyle = PAPER;
+  o.fill();
+  o.save();
+  o.clip();
+  // a very faint grain
+  o.fillStyle = 'rgb(60 50 40 / 0.05)';
+  for (let i = 0; i < W * H / 70; i++) o.fillRect(random() * W, random() * H, 0.9, 0.9);
+  // two or three soft fold lines, ~4%: a light side and a dark side
+  for (let i = 0; i < 3; i++) {
+    const fy = H * (0.2 + 0.3 * i + random() * 0.12), tilt = (random() - 0.5) * 0.5;
+    const nx = Math.sin(tilt), ny = Math.cos(tilt);               // across the fold
+    const g = o.createLinearGradient(W / 2 - nx * 90, fy - ny * 90, W / 2 + nx * 90, fy + ny * 90);
+    g.addColorStop(0, 'rgb(43 34 48 / 0)');
+    g.addColorStop(0.46, 'rgb(43 34 48 / 0.035)');
+    g.addColorStop(0.52, 'rgb(255 255 255 / 0.03)');
+    g.addColorStop(1, 'rgb(255 255 255 / 0)');
+    o.save();
+    o.translate(W / 2, fy);
+    o.rotate(-tilt);
+    o.translate(-W / 2, -fy);
+    o.fillStyle = g;
+    o.fillRect(-W, fy - 90, W * 3, 180);
+    o.restore();
+  }
+  o.restore();
+
+  o.fillStyle = INK;
+  o.strokeStyle = INK;
+  o.textBaseline = 'alphabetic';
+  const drawText = (text, x, base, align, tracking) => {
+    if (!tracking) { o.textAlign = align; o.fillText(text, x, base); return; }
+    const chars = [...text];
+    const total = o.measureText(text).width + tracking * (chars.length - 1);
+    let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+    o.textAlign = 'left';
+    chars.forEach(c => { o.fillText(c, cx, base); cx += o.measureText(c).width + tracking; });
+  };
+  ops.forEach(op => {
+    if (op.type === 'text') {
+      o.font = op.font;
+      const x = op.x != null ? op.x : op.align === 'center' ? W / 2 : op.align === 'right' ? R : L;
+      drawText(op.text, x, op.base, op.align, op.tracking);
+    } else if (op.type === 'dots') {
+      o.font = op.font;
+      o.textAlign = 'left';
+      o.save();
+      o.globalAlpha = 0.7;
+      for (let x = op.to - op.ch; x >= op.from - 0.5; x -= op.ch) o.fillText('.', x, op.base);
+      o.restore();
+    } else if (op.type === 'rule') {
+      // dashes that start and end exactly on the edges
+      const dash = 10, n = Math.max(2, Math.round((op.w + 8) / 18)), gap = (op.w - n * dash) / (n - 1);
+      o.save();
+      o.globalAlpha = 0.75;
+      for (let i = 0; i < n; i++) o.fillRect(op.x + i * (dash + gap), op.y - 1, dash, 2);
+      o.restore();
+    } else if (op.type === 'box') {
+      o.lineWidth = 2;
+      o.strokeRect(op.x + 1, op.y + 1, op.w - 2, op.h - 2);
+      o.save();
+      o.globalAlpha = 0.35;
+      o.lineWidth = 1;
+      for (let i = 1; i < op.cols; i++) {
+        const x = Math.round(op.x + op.w / op.cols * i) + 0.5;
+        o.beginPath(); o.moveTo(x, op.y + 22); o.lineTo(x, op.y + op.h - 22); o.stroke();
+      }
+      o.restore();
+    } else if (op.type === 'barcode') {
+      receiptBars(d).forEach(([x, w]) => o.fillRect(op.x + x / 100 * op.w, op.y, w / 100 * op.w, op.h));
+    } else if (op.type === 'stamp') {
+      // drawn on its own sheet, worn with tiny gaps (uneven ink), then pressed on with multiply
+      const pad = 10, sc = sizedCanvas((op.w + pad * 2) * S, (op.h + pad * 2) * S);
+      const s = sc.getContext('2d');
+      s.scale(S, S);
+      s.translate(pad, pad);
+      s.strokeStyle = s.fillStyle = STAMP;
+      const rr = (x, y, w, h, r) => { s.beginPath(); s.roundRect(x, y, w, h, r); s.stroke(); };
+      s.lineWidth = 4 * op.k; rr(2, 2, op.w - 4, op.h - 4, 12 * op.k);
+      s.lineWidth = 2 * op.k; rr(10 * op.k, 10 * op.k, op.w - 20 * op.k, op.h - 20 * op.k, 7 * op.k);
+      s.font = mono(50 * op.k, true);
+      s.textBaseline = 'middle';
+      const tr = 50 * 0.16 * op.k, word = 'PAID';
+      let tx = op.w / 2 - (s.measureText(word).width + tr * 3) / 2;
+      s.textAlign = 'left';
+      [...word].forEach(c => { s.fillText(c, tx, op.h / 2 + 2 * op.k); tx += s.measureText(c).width + tr; });
+      s.setTransform(1, 0, 0, 1, 0, 0);
+      s.globalCompositeOperation = 'destination-out';                 // the uneven ink
+      for (let i = 0; i < sc.width * sc.height / 30; i++) {
+        s.globalAlpha = 0.15 + random() * 0.6;
+        s.fillRect(random() * sc.width, random() * sc.height, 1 + random() * 2.4, 1 + random() * 2.4);
+      }
+      for (let i = 0; i < 6; i++) {                                    // a few lighter patches
+        s.globalAlpha = 0.18;
+        s.beginPath();
+        s.ellipse(random() * sc.width, random() * sc.height, 10 + random() * 26, 6 + random() * 14, random() * 3, 0, Math.PI * 2);
+        s.fill();
+      }
+      o.save();
+      o.globalAlpha = 0.8;
+      o.globalCompositeOperation = 'multiply';
+      o.translate(op.cx, op.cy);
+      o.rotate(op.angle);
+      o.drawImage(sc, -op.w / 2 - pad, -op.h / 2 - pad, op.w + pad * 2, op.h + pad * 2);
+      o.restore();
+    }
+  });
+  return { canvas, w: W, h: H, credit };
+}
+
+/* --- 2. The story: 1080×1920 --- */
+const STORY_W = 1080, STORY_H = 1920;
+const STORY_TILT = -1.5 * Math.PI / 180;
+let roomImage = null;
+function loadRoomImage() {
+  if (!roomImage) {
+    roomImage = new Promise(resolve => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(img));
+      img.onerror = () => resolve(null);                               // the shop falls back to plain plum
+      img.src = 'assets/room-full.webp';
+    });
+  }
+  return roomImage;
+}
+const storyGrounds = new Map();                                        // one background per colour, made once
+async function storyGround(bg) {
+  if (storyGrounds.has(bg)) return storyGrounds.get(bg);
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const g = sizedCanvas(STORY_W, STORY_H);
+  const c = g.getContext('2d');
+  if (bg === 'shop') {
+    const img = await loadRoomImage();
+    c.fillStyle = token('--plum');
+    c.fillRect(0, 0, STORY_W, STORY_H);
+    if (img) {
+      // cover 1080×1920, centred on the window; blurred ~28px (by filter, or by a soft
+      // down-and-up scale where canvas filters aren't supported)
+      const scale = Math.max(STORY_W / img.naturalWidth, STORY_H / img.naturalHeight) * 1.06;
+      const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+      const centre = (WINDOW_GLASS.x + WINDOW_GLASS.w / 2) / 100;
+      const dx = clamp(STORY_W / 2 - dw * centre, STORY_W - dw, 0), dy = (STORY_H - dh) / 2;
+      if ('filter' in CanvasRenderingContext2D.prototype) {
+        c.filter = 'blur(28px)';
+        c.drawImage(img, dx, dy, dw, dh);
+        c.filter = 'none';
+      } else {
+        const small = sizedCanvas(STORY_W / 12, STORY_H / 12);
+        const sctx = small.getContext('2d');
+        sctx.imageSmoothingQuality = 'high';
+        sctx.drawImage(img, dx / 12, dy / 12, dw / 12, dh / 12);
+        const mid = sizedCanvas(STORY_W / 4, STORY_H / 4);
+        const mctx = mid.getContext('2d');
+        mctx.imageSmoothingQuality = 'high';
+        mctx.drawImage(small, 0, 0, mid.width, mid.height);
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(mid, 0, 0, STORY_W, STORY_H);
+      }
+    }
+    c.globalAlpha = 0.45;
+    c.fillStyle = token('--plum');                                     // #1a1220 at 45%
+    c.fillRect(0, 0, STORY_W, STORY_H);
+    c.globalAlpha = 1;
+  } else {
+    const light = bg === 'cream';
+    c.fillStyle = token(`--story-${bg}`);
+    c.fillRect(0, 0, STORY_W, STORY_H);
+    c.fillStyle = token(light ? '--ink' : '--cream');
+    const random = seededRandom(1225);
+    for (let i = 0; i < 140; i++) {                                    // soft snow
+      c.globalAlpha = light ? 0.08 + random() * 0.14 : 0.08 + random() * 0.22;
+      c.beginPath();
+      c.arc(random() * STORY_W, random() * STORY_H, 1.5 + random() * 3.5, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  storyGrounds.set(bg, g);
+  return g;
+}
+// Where the receipt goes: as large as possible inside x 80–1000, y 230–1560 (the
+// Instagram-safe area), tilted −1.5°
+function placeReceipt(r) {
+  const cos = Math.cos(STORY_TILT), sin = Math.abs(Math.sin(STORY_TILT));
+  const bw = r.w * cos + r.h * sin, bh = r.w * sin + r.h * cos;
+  const s = Math.min(920 / bw, 1330 / bh);
+  const cx = STORY_W / 2, cy = 230 + 1330 / 2;
+  return { s, cx, cy, lowest: cy + bh * s / 2 };
+}
+function drawReceiptInto(c, r, at, shift = 0, light = false) {
+  c.save();
+  c.translate(at.cx, at.cy);
+  c.rotate(STORY_TILT);
+  c.scale(at.s, at.s);
+  c.imageSmoothingQuality = 'high';
+  const x = -r.w / 2, y = -r.h / 2 + shift;
+  // a soft, real shadow: one wide, one tight
+  c.shadowColor = light ? 'rgb(43 34 48 / 0.34)' : 'rgb(0 0 0 / 0.42)';
+  c.shadowBlur = 70;
+  c.shadowOffsetY = 36;
+  c.drawImage(r.canvas, x, y, r.w, r.h);
+  c.shadowColor = light ? 'rgb(43 34 48 / 0.3)' : 'rgb(0 0 0 / 0.38)';
+  c.shadowBlur = 6;
+  c.shadowOffsetY = 3;
+  c.drawImage(r.canvas, x, y, r.w, r.h);
+  c.restore();
+}
+// The story without the receipt (background + "print yours"), and with it
+async function composeStory(r, bg) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const ground = await storyGround(bg);
+  const at = placeReceipt(r);
+  const light = bg === 'cream';
+  const under = sizedCanvas(STORY_W, STORY_H);
+  const c = under.getContext('2d');
+  c.drawImage(ground, 0, 0);
+  c.fillStyle = token(light ? '--ink' : '--cream');
+  c.font = '30px "Courier Prime"';
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  const text = 'print yours → librairiedenoel.netlify.app';
+  const m = c.measureText(text);
+  let base = at.lowest + 40 + m.actualBoundingBoxAscent;               // 40px under the receipt's lowest point
+  base = Math.min(base, 1620 - m.actualBoundingBoxDescent);            // and never below 1620
+  c.fillText(text, STORY_W / 2, base);
+  const story = sizedCanvas(STORY_W, STORY_H);
+  const s = story.getContext('2d');
+  s.drawImage(under, 0, 0);
+  drawReceiptInto(s, r, at, 0, light);
+  return { under, story, at, light };
 }
 
 function setupReceipt(currentDay) {
@@ -4137,27 +4520,13 @@ function setupReceipt(currentDay) {
   const progress = document.getElementById('receiptProgress');
   const back = document.getElementById('receiptBack');
   const next = document.getElementById('receiptNext');
-  const paper = document.getElementById('receipt');
+  const view = document.getElementById('receiptCanvas');
+  const viewCtx = view.getContext('2d');
+  const wait = document.getElementById('receiptWait');
+  const creditLink = document.getElementById('receiptCredit');
   const status = document.getElementById('receiptStatus');
   const saveButton = document.getElementById('receiptSave');
   link.hidden = false;
-
-  // The story background: chosen under the receipt, previewed on the stage behind it
-  const stage = document.getElementById('receiptStage');
-  const swatches = [...document.querySelectorAll('.receipt-swatch')];
-  let bg = getReceiptBg();
-  function showBg() {
-    stage.dataset.bg = bg;
-    swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
-  }
-  showBg();
-  swatches.forEach(s => s.addEventListener('click', () => {
-    if (bg === s.dataset.bg) return;
-    bg = s.dataset.bg;
-    setReceiptBg(bg);
-    showBg();
-    if (saved) story = drawReceiptStory(saved, bg);   // make the picture again in the new colour
-  }));
 
   // A one-time cue when the strip is first in view: right away if the note is folded,
   // otherwise the first time the note is folded away (its tab shows up then)
@@ -4198,7 +4567,6 @@ function setupReceipt(currentDay) {
   function valid() {
     const s = RECEIPT_STEPS[step];
     if (s.kind === 'choice') return s.options.includes(answers[s.key]);
-    if (s.required) return answers[s.key].trim().length > 0;
     return true;
   }
   const check = () => { next.disabled = !valid(); };
@@ -4288,65 +4656,126 @@ function setupReceipt(currentDay) {
   });
   back.addEventListener('click', () => { if (step > 0) { step--; render(); } });
 
-  // --- The receipt ---
-  function fillPaper(d) {
-    paper.replaceChildren();
-    receiptLines(d).forEach(line => {
-      if (line.kind === 'shop') paper.append(make('p', 'receipt__shop', line.text));
-      else if (line.kind === 'center') {
-        const p = make('p', 'receipt__center', line.text);
-        if (line.lower) p.style.textTransform = 'none';
-        paper.append(p);
-      } else if (line.kind === 'line') paper.append(make('p', 'receipt__line', line.text));
-      else if (line.kind === 'rule') paper.append(make('div', `receipt__rule${line.short ? ' receipt__rule--short' : ''}`));
-      else if (line.kind === 'credit') {
-        const p = make('p', 'receipt__credit');
-        const a = make('a', null, line.text);
-        a.href = line.href;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        p.append(a);
-        paper.append(p);
-      }
-      else if (line.kind === 'gap') paper.append(make('div', 'receipt__gap'));
-      else if (line.kind === 'kv') {
-        const row = make('p', `receipt__kv${line.bold ? ' receipt__total' : ''}`);
-        row.append(make('span', 'receipt__key', line.key), make('span', 'receipt__dots'), make('span', 'receipt__val', line.value));
-        paper.append(row);
-      } else if (line.kind === 'barcode') {
-        const ns = 'http://www.w3.org/2000/svg';
-        const svg = document.createElementNS(ns, 'svg');
-        svg.setAttribute('class', 'receipt__barcode');
-        svg.setAttribute('viewBox', '0 0 100 30');
-        svg.setAttribute('preserveAspectRatio', 'none');
-        svg.setAttribute('aria-hidden', 'true');
-        receiptBars(d).forEach(([x, w]) => {
-          const r = document.createElementNS(ns, 'rect');
-          r.setAttribute('x', x);
-          r.setAttribute('width', w);
-          r.setAttribute('height', 30);
-          svg.append(r);
-        });
-        paper.append(svg);
-      }
+  // --- The story picture in the card ---
+  let bg = getReceiptBg();
+  let receipt = null;          // the drawn receipt (drawReceipt)
+  let story = null;            // { under, story, at, light } for the current background
+  let blob = null;             // the PNG of the story, made ahead (so sharing stays inside the tap)
+  let run = 0;                 // cancels an older drawing or animation
+  const swatches = [...document.querySelectorAll('.receipt-swatch')];
+  const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  showBg();
+
+  // The picture as tall as the screen allows, the whole card without scrolling
+  function fit() {
+    if (card.hidden || out.hidden) return;
+    const phone = window.innerWidth < 640;
+    const maxH = phone ? window.innerHeight - 24 : window.innerHeight * 0.92;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const maxW = Math.min(window.innerWidth - 24, phone ? Infinity : 720) - padX;
+    for (let pass = 0; pass < 2; pass++) {                  // twice: the rows below may rewrap
+      const chrome = card.scrollHeight - view.offsetHeight;
+      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
+      view.style.height = `${h}px`;
+      view.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+  }
+  window.addEventListener('resize', () => fit());
+
+  function placeCredit() {
+    const { at } = story;
+    const c = receipt.credit;
+    const px = c.x + c.w / 2 - receipt.w / 2, py = c.y + c.h / 2 - receipt.h / 2;   // from the receipt's centre
+    const x = at.cx + (px * Math.cos(STORY_TILT) - py * Math.sin(STORY_TILT)) * at.s;
+    const y = at.cy + (px * Math.sin(STORY_TILT) + py * Math.cos(STORY_TILT)) * at.s;
+    creditLink.style.left = `${x / STORY_W * 100}%`;
+    creditLink.style.top = `${y / STORY_H * 100}%`;
+    creditLink.style.width = `${c.w * at.s / STORY_W * 100}%`;
+    creditLink.style.height = `${c.h * at.s / STORY_H * 100}%`;
+    creditLink.hidden = false;
+  }
+  const makeBlob = () => { blob = new Promise(resolve => story.story.toBlob(resolve, 'image/png')); };
+
+  // A frame of the print: the receipt `p` (0–1) out of a slot at its top edge
+  function printFrame(p, slot) {
+    const { under, at, light } = story;
+    viewCtx.drawImage(under, 0, 0);
+    viewCtx.save();
+    viewCtx.translate(at.cx, at.cy);
+    viewCtx.rotate(STORY_TILT);
+    viewCtx.scale(at.s, at.s);
+    viewCtx.beginPath();
+    viewCtx.rect(-receipt.w, -receipt.h / 2, receipt.w * 2, receipt.h * 2);   // nothing shows above the slot
+    viewCtx.clip();
+    viewCtx.setTransform(1, 0, 0, 1, 0, 0);
+    drawReceiptInto(viewCtx, receipt, at, -(1 - p) * receipt.h, light);
+    viewCtx.restore();
+    if (slot > 0) {                                         // the till's slot, a dark bar
+      viewCtx.save();
+      viewCtx.translate(at.cx, at.cy);
+      viewCtx.rotate(STORY_TILT);
+      viewCtx.scale(at.s, at.s);
+      viewCtx.globalAlpha = slot;
+      viewCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
+      viewCtx.beginPath();
+      viewCtx.roundRect(-receipt.w / 2 - 34, -receipt.h / 2 - 12, receipt.w + 68, 22, 11);
+      viewCtx.fill();
+      viewCtx.restore();
+    }
+  }
+  function animatePrint(token) {
+    return new Promise(resolve => {
+      const STEPS = 16, PRINT = 1600, FADE = 350;
+      const start = performance.now();
+      let last = -1;
+      const tick = now => {
+        if (token !== run) return resolve();
+        const t = now - start;
+        if (t < PRINT) {
+          const k = Math.floor(t / PRINT * STEPS);
+          if (k !== last) { last = k; printFrame((k + 1) / STEPS, 1); }
+          requestAnimationFrame(tick);
+        } else if (t < PRINT + FADE) {
+          printFrame(1, 1 - (t - PRINT) / FADE);
+          requestAnimationFrame(tick);
+        } else resolve();
+      };
+      printFrame(1 / STEPS, 1);
+      requestAnimationFrame(tick);
     });
-    // (a group, not an image: its lines are read as they are, and the credit link stays a link)
   }
 
-  let story = null;                                    // the story picture, made as soon as the receipt shows
-  function showReceipt(d, animate) {
+  async function showReceipt(d, animate) {
+    const token = ++run;
     ask.hidden = true;
     out.hidden = false;
-    fillPaper(d);
-    paper.classList.remove('is-printing');
-    if (animate && !reduceMotion) {
-      void paper.offsetWidth;
-      paper.classList.add('is-printing');
-      printerSound();
-    }
-    status.textContent = 'Your reading receipt is printed.';
-    story = drawReceiptStory(d, bg);
+    card.classList.add('is-printed');
+    card.removeAttribute('aria-labelledby');
+    card.setAttribute('aria-label', 'Your reading receipt');
+    creditLink.hidden = true;
+    wait.hidden = false;
+    viewCtx.clearRect(0, 0, STORY_W, STORY_H);
+    view.setAttribute('aria-label', receiptSummary(d));
+    status.textContent = 'Printing your reading receipt…';
+    fit();
     card.focus({ preventScroll: true });
+    await receiptFontsReady();
+    if (bg === 'shop') await loadRoomImage();
+    if (token !== run) return;
+    receipt = drawReceipt(d);
+    story = await composeStory(receipt, bg);
+    if (token !== run) return;
+    makeBlob();
+    wait.hidden = true;
+    if (animate && !reduceMotion) {
+      printerSound();
+      await animatePrint(token);
+      if (token !== run) return;
+    }
+    viewCtx.drawImage(story.story, 0, 0);
+    placeCredit();
+    status.textContent = 'Your reading receipt is printed.';
   }
   function print() {
     const now = new Date();
@@ -4354,7 +4783,9 @@ function setupReceipt(currentDay) {
     const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     saved = {
       ...answers,
-      name: answers.name.trim(),
+      name: answers.name.trim().slice(0, 18),
+      favourite: answers.favourite.slice(0, 40),
+      dnf: answers.dnf.slice(0, 40),
       paid: RECEIPT_PAID[Math.floor(Math.random() * RECEIPT_PAID.length)],
       printed: `${date} · ${time}`,
     };
@@ -4362,14 +4793,48 @@ function setupReceipt(currentDay) {
     showReceipt(saved, true);
   }
   function ask1() {
+    run++;
     answers = receiptDefaults();
     step = 0;
     out.hidden = true;
     ask.hidden = false;
+    card.classList.remove('is-printed');
+    card.removeAttribute('aria-label');
+    card.setAttribute('aria-labelledby', 'receiptQ');
+    view.style.width = view.style.height = '';
     status.textContent = '';
     render();
   }
   document.getElementById('receiptAgain').addEventListener('click', ask1);
+
+  // A new background: the same receipt, the picture made again, a 250ms cross-fade
+  swatches.forEach(s => s.addEventListener('click', async () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    setReceiptBg(bg);
+    showBg();
+    if (!receipt || out.hidden) return;
+    const token = ++run;
+    const before = copyCanvas(view);
+    story = await composeStory(receipt, bg);
+    if (token !== run) return;
+    makeBlob();
+    placeCredit();
+    wait.hidden = true;
+    if (reduceMotion) { viewCtx.drawImage(story.story, 0, 0); return; }
+    const start = performance.now();
+    const fade = now => {
+      if (token !== run) return;
+      const k = Math.min(1, (now - start) / 250);
+      viewCtx.globalAlpha = 1;
+      viewCtx.drawImage(before, 0, 0);
+      viewCtx.globalAlpha = k;
+      viewCtx.drawImage(story.story, 0, 0);
+      viewCtx.globalAlpha = 1;
+      if (k < 1) requestAnimationFrame(fade);
+    };
+    requestAnimationFrame(fade);
+  }));
 
   // A soft dot-matrix printer: little bursts of ticks, a line at a time (~1.6s)
   let noise = null;
@@ -4403,12 +4868,12 @@ function setupReceipt(currentDay) {
     }
   }
 
-  // --- Save for your story ---
+  // --- Save for your story: exactly the picture in the card ---
   saveButton.addEventListener('click', async () => {
-    const blob = await (story || (saved && drawReceiptStory(saved, bg)));
-    if (!blob) return;
+    const png = await blob;
+    if (!png) return;
     const name = 'reading-receipt-2026.png';
-    const file = new File([blob], name, { type: 'image/png' });
+    const file = new File([png], name, { type: 'image/png' });
     if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
@@ -4418,7 +4883,7 @@ function setupReceipt(currentDay) {
         if (err.name === 'AbortError') return;
       }
     }
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(png);
     const a = document.createElement('a');
     a.href = url;
     a.download = name;
@@ -4440,6 +4905,7 @@ function setupReceipt(currentDay) {
   }
   function close() {
     if (card.hidden) return;
+    run++;
     card.hidden = true;
     link.setAttribute('aria-expanded', 'false');
     if (openedFrom && (card.contains(document.activeElement) || document.activeElement === card || document.activeElement === document.body)) {
@@ -4453,146 +4919,6 @@ function setupReceipt(currentDay) {
     if (card.hidden || card.contains(e.target) || link.contains(e.target)) return;
     close();
   });
-}
-
-// The receipt for a story: 1080×1920, night plum with soft snow, the receipt drawn
-// from the data (so the type is crisp), a little crooked, with a soft shadow.
-async function drawReceiptStory(d, bg = 'plum') {
-  await document.fonts.ready;
-  await Promise.all([
-    document.fonts.load('26px "Courier Prime"'),
-    document.fonts.load('bold 26px "Courier Prime"'),
-    document.fonts.load('52px Gloock'),
-    document.fonts.load('30px "Courier Prime"'),
-  ]).catch(() => {});
-  const css = getComputedStyle(document.documentElement);
-  const token = name => css.getPropertyValue(name).trim();
-  const paperColour = token('--receipt-paper'), inkColour = token('--receipt-ink');
-
-  // 1. The receipt on its own canvas
-  const W = 820, PAD = 56, FS = 25, LH = FS * 1.5;
-  const lines = receiptLines(d);
-  const probe = sizedCanvas(1, 1).getContext('2d');
-  probe.font = `${FS}px "Courier Prime"`;
-  const charW = probe.measureText('M').width;
-  const cols = Math.floor((W - PAD * 2) / charW);
-  const wrap = (text, width) => {
-    const words = String(text).split(' ');
-    const rows = [];
-    let row = '';
-    words.forEach(word => {
-      while (word.length > width) {                       // a very long word: cut it
-        if (row) { rows.push(row); row = ''; }
-        rows.push(word.slice(0, width));
-        word = word.slice(width);
-      }
-      if (!row) row = word;
-      else if ((row + ' ' + word).length <= width) row += ' ' + word;
-      else { rows.push(row); row = word; }
-    });
-    if (row) rows.push(row);
-    return rows.length ? rows : [''];
-  };
-  // Lay it out first (to know the height), then draw
-  const ops = [];
-  let y = PAD;
-  lines.forEach(line => {
-    if (line.kind === 'shop') { ops.push({ shop: line.text, y: y + 52 }); y += 80; }
-    else if (line.kind === 'gap') y += LH * 0.5;
-    else if (line.kind === 'rule') { ops.push({ rule: true, short: line.short, y: y + LH * 0.45 }); y += LH; }
-    else if (line.kind === 'credit') { ops.push({ text: line.text, align: 'center', small: true, y: y + FS * 0.8 }); y += LH * 0.9; }
-    else if (line.kind === 'barcode') { ops.push({ barcode: true, y: y + 14 }); y += 120; }
-    else if (line.kind === 'center' || line.kind === 'line') {
-      wrap(line.text, cols).forEach(row => { ops.push({ text: row, align: line.kind === 'center' ? 'center' : 'left', y: y + FS }); y += LH; });
-    } else if (line.kind === 'kv') {
-      const room = cols - line.key.length - 2;
-      const rows = wrap(line.value, Math.max(8, room));
-      rows.forEach((row, i) => {
-        const text = i === 0 ? `${line.key} ${'.'.repeat(Math.max(2, cols - line.key.length - row.length - 2))} ${row}` : row;
-        ops.push({ text, align: i === 0 ? 'left' : 'right', bold: line.bold, y: y + FS });
-        y += LH;
-      });
-    }
-  });
-  const H = Math.round(y + PAD + 14);
-  const r = sizedCanvas(W, H);
-  const o = r.getContext('2d');
-  // the paper, with its torn zigzag bottom
-  o.beginPath();
-  o.moveTo(0, 0);
-  o.lineTo(W, 0);
-  o.lineTo(W, H - 14);
-  for (let x = W, up = false; x > 0; x -= 14, up = !up) o.lineTo(Math.max(0, x - 14), up ? H - 14 : H);
-  o.lineTo(0, H - 14);
-  o.closePath();
-  o.fillStyle = paperColour;
-  o.fill();
-  o.save();
-  o.clip();
-  o.fillStyle = token('--receipt-grain');                // a faint grain
-  for (let i = 0; i < W * H / 90; i++) o.fillRect(Math.random() * W, Math.random() * H, 1.4, 1.4);
-  o.restore();
-  o.fillStyle = inkColour;
-  o.strokeStyle = inkColour;
-  o.textBaseline = 'alphabetic';
-  ops.forEach(op => {
-    if (op.shop) {
-      o.font = '52px Gloock';
-      o.textAlign = 'center';
-      o.fillText(op.shop, W / 2, op.y);
-    } else if (op.rule) {
-      o.save();
-      o.globalAlpha = 0.7;
-      o.setLineDash([9, 7]);
-      o.lineWidth = 2;
-      o.beginPath();
-      const inset = op.short ? W * 0.32 : PAD;           // the short one under the url: a third of the width
-      o.moveTo(inset, op.y);
-      o.lineTo(W - inset, op.y);
-      o.stroke();
-      o.restore();
-    } else if (op.barcode) {
-      const bw = (W - PAD * 2) * 0.86, bx = (W - bw) / 2;
-      receiptBars(d).forEach(([x, w]) => o.fillRect(bx + x / 100 * bw, op.y, w / 100 * bw, 90));
-    } else {
-      o.font = `${op.bold ? 'bold ' : ''}${op.small ? Math.round(FS * 0.8) : FS}px "Courier Prime"`;
-      o.textAlign = op.align;
-      o.fillText(op.text, op.align === 'center' ? W / 2 : op.align === 'right' ? W - PAD : PAD, op.y);
-    }
-  });
-
-  // 2. The story
-  const SW = 1080, SH = 1920;
-  const s = sizedCanvas(SW, SH);
-  const c = s.getContext('2d');
-  const light = bg === 'cream';                          // a light ground: ink snow and text, a deeper shadow
-  const onGround = token(light ? '--ink' : '--cream');
-  c.fillStyle = token(`--story-${RECEIPT_BGS.includes(bg) ? bg : 'plum'}`);
-  c.fillRect(0, 0, SW, SH);
-  c.fillStyle = onGround;
-  for (let i = 0; i < 140; i++) {                        // soft snow
-    c.globalAlpha = light ? 0.08 + Math.random() * 0.14 : 0.08 + Math.random() * 0.22;
-    c.beginPath();
-    c.arc(Math.random() * SW, Math.random() * SH, 1.5 + Math.random() * 3.5, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.globalAlpha = 1;
-  const scale = Math.min(1, 1500 / H);                   // a very long receipt still fits, clear of the lines below
-  c.save();
-  c.translate(SW / 2, SH / 2 - 40);
-  c.rotate(-2 * Math.PI / 180);
-  c.scale(scale, scale);
-  c.shadowColor = light ? 'rgb(43 34 48 / 0.42)' : 'rgb(0 0 0 / 0.5)';
-  c.shadowBlur = light ? 56 : 50;
-  c.shadowOffsetY = light ? 26 : 22;
-  c.drawImage(r, -W / 2, -H / 2);
-  c.restore();
-  c.fillStyle = onGround;
-  c.textAlign = 'center';
-  c.font = '30px "Courier Prime"';                       // the till's type, straight
-  c.textBaseline = 'middle';
-  c.fillText('print yours → librairiedenoel.netlify.app', SW / 2, SH - 110);   // centred in the band under the receipt
-  return new Promise(resolve => s.toBlob(resolve, 'image/png'));
 }
 
 

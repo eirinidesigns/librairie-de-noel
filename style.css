@@ -85,7 +85,7 @@
   --story-midnight: #1c2541;
   --story-cream: var(--cream);
   --receipt-ink: #2a2622;
-  --receipt-grain: rgb(60 50 40 / 0.05);
+  --stamp-red: #8b2c3a;                  /* the PAID stamp on the reading receipt */
   --cocoa-ripple: rgb(226 190 150 / 0.7);   /* a ring of light on the chocolate */
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
@@ -2347,8 +2347,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 
 
 /* ---------- The reading receipt (day 11) ----------
-   A paper card in the middle of the screen: six questions, one per step, then the till
-   prints a receipt out of a slot at the top of the card (it scrolls inside the card). */
+   A paper card in the middle of the screen: seven questions, one per step, then the till
+   prints the receipt, straight into the story picture you can save. */
 .note.receipt-card {
   position: fixed;
   left: 50%;
@@ -2470,40 +2470,69 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .receipt-card__next:focus-visible,
 .receipt-card__save:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
 
-/* The till's slot, and the receipt coming out of it, on the chosen story background */
+/* After printing: the story itself (the 1080×1920 canvas), as tall as the screen allows.
+   script.js sets its size so the whole card fits without scrolling. */
 .receipt-card__out { margin-top: 18px; }
-.receipt-stage {
-  --stage: var(--story-plum);
-  padding: 12px 10px 16px;
-  border-radius: 4px;
-  background: var(--stage);
-  transition: background-color 250ms var(--ease);
+.receipt-card__out[hidden] { display: none; }
+.note.receipt-card.is-printed {
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  max-height: 92svh;
+  scrollbar-width: none;           /* if a very short screen ever needs it, the card scrolls, quietly */
 }
-.receipt-stage[data-bg="bordeaux"] { --stage: var(--story-bordeaux); }
-.receipt-stage[data-bg="fir"]      { --stage: var(--story-fir); }
-.receipt-stage[data-bg="midnight"] { --stage: var(--story-midnight); }
-.receipt-stage[data-bg="cream"]    { --stage: var(--story-cream); }
-.receipt-stage[data-bg="cream"] .receipt-window { filter: drop-shadow(0 4px 8px var(--ink-30)); }
+.note.receipt-card.is-printed::-webkit-scrollbar { display: none; }
+.receipt-preview {
+  position: relative;
+  width: fit-content;
+  margin-inline: auto;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--plum);
+  box-shadow: 0 1px 2px var(--paper-shadow);
+}
+.receipt-preview__canvas { display: block; width: 240px; height: auto; }   /* real size from script.js */
+.receipt-preview__wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  color: var(--cream);
+}
+.receipt-preview__wait[hidden] { display: none; }
+/* The credit on the receipt is drawn in the picture; this invisible link sits right on it */
+.receipt-preview__credit {
+  position: absolute;
+  translate: -50% -50%;
+  rotate: -1.5deg;
+  border-radius: 2px;
+}
+.receipt-preview__credit:hover { box-shadow: inset 0 -1px 0 var(--ink-70); }
+.receipt-preview__credit:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
+.receipt-preview__credit[hidden] { display: none; }
 
 /* Background swatches for the story picture */
 .receipt-card__bg {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  margin-top: 14px;
+  justify-content: center;
+  gap: 2px 10px;
+  margin-top: 12px;
 }
 .receipt-card__bg-label {
   font-style: italic;
   font-size: 0.9375rem;
   color: var(--ink-70);
 }
-.receipt-card__swatches { display: flex; gap: 2px; }
+.receipt-card__swatches { display: flex; }
 .receipt-swatch {
   --swatch: var(--story-plum);
   display: grid;
   place-items: center;
-  width: 44px;                     /* touch target; the dot itself is 28px */
+  width: 40px;                     /* touch target; the dot itself is 28px */
   height: 44px;
   padding: 0;
   border: 0;
@@ -2525,100 +2554,25 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   box-shadow: 0 0 0 2px var(--cream), 0 0 0 3px var(--ink-70);
 }
 .receipt-swatch:focus-visible { outline: 1.5px solid var(--ink); outline-offset: -2px; border-radius: 50%; }
+/* "the shop": a tiny crop of the room, around the window */
+.receipt-swatch[data-bg="shop"]::before {
+  background: var(--plum) url("assets/room-full.webp") 50% 45% / 900% auto no-repeat;
+}
 .receipt-swatch[data-bg="bordeaux"] { --swatch: var(--story-bordeaux); }
 .receipt-swatch[data-bg="fir"]      { --swatch: var(--story-fir); }
 .receipt-swatch[data-bg="midnight"] { --swatch: var(--story-midnight); }
 .receipt-swatch[data-bg="cream"]    { --swatch: var(--story-cream); }
-.receipt-card__out[hidden] { display: none; }
-.receipt-slot {
-  position: relative;
-  z-index: 1;
-  height: 8px;
-  margin: 0 6px;
-  border-radius: 4px;
-  background: var(--ink);
-  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.6);
-}
-.receipt-window {
-  margin: -4px 22px 0;            /* a touch narrower than the slot */
-  overflow: hidden;
-}
-.receipt {
-  padding: 22px 16px 30px;
-  background-color: var(--receipt-paper);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.2 0 0 0 0 0.16 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
-  color: var(--receipt-ink);
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  /* the torn zigzag bottom edge */
-  -webkit-mask:
-    linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat,
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 7px repeat-x;
-  mask:
-    linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat,
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 7px repeat-x;
-}
-.receipt.is-printing { animation: receipt-print 1.6s steps(16, end) both; }
-@keyframes receipt-print {
-  from { translate: 0 -100%; }
-  to   { translate: 0 0; }
-}
-.receipt__shop {
-  font-family: var(--font-sign);
-  font-size: 1.5rem;
-  line-height: 1.2;
-  text-transform: none;
-  letter-spacing: 0;
-  text-align: center;
-}
-.receipt__center { text-align: center; }
-.receipt__rule--short { width: 36%; margin-inline: auto; }
-.receipt__credit { margin-top: 2px; text-align: center; font-size: 0.6875rem; }
-.receipt__credit a {
-  color: inherit;
-  text-decoration: underline transparent;
-  text-underline-offset: 3px;
-  transition: text-decoration-color 0.2s var(--ease);
-}
-.receipt__credit a:hover { text-decoration-color: currentColor; }
-.receipt__credit a:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
-.receipt__rule { margin: 8px 0; border-top: 1px dashed currentColor; opacity: 0.7; }
-.receipt__gap { height: 8px; }
-.receipt__kv { display: flex; align-items: baseline; }
-.receipt__key { white-space: nowrap; }
-.receipt__dots { flex: 1; min-width: 12px; overflow: hidden; white-space: nowrap; opacity: 0.6; }
-.receipt__dots::before { content: " ................................................................"; }
-.receipt__val { max-width: 58%; text-align: right; overflow-wrap: anywhere; }
-.receipt__total { font-weight: 700; }
-.receipt__barcode { display: block; width: 86%; height: 46px; margin: 12px auto 4px; }
-.receipt__barcode rect { fill: currentColor; }
-/* The dock: swatches + buttons stay in view at the bottom of the card; the receipt
-   scrolls under it. It reaches over the card's side and bottom padding, so the paper
-   behind it is seamless, with a soft edge on top. */
-.receipt-card__dock {
-  position: sticky;
-  bottom: -20px;                  /* the card's bottom padding */
-  z-index: 2;
-  margin: 0 -24px -20px;
-  padding: 2px 24px 20px;
-  background: var(--paper);
-  box-shadow: 0 -10px 12px -10px var(--paper-shadow);
-}
 .receipt-card__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: 10px;
 }
 @media (max-width: 639px) {
   .note.receipt-card { padding: 24px 18px 18px; }
-  .receipt-card__dock { bottom: -18px; margin: 0 -18px -18px; padding: 2px 18px 18px; }
-  .receipt-window { margin-inline: 12px; }
-  .receipt-stage { padding-inline: 6px; }
-  .receipt { padding-inline: 12px; font-size: 0.75rem; }
+  /* phones: the full width, so the colours and the buttons each keep to one row */
+  .note.receipt-card.is-printed { width: calc(100vw - 24px); max-height: calc(100svh - 24px); padding: 22px 14px 14px; }
+  .receipt-card__bg-label { font-size: 0.8125rem; }
 }

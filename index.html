@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=30">
-  <script src="script.js?v=33" defer></script>
+  <link rel="stylesheet" href="style.css?v=34">
+  <script src="script.js?v=34" defer></script>
 </head>
 <body>
 
@@ -264,7 +264,7 @@
   </aside>
 
   <!-- ============ THE READING RECEIPT (day 11+) ============
-       Six quick questions, one per step, then the till prints a receipt. -->
+       Seven quick questions, one per step, then the till prints a receipt. -->
   <aside class="note receipt-card" id="receiptCard" role="dialog" aria-labelledby="receiptQ" tabindex="-1" hidden>
     <button class="note__close" id="receiptClose" type="button" aria-label="Close">✕</button>
     <form class="receipt-card__ask" id="receiptAsk" novalidate>
@@ -278,19 +278,18 @@
       </div>
     </form>
     <div class="receipt-card__out" id="receiptOut" hidden>
-      <!-- The stage takes the story background chosen below, as a live preview -->
-      <div class="receipt-stage" id="receiptStage">
-        <div class="receipt-slot" aria-hidden="true"></div>
-        <div class="receipt-window">
-          <div class="receipt" id="receipt" role="group" aria-label="Your reading receipt"></div>
-        </div>
+      <!-- The story itself (1080×1920), drawn by script.js: what you see is what you save.
+           The canvas is one picture for screen readers; the credit on the receipt stays a link. -->
+      <div class="receipt-preview" id="receiptPreview">
+        <canvas class="receipt-preview__canvas" id="receiptCanvas" width="1080" height="1920" role="img" aria-label="Your reading receipt"></canvas>
+        <p class="receipt-preview__wait" id="receiptWait" aria-hidden="true">printing…</p>
+        <a class="receipt-preview__credit" id="receiptCredit" href="https://www.instagram.com/eirinidesigns/" target="_blank" rel="noopener" hidden><span class="visually-hidden">Designed by @eirinidesigns, on Instagram</span></a>
       </div>
-      <!-- Colours and buttons stay at the bottom of the card while a tall receipt scrolls under them -->
-      <div class="receipt-card__dock">
       <div class="receipt-card__bg">
         <span class="receipt-card__bg-label" id="receiptBgLabel">background</span>
         <div class="receipt-card__swatches" id="receiptSwatches" role="group" aria-labelledby="receiptBgLabel">
-          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="true"></button>
+          <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
+          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
           <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
           <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
           <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
@@ -300,7 +299,6 @@
       <div class="receipt-card__actions">
         <button class="receipt-card__save" id="receiptSave" type="button">save for your story</button>
         <button class="receipt-card__again" id="receiptAgain" type="button">print another</button>
-      </div>
       </div>
       <p class="visually-hidden" id="receiptStatus" role="status"></p>
     </div>
