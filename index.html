@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=40">
-  <script src="script.js?v=41" defer></script>
+  <link rel="stylesheet" href="style.css?v=44">
+  <script src="script.js?v=43" defer></script>
 </head>
 <body>
 
@@ -318,63 +318,72 @@
     <button class="receipt-zoom__close" id="receiptZoomClose" type="button" aria-label="Close the full-size receipt">✕</button>
   </div>
 
-  <!-- ============ BLIND DATE WITH A BOOK (day 12+) ============
-       Five wrapped books under the side table, a new set every day. All the text inside is set by script.js. -->
-  <aside class="note receipt-card date-card" id="dateCard" role="dialog" aria-labelledby="dateTitle" tabindex="-1" hidden>
-    <button class="note__close" id="dateClose" type="button" aria-label="Close">✕</button>
-    <h2 class="visually-hidden" id="dateTitle">Blind date with a book</h2>
+  <!-- ============ NOW SHOWING (day 12+) ============
+       Five old cinema tickets under the side table, a new programme every day:
+       guess the book behind each film. All the text inside is set by script.js. -->
+  <aside class="note receipt-card show-card" id="showCard" role="dialog" aria-labelledby="showTitle" tabindex="-1" hidden>
+    <button class="note__close" id="showClose" type="button" aria-label="Close">✕</button>
+    <h2 class="visually-hidden" id="showTitle">Now showing</h2>
 
-    <div class="date-card__intro" id="dateIntro">
-      <p class="note__title" aria-hidden="true">Blind date with a book</p>
-      <p class="note__text">Five books, wrapped in brown paper. Three clues each. Can you guess who you’re dating?</p>
-      <button class="date-card__primary" id="dateStart" type="button">start</button>
+    <div class="show-card__intro" id="showIntro">
+      <p class="note__title" aria-hidden="true">Now showing</p>
+      <p class="note__text">Five films, five books. Guess the book behind each film.</p>
+      <button class="show-card__primary" id="showStart" type="button">start</button>
     </div>
 
-    <div class="date-card__round" id="dateRound" hidden>
-      <p class="date-card__count" id="dateCount">date 1 of 5</p>
-      <div class="parcel" id="dateParcel">
-        <div class="parcel__cover" id="dateCover">
-          <span class="parcel__title" id="dateCoverTitle"></span>
-          <span class="parcel__author" id="dateCoverAuthor"></span>
+    <div class="show-card__round" id="showRound" hidden>
+      <p class="show-card__count" id="showCount">film 1 of 5</p>
+      <div class="ticket-wrap">
+        <div class="ticket" id="showTicket">
+          <div class="ticket__stub" aria-hidden="true">
+            <span class="ticket__admit">ADMIT ONE</span>
+            <svg class="ticket__punch" id="showPunch" viewBox="0 0 24 24"><path d="M12 21.2s-7.6-4.7-10.1-9.4C.3 8.4 2 4.3 5.9 3.9c2.5-.3 4.6.9 6.1 3.1 1.5-2.2 3.6-3.4 6.1-3.1 3.9.4 5.6 4.5 3.8 7.9-2.5 4.7-9.9 9.4-9.9 9.4z"/></svg>
+            <span class="ticket__sold" id="showSold" hidden>SOLD OUT</span>
+          </div>
+          <div class="ticket__main">
+            <p class="ticket__house">CINÉMA DE NOËL · PARIS</p>
+            <p class="ticket__now">NOW SHOWING</p>
+            <dl class="ticket__rows">
+          <div class="ticket__row is-locked"><dt>DIRECTED BY</dt><dd></dd></div>
+          <div class="ticket__row is-locked"><dt>THE STORY</dt><dd></dd></div>
+          <div class="ticket__row is-locked"><dt>STARRING</dt><dd></dd></div>
+            </dl>
+            <p class="ticket__serial" id="showSerial">Nº 0012-01</p>
+          </div>
         </div>
-        <div class="parcel__paper" id="datePaper" aria-hidden="false">
-          <span class="parcel__twine parcel__twine--h" aria-hidden="true"></span>
-          <span class="parcel__twine parcel__twine--v" aria-hidden="true"></span>
-          <span class="parcel__tag" aria-hidden="true" id="dateTagNo">№ 1</span>
-          <ol class="parcel__clues" id="dateClues" aria-label="Clues"></ol>
-        </div>
       </div>
-      <div class="date-card__answers" id="dateAnswers" role="group" aria-label="Who is it?"></div>
-      <button class="date-card__more" id="dateClue" type="button">another clue</button>
-      <div class="date-card__after" id="dateAfter" hidden>
-        <p class="date-card__verdict" id="dateVerdict"></p>
-        <span class="date-card__hearts" id="dateHearts" role="img"></span>
-        <button class="date-card__primary" id="dateNext" type="button">next date →</button>
+      <p class="show-card__q">Which book became this film?</p>
+      <div class="show-card__answers" id="showAnswers" role="group" aria-label="Which book became this film?"></div>
+      <button class="show-card__more" id="showClue" type="button">another clue</button>
+      <div class="show-card__after" id="showAfter" hidden>
+        <p class="show-card__verdict" id="showVerdict"></p>
+        <span class="show-card__hearts" id="showHearts" role="img"></span>
+        <button class="show-card__primary" id="showNext" type="button">next film →</button>
       </div>
     </div>
 
-    <div class="date-card__result" id="dateResult" hidden>
-      <p class="date-card__no" id="dateNo">blind date #12</p>
-      <div class="date-card__grid" id="dateGrid" role="img"></div>
-      <p class="date-card__score" id="dateScore">0 / 15</p>
-      <p class="note__text date-card__line" id="dateLine"></p>
-      <ol class="date-card__books" id="dateBooks" aria-label="Your five dates"></ol>
-      <p class="date-card__tomorrow" id="dateTomorrow">come back tomorrow for five new dates</p>
-      <div class="date-card__actions">
-        <button class="receipt-card__save" id="dateSave" type="button">save for your story</button>
-        <button class="receipt-card__again" id="dateCopy" type="button">copy result</button>
+    <div class="show-card__result" id="showResult" hidden>
+      <p class="show-card__no" id="showNo">now showing #12</p>
+      <div class="show-card__grid" id="showGrid" role="img"></div>
+      <p class="show-card__score" id="showScore">0 / 15</p>
+      <p class="note__text show-card__line" id="showLine"></p>
+      <ol class="show-card__books" id="showBooks" aria-label="Tonight’s programme"></ol>
+      <p class="show-card__tomorrow" id="showTomorrow">come back tomorrow for five new films</p>
+      <div class="show-card__actions">
+        <button class="receipt-card__save" id="showSave" type="button">save for your story</button>
+        <button class="receipt-card__again" id="showCopy" type="button">copy result</button>
       </div>
     </div>
 
-    <div class="receipt-card__out date-card__story" id="dateStoryView" hidden>
+    <div class="receipt-card__out show-card__story" id="showStoryView" hidden>
       <div class="receipt-preview">
-        <canvas class="receipt-preview__canvas" id="dateCanvas" width="1080" height="1920" role="img" aria-label="Your blind date, as a story picture"></canvas>
-        <p class="receipt-preview__wait" id="dateWait" aria-hidden="true">wrapping…</p>
-        <button class="receipt-preview__zoom" id="dateZoomOpen" type="button" aria-label="See it full size" hidden></button>
+        <canvas class="receipt-preview__canvas" id="showCanvas" width="1080" height="1920" role="img" aria-label="Your ticket, as a story picture"></canvas>
+        <p class="receipt-preview__wait" id="showWait" aria-hidden="true">printing…</p>
+        <button class="receipt-preview__zoom" id="showZoomOpen" type="button" aria-label="See it full size" hidden></button>
       </div>
       <div class="receipt-card__bg">
-        <span class="receipt-card__bg-label" id="dateBgLabel">background</span>
-        <div class="receipt-card__swatches" role="group" aria-labelledby="dateBgLabel">
+        <span class="receipt-card__bg-label" id="showBgLabel">background</span>
+        <div class="receipt-card__swatches" role="group" aria-labelledby="showBgLabel">
           <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
           <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
           <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
@@ -384,11 +393,11 @@
         </div>
       </div>
       <div class="receipt-card__actions">
-        <button class="receipt-card__save" id="dateSaveStory" type="button">save for your story</button>
-        <button class="receipt-card__again" id="dateBack" type="button">back</button>
+        <button class="receipt-card__save" id="showSaveStory" type="button">save for your story</button>
+        <button class="receipt-card__again" id="showBack" type="button">back</button>
       </div>
     </div>
-    <p class="visually-hidden" id="dateStatus" role="status"></p>
+    <p class="visually-hidden" id="showStatus" role="status"></p>
   </aside>
 
   <!-- Says "Postcard saved" to screen readers after the stamp is used -->
