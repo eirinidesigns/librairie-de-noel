@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=46">
-  <script src="script.js?v=45" defer></script>
+  <link rel="stylesheet" href="style.css?v=49">
+  <script src="script.js?v=46" defer></script>
 </head>
 <body>
 
@@ -344,8 +344,8 @@
             <p class="ticket__house">CINÉMA DE NOËL · PARIS</p>
             <p class="ticket__now">NOW SHOWING</p>
             <dl class="ticket__rows">
-          <div class="ticket__row is-locked"><dt>DIRECTED BY</dt><dd></dd></div>
           <div class="ticket__row is-locked"><dt>THE STORY</dt><dd></dd></div>
+          <div class="ticket__row is-locked"><dt>DIRECTED BY</dt><dd></dd></div>
           <div class="ticket__row is-locked"><dt>STARRING</dt><dd></dd></div>
             </dl>
             <p class="ticket__serial" id="showSerial">Nº 0012-01</p>
@@ -353,8 +353,9 @@
         </div>
       </div>
       <p class="show-card__q">Which book became this film?</p>
+      <p class="show-card__rule">fewer clues, more hearts <span class="show-card__rule-hearts">♥♥♥</span></p>
       <div class="show-card__answers" id="showAnswers" role="group" aria-label="Which book became this film?"></div>
-      <button class="show-card__more" id="showClue" type="button">another clue</button>
+      <button class="show-card__more" id="showClue" type="button">reveal next clue (−1 ♥)</button>
       <div class="show-card__after" id="showAfter" hidden>
         <p class="show-card__verdict" id="showVerdict"></p>
         <span class="show-card__hearts" id="showHearts" role="img"></span>

@@ -5140,8 +5140,8 @@ function setupPhone(currentDay) {
 
 /* ---------- 10r. Now showing: guess the book behind the film (from day 12) ----------
    Under the side table, five old cinema tickets. Each film began as a book. A ticket's
-   rows unlock one by one (director · year, the story, who's in it); pick the book from
-   four. Guess after 1 row = 3 hearts, after 2 = 2, after 3 = 1. Right: a heart is punched
+   rows: the story (shown at once), then director · year and who's in it, each a tap
+   away; pick the book from four. Guess after 1 row = 3 hearts, after 2 = 2, after 3 = 1. Right: a heart is punched
    through the stub. Wrong: the stub is stamped SOLD OUT. The five films and the answers'
    order come from the day, so everyone gets the same programme that day. The result is
    kept per day (no replay), and saved as a story picture: one big ticket, the hearts
@@ -5184,8 +5184,8 @@ const NOW_SHOWING = [
   ['Fight Club', 'Chuck Palahniuk', 'David Fincher · 1999', 'an insomniac office worker meets a soap salesman', 'Brad Pitt, Edward Norton'],
   ['The Silence of the Lambs', 'Thomas Harris', 'Jonathan Demme · 1991', 'an FBI trainee asks a brilliant, dangerous psychiatrist for help', 'Jodie Foster, Anthony Hopkins'],
   ['The Wonderful Wizard of Oz', 'L. Frank Baum', 'Victor Fleming · 1939', 'a farm girl and her dog are blown to a magical land', 'Judy Garland'],
-].map(([title, author, director, story, starring]) => ({ title, author, rows: [director, story, starring] }));
-const SHOW_ROWS = ['DIRECTED BY', 'THE STORY', 'STARRING'];
+].map(([title, author, director, story, starring]) => ({ title, author, rows: [story, director, starring] }));
+const SHOW_ROWS = ['THE STORY', 'DIRECTED BY', 'STARRING'];   // the ticket's rows, top to bottom; the story is shown first
 const SHOW_KEY = 'librairie-de-noel:now-showing';         // { [day]: { books: [titles], hearts: [0–3 ×5] } }
 const SHOW_SPOT = { x: 77.9, y: 85.3, w: 4.6, h: 6.3 };   // the stack under the side table, % of the scene
 const HEART_PATH = 'M12 21.2s-7.6-4.7-10.1-9.4C.3 8.4 2 4.3 5.9 3.9c2.5-.3 4.6.9 6.1 3.1 1.5-2.2 3.6-3.4 6.1-3.1 3.9.4 5.6 4.5 3.8 7.9-2.5 4.7-9.9 9.4-9.9 9.4z';
@@ -5538,18 +5538,40 @@ function setupNowShowing(currentDay) {
   const answers = $('showAnswers'), clueButton = $('showClue');
   const after = $('showAfter'), verdict = $('showVerdict'), roundHearts = $('showHearts'), next = $('showNext');
   const sold = $('showSold'), punchFlash = $('showPunch');
-  let round = 0, clues = 0, answered = false, hearts = [];
+  let round = 0, clues = 0, answered = false, hearts = [], shown = [];
 
-  function revealRow() {
-    const row = rows[clues];
-    const dd = row.querySelector('dd');
-    dd.textContent = set[round].book.rows[clues];
+  // A locked row: its label stays, the text is a covered bar with "tap to reveal" (a button)
+  function lockRow(row, i) {
+    row.classList.add('is-locked');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ticket__reveal';
+    button.setAttribute('aria-label', `Reveal ${SHOW_ROWS[i].toLowerCase()}, costs a heart`);
+    const bar = document.createElement('span');
+    bar.className = 'ticket__bar';
+    const label = document.createElement('span');
+    label.className = 'ticket__tap';
+    label.textContent = 'tap to reveal';
+    button.append(bar, label);
+    button.addEventListener('click', () => { if (!answered) revealRow(i); });
+    row.querySelector('dd').replaceChildren(button);
+  }
+  // Any row can be revealed (each one costs a heart); "reveal next clue" takes the topmost
+  function revealRow(i = shown.indexOf(false), quiet = false) {
+    if (i < 0 || shown[i]) return;
+    const row = rows[i], dd = row.querySelector('dd');
+    const hadFocus = dd.contains(document.activeElement);
+    shown[i] = true;
+    dd.textContent = set[round].book.rows[i];
     row.classList.remove('is-locked');
-    clues++;
-    printSound();
+    if (!quiet) {
+      clues++;
+      printSound();
+      status.textContent = `${SHOW_ROWS[i].toLowerCase()}: ${dd.textContent}`;
+    }
     dd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
-    clueButton.hidden = clues >= 3;
-    status.textContent = `${SHOW_ROWS[clues - 1].toLowerCase()}: ${dd.textContent}`;
+    clueButton.hidden = answered || clues >= 3;
+    if (hadFocus) (clueButton.hidden ? answers.firstChild : clueButton).focus({ preventScroll: true });
   }
   function startRound() {
     show('round');
@@ -5559,7 +5581,8 @@ function setupNowShowing(currentDay) {
     answered = false;
     ticket.classList.remove('is-punched');
     sold.hidden = true;
-    rows.forEach(r => { r.classList.add('is-locked'); r.querySelector('dd').textContent = ''; });
+    shown = [false, false, false];
+    rows.forEach(lockRow);
     answers.replaceChildren(...set[round].options.map((b, i) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -5571,7 +5594,7 @@ function setupNowShowing(currentDay) {
     }));
     after.hidden = true;
     clueButton.hidden = false;
-    revealRow();
+    revealRow(0);                                         // the story, to start
     answers.firstChild.focus({ preventScroll: true });
   }
   function pick(i) {
@@ -5587,6 +5610,7 @@ function setupNowShowing(currentDay) {
       else if (s.options[j] === s.book) b.dataset.state = 'correct';
     });
     clueButton.hidden = true;
+    shown.forEach((done, r) => { if (!done) revealRow(r, true); });   // the rest of the ticket, free, once it's answered
     if (right) {
       punchSound();
       ticket.classList.add('is-punched');                 // the heart-shaped hole (a mask on the stub)
@@ -5615,7 +5639,7 @@ function setupNowShowing(currentDay) {
     status.textContent = `${right ? 'It’s a match' : 'Not this time'}: ${s.book.title} by ${s.book.author}. ${won} of 3 hearts.`;
     next.focus({ preventScroll: true });
   }
-  clueButton.addEventListener('click', () => { if (!answered && clues < 3) revealRow(); });
+  clueButton.addEventListener('click', () => { if (!answered && clues < 3) revealRow(); });   // the topmost locked row
   next.addEventListener('click', () => {
     if (!answered) return;
     round++;
