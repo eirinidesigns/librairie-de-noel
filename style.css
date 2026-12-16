@@ -88,6 +88,10 @@
   --receipt-ink: #2a2622;
   --stamp-red: #8b2c3a;                  /* the PAID stamp on the reading receipt */
   --cocoa-ripple: rgb(226 190 150 / 0.7);   /* a ring of light on the chocolate */
+  /* Blind date with a book (day 12): brown wrapping paper, its string */
+  --kraft: #b48a5c;
+  --kraft-shade: #8f6a42;                /* the paper's edges and folds */
+  --twine: #e6d3ad;
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -898,6 +902,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .note.cat-slip,
 .note.star-slip,
 .note.gift-slip,
+.note.phone-slip,
 .note.globe-card,
 .note.recipe-card {
   left: auto;                     /* left / top are set by script.js */
@@ -914,12 +919,21 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .note.cat-slip { width: 260px; rotate: 1.5deg; }
 .note.star-slip { width: 260px; rotate: -1deg; }
 .note.gift-slip { width: 240px; rotate: 1deg; }
+.note.phone-slip { width: 270px; rotate: -1.5deg; }
 .note.recipe-card { width: 300px; rotate: 1deg; }
 .note.recipe-card .note__title { padding-right: 44px; }
 .recipe-card__list { font-style: italic; }
 .note.cat-slip .note__text,
 .note.star-slip .note__text,
-.note.gift-slip .note__text { margin-top: 0; padding-right: 44px; }   /* room for the ✕ */
+.note.gift-slip .note__text,
+.note.phone-slip .note__text { margin-top: 0; padding-right: 44px; }   /* room for the ✕ */
+/* the telephone's slip is handwritten, like a message taken by the till */
+.note.phone-slip .phone-slip__text {
+  font-family: var(--font-hand);
+  font-style: normal;
+  font-size: 0.9375rem;
+  line-height: 1.9;
+}
 /* Room for the ✕ (top right) next to the handwritten title */
 .note.wish-card .note__title,
 .note.fabric .note__title { padding-right: 44px; }
@@ -1367,7 +1381,9 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .scene__inner.is-over-player,
 .scene__inner.is-over-globe,
 .scene__inner.is-over-globe .fog,
-.scene__inner.is-over-gifts { cursor: pointer; }
+.scene__inner.is-over-gifts,
+.scene__inner.is-over-phone,
+.scene__inner.is-over-phone .fog { cursor: pointer; }
 /* Sleepy z's (and, every third pet, a little heart), floating up from her head,
    and the record player's little notes (position set by script.js) */
 .cat-z,
@@ -2642,4 +2658,280 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   /* phones: the full width, so the colours and the buttons each keep to one row */
   .note.receipt-card.is-printed { width: calc(100vw - 24px); padding: 22px 14px 14px; }
   .receipt-card__bg-label { font-size: 0.8125rem; }
+}
+
+
+/* ---------- Blind date with a book (day 12+) ----------
+   Under the side table: five books wrapped in brown paper. The card borrows the receipt
+   card's paper, buttons, swatches and story preview; this is only what is its own. */
+.date-spot {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.date-spot::before {
+  content: "";
+  position: absolute;
+  inset: -30% -25%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--lamp-mid), var(--lamp-edge) 60%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s var(--ease);
+}
+.date-spot:hover::before,
+.date-spot:focus-visible::before { opacity: 1; }
+.date-spot:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 4px; border-radius: 4px; }
+/* the day-12 hint: the same handwriting as the star's, standing on the books */
+.date-hint {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  width: max-content;
+  translate: calc(-50% + var(--nudge, 0px)) -100%;
+  rotate: -3deg;
+  font-family: var(--font-hand);
+  font-size: clamp(0.8125rem, 0.95vw, 1.0625rem);
+  line-height: 1.6;
+  color: var(--cream);
+  text-shadow: 0 1px 12px var(--shade);
+  pointer-events: none;
+  animation: fade-in 1s var(--ease) 3.2s backwards;
+  transition: opacity 0.6s var(--ease), transform 0.3s var(--ease);
+}
+.date-hint.is-lifted { transform: translateY(-5px); }   /* the books are listening */
+.date-hint.is-gone { opacity: 0; }
+
+.note.date-card .note__text { margin-top: 10px; }
+.date-card__intro .note__title { margin-top: 4px; padding-right: 40px; }
+.date-card__primary {
+  min-height: 44px;
+  margin-top: 18px;
+  padding: 6px 22px;
+  border: 1px solid var(--ink);
+  background: none;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.125rem;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.date-card__primary:hover { background: var(--ink); color: var(--paper); }
+.date-card__primary:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.date-card__count {
+  margin-top: 4px;
+  font-style: italic;
+  font-size: 0.9375rem;
+  color: var(--ink-70);
+}
+
+/* The parcel: the cover underneath, the paper on top (it tears away to the left) */
+.parcel {
+  position: relative;
+  margin-top: 10px;
+  aspect-ratio: 16 / 10;
+  rotate: -1deg;
+  filter: drop-shadow(0 2px 3px var(--paper-shadow));
+}
+.parcel__cover,
+.parcel__paper {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+}
+.parcel__cover {
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  padding: 16px 28px;
+  background: var(--cover, var(--ink));
+  color: var(--cover-ink, var(--cream));
+  text-align: center;
+  box-shadow: inset 10px 0 0 rgb(0 0 0 / 0.14);   /* the spine */
+}
+.parcel__title {
+  font-family: var(--font-sign);
+  font-size: 1.375rem;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.parcel__author {
+  font-variant: small-caps;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+.parcel__paper {
+  overflow: hidden;
+  background-color: var(--kraft);
+  /* fibres: an SVG noise tile, warm and faint */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.18' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.18 0 0 0 0 0.06 0 0 0 0.32 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
+  box-shadow: inset 0 0 0 1px var(--kraft-shade), inset 0 0 18px rgb(80 45 15 / 0.35);
+  will-change: clip-path, transform;
+}
+.parcel__twine {
+  position: absolute;
+  background: var(--twine);
+  box-shadow: 0 1px 2px rgb(60 30 10 / 0.45);
+}
+.parcel__twine--h { left: 0; right: 0; top: 24%; height: 3px; }
+.parcel__twine--v { top: 0; bottom: 0; left: 80%; width: 3px; }
+/* the little tag, hanging off the knot */
+.parcel__tag {
+  position: absolute;
+  left: calc(80% + 10px);
+  top: calc(24% + 10px);
+  padding: 3px 8px 3px 12px;
+  background: var(--receipt-paper);
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink);
+  rotate: 8deg;
+  box-shadow: 0 1px 2px var(--paper-shadow);
+}
+/* the clues, stamped in ink under the string */
+.parcel__clues {
+  position: absolute;
+  left: 7%;
+  right: 24%;
+  top: calc(24% + 14px);
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.parcel__clue {
+  justify-self: start;
+  padding: 2px 6px;
+  border: 1.5px solid rgb(43 34 48 / 0.75);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: var(--ink);
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+}
+
+/* The four answers, one per row */
+.date-card__answers { display: grid; gap: 6px; margin-top: 14px; }
+.date-card__answer {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--ink-30);
+  border-radius: 22px;
+  background: none;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease), opacity 0.2s var(--ease);
+}
+.date-card__answer:hover:not(:disabled) { border-color: var(--ink); }
+.date-card__answer:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.date-card__answer:disabled { cursor: default; opacity: 0.45; }
+.date-card__answer[data-state] { opacity: 1; }
+.date-card__answer[data-state="right"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.date-card__answer[data-state="wrong"] { text-decoration: line-through 1.5px; }
+.date-card__answer[data-state="correct"] { border: 1.5px solid var(--ink); }
+.date-card__more {
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  color: var(--ink-70);
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.date-card__more:hover { color: var(--ink); }
+.date-card__more:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.date-card__more[hidden] { display: none; }
+.date-card__after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 10px;
+}
+.date-card__after[hidden] { display: none; }
+.date-card__verdict { font-family: var(--font-hand); font-size: 1rem; line-height: 1.9; }
+.date-card__hearts { display: inline-flex; gap: 3px; }
+.date-card__after .date-card__primary { margin: 0 0 0 auto; }
+
+/* Hearts: drawn shapes, filled in stamp red or outlined in ink */
+.heart { width: 20px; height: 20px; overflow: visible; }
+.heart path { fill: none; stroke: var(--ink-70); stroke-width: 1.5; }
+.heart.is-filled path { fill: var(--stamp-red); stroke: var(--stamp-red); }
+
+/* The result */
+.date-card__no { margin-top: 4px; font-family: var(--font-hand); font-size: 1.125rem; line-height: 1.9; }
+.date-card__grid { display: grid; justify-content: center; gap: 4px; margin-top: 10px; }
+.date-card__row { display: flex; gap: 6px; }
+.date-card__grid .heart { width: 24px; height: 24px; }
+.date-card__score {
+  margin-top: 10px;
+  font-family: var(--font-sign);
+  font-size: 2.25rem;
+  line-height: 1;
+  text-align: center;
+}
+.date-card__line { text-align: center; }
+.date-card__books {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+.date-card__books li { display: flex; align-items: center; gap: 8px; }
+.date-card__chip {
+  flex: none;
+  width: 12px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--cover);
+  box-shadow: inset 0 0 0 1px var(--ink-30);
+}
+.date-card__tomorrow { margin-top: 12px; font-style: italic; font-size: 0.9375rem; color: var(--ink-70); text-align: center; }
+.date-card__tomorrow[hidden] { display: none; }
+.date-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* Phones and narrow tablets: the card stands 64px above the bottom, clear of the Netlify badge */
+@media (max-width: 899px) {
+  .note.date-card {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    translate: -50% 0;
+    max-height: calc(100svh - 72px - env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 639px) {
+  .parcel__title { font-size: 1.1875rem; }
+  .parcel__clue { font-size: 0.8125rem; }
+  .date-card__answer { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .date-hint { animation: none; transition: opacity 0.6s var(--ease); }
+  .date-hint.is-lifted { transform: none; }
 }

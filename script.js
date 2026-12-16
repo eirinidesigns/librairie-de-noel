@@ -74,7 +74,9 @@ const LAYERS = {
   'tree-glow-b': { x: 19.546, y: 23.331, w: 26.320, h: 73.853, v: 22, alt: '' },
   'tree-glow-c': { x: 19.546, y: 23.331, w: 26.320, h: 73.853, v: 22, alt: '' },
   gifts:         { x: 20.439, y: 79.312, w: 25.427, h: 18.011, v: 22, alt: 'Parcels wrapped in brown paper and string under the tree.' },
-  phone:        { x: 13.315, y: 60.918, w: 7.143,  h: 12.239, alt: 'A brass and wood rotary telephone.' },
+  // The telephone (day 12) in two parts: the base, and the receiver that lifts off it (see 10q)
+  'phone-base':     { x: 13.470, y: 61.474, w: 7.065, h: 11.057, v: 23, alt: 'A brass and wood rotary telephone.' },
+  'phone-receiver': { x: 13.956, y: 61.439, w: 6.561, h: 1.808,  v: 23, alt: '' },
   cat:          { x: 45.846, y: 64.534, w: 8.463,  h: 7.371,  v: 21, alt: 'A ginger cat asleep on a cushion on the windowsill.' },
   // The two poinsettias stand in front of the cat (each one moves on its own, see 10l)
   'poinsettia-left':  { x: 43.168, y: 58.484, w: 5.512, h: 10.640, v: 21, alt: 'A red poinsettia in a pot on the windowsill.' },
@@ -130,9 +132,9 @@ const DAYS = [
   { day: 11, layer: null, interaction: 'reading-receipt',
     title: 'Your reading receipt',
     text: 'Before the year closes its covers, let the till print your reading year. Keep the receipt, they say it’s good luck.' },
-  { day: 12, layer: 'phone',
+  { day: 12, layer: 'phone-base', with: ['phone-receiver'], interaction: 'blind-date',
     title: 'An old telephone',
-    text: 'Brass and polished wood. It hasn’t rung in years. Not yet.' },
+    text: 'A telephone appeared by the records. It isn’t ringing yet. Keep an ear out. And wrapped in brown paper, tied with string: five blind dates are waiting under the side table. Trust the clues, not the cover.' },
 
   // Days 13–21 are interactions we'll build later. For now: title and text only.
   // Day 13 is free since the parcels moved to day 10 (placeholder until it gets its own thing)
@@ -2841,7 +2843,7 @@ function setupRecordPlayer(currentDay) {
   // Over it: the cursor is a pointer and it glows softly; a click is a press
   let onPlayer = () => false;
   img.decode().then(() => { onPlayer = pixelReader(img, 0, PLAYER_ALPHA); }).catch(() => {});
-  const over = e => !e.target.closest('button, a, .note') && !onTree(e.clientX, e.clientY) && onPlayer(e.clientX, e.clientY);   // the tree stands in front
+  const over = e => !e.target.closest('button, a, .note') && !onTree(e.clientX, e.clientY) && !onPhone(e.clientX, e.clientY) && onPlayer(e.clientX, e.clientY);   // the tree and the phone stand in front
   inner.addEventListener('pointerdown', e => { if (over(e)) e.stopPropagation(); }, true);
   inner.addEventListener('pointermove', e => {
     const on = over(e);
@@ -3451,7 +3453,7 @@ function setupTree(currentDay) {
 
   // --- The parcels: day 9 a shake, a jingle and a slip (not yet); from day 10 they open (10o) ---
   if (!gifts) return;
-  const over = e => !e.target.closest('button, a, .note, .tree-star, .ornament') && hitGifts(e.clientX, e.clientY);
+  const over = e => !e.target.closest('button, a, .note, .tree-star, .ornament') && !onPhone(e.clientX, e.clientY) && hitGifts(e.clientX, e.clientY);
   inner.addEventListener('pointermove', e => inner.classList.toggle('is-over-gifts', over(e)));
   inner.addEventListener('click', e => { if (over(e)) tryGifts(); });
 
@@ -4524,6 +4526,42 @@ function storyScale(cssHeight) {
   return clamp(h, 320, STORY_H * 1.5) / STORY_H;
 }
 
+// The full-size view of a story picture (the receipt, the blind date): as large as the
+// screen allows, on a dark scrim. paint(k) returns the picture drawn at scale k.
+const storyZoom = (() => {
+  const zoom = document.getElementById('receiptZoom');
+  const canvas = document.getElementById('receiptZoomCanvas');
+  const closeButton = document.getElementById('receiptZoomClose');
+  let paint = null, back = null;
+  function fit() {
+    if (zoom.hidden || !paint) return;
+    const k = storyScale(canvas.clientHeight);
+    canvas.width = Math.round(STORY_W * k);
+    canvas.height = Math.round(STORY_H * k);
+    canvas.getContext('2d').drawImage(paint(k), 0, 0);
+  }
+  function open(painter, from) {
+    paint = painter;
+    back = from;
+    zoom.hidden = false;
+    fit();
+    closeButton.focus({ preventScroll: true });
+  }
+  function close() {
+    if (zoom.hidden) return false;
+    zoom.hidden = true;
+    if (back) back.focus({ preventScroll: true });
+    return true;
+  }
+  closeButton.addEventListener('click', close);
+  zoom.addEventListener('click', e => { if (e.target === zoom) close(); });   // a tap on the dark around it
+  zoom.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); closeButton.focus(); } });   // focus stays in it
+  // Esc closes the full-size view first, and only it (the card under it stays open)
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && close()) e.stopImmediatePropagation(); }, true);
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  return { open, close, contains: el => zoom.contains(el) };
+})();
+
 function setupReceipt(currentDay) {
   if (currentDay < 11) return;
   const link = document.getElementById('receiptTab');
@@ -4543,9 +4581,6 @@ function setupReceipt(currentDay) {
   const status = document.getElementById('receiptStatus');
   const saveButton = document.getElementById('receiptSave');
   const zoomOpen = document.getElementById('receiptZoomOpen');
-  const zoom = document.getElementById('receiptZoom');
-  const zoomCanvas = document.getElementById('receiptZoomCanvas');
-  const zoomClose = document.getElementById('receiptZoomClose');
   link.hidden = false;
 
   // A one-time cue when the strip is first in view: right away if the note is folded,
@@ -4684,7 +4719,7 @@ function setupReceipt(currentDay) {
   let printing = false;        // the print animation is running
   let blob = null;             // the PNG of the story, made ahead (so sharing stays inside the tap)
   let run = 0;                 // cancels an older drawing or animation
-  const swatches = [...document.querySelectorAll('.receipt-swatch')];
+  const swatches = [...card.querySelectorAll('.receipt-swatch')];
   const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
   showBg();
 
@@ -4716,7 +4751,7 @@ function setupReceipt(currentDay) {
   let fitting = 0;
   window.addEventListener('resize', () => {
     cancelAnimationFrame(fitting);
-    fitting = requestAnimationFrame(() => { fit(); fitZoom(); });
+    fitting = requestAnimationFrame(fit);
   });
 
   function placeCredit() {
@@ -4945,30 +4980,10 @@ function setupReceipt(currentDay) {
     status.textContent = 'Saved for your story.';
   });
 
-  // --- The full-size view: the same picture, as large as the screen allows ---
-  function fitZoom() {
-    if (zoom.hidden || !story) return;
-    const k = storyScale(zoomCanvas.clientHeight);
-    zoomCanvas.width = Math.round(STORY_W * k);
-    zoomCanvas.height = Math.round(STORY_H * k);
-    zoomCanvas.getContext('2d').drawImage(paintStory(story.ground, receipt, bg, k).story, 0, 0);
-  }
-  function openZoom() {
-    if (!story) return;
-    zoom.hidden = false;
-    fitZoom();
-    zoomClose.focus({ preventScroll: true });
-  }
-  function closeZoom() {
-    if (zoom.hidden) return false;
-    zoom.hidden = true;
-    zoomOpen.focus({ preventScroll: true });
-    return true;
-  }
-  zoomOpen.addEventListener('click', openZoom);
-  zoomClose.addEventListener('click', closeZoom);
-  zoom.addEventListener('click', e => { if (e.target === zoom) closeZoom(); });   // a tap on the dark around it
-  zoom.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); zoomClose.focus(); } });   // focus stays in it
+  // --- The full-size view ---
+  zoomOpen.addEventListener('click', () => {
+    if (story) storyZoom.open(k => paintStory(story.ground, receipt, bg, k).story, zoomOpen);
+  });
 
   // --- Open and close ---
   let openedFrom = null;
@@ -4991,12 +5006,973 @@ function setupReceipt(currentDay) {
   }
   link.addEventListener('click', () => (card.hidden ? open() : close()));
   document.getElementById('receiptClose').addEventListener('click', close);
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
-    if (!closeZoom()) close();                            // Esc closes the full-size view first
-  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });   // the full-size view takes Esc first
   document.addEventListener('pointerdown', e => {
-    if (card.hidden || card.contains(e.target) || link.contains(e.target) || zoom.contains(e.target)) return;
+    if (card.hidden || card.contains(e.target) || link.contains(e.target) || storyZoom.contains(e.target)) return;
+    close();
+  });
+}
+
+
+/* ---------- 10q. The telephone (from day 12) ----------
+   Not ringing yet. Click it (its own pixels): the receiver lifts off its cradle, a soft
+   dial tone hums, a slip says the line is quiet tonight; 2s later the receiver goes back
+   down with a little clack. The Santa call (day 20) will build on this. */
+
+const PHONE_ALPHA = 0.3;
+let onPhone = () => false;                                 // the record player and the parcels behind ask this
+
+function setupPhone(currentDay) {
+  if (currentDay < 12) return;
+  const inner = document.querySelector('.scene__inner');
+  const base = document.getElementById('layer-phone-base');
+  const receiver = document.getElementById('layer-phone-receiver');
+  const slip = document.getElementById('phoneSlip');
+  if (!base || !receiver) return;
+
+  let hitBase = () => false, hitReceiver = () => false;
+  base.decode().then(() => { hitBase = pixelReader(base, 0, PHONE_ALPHA); }).catch(() => {});
+  receiver.decode().then(() => { hitReceiver = pixelReader(receiver, 0, PHONE_ALPHA); }).catch(() => {});
+  onPhone = (x, y) => hitBase(x, y) || hitReceiver(x, y);
+  const over = e => !e.target.closest('button, a, .note') && onPhone(e.clientX, e.clientY);
+
+  // For keyboards and screen readers: a real (hidden) button
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'visually-hidden phone-pick';
+  button.textContent = 'Pick up the telephone';
+  button.addEventListener('click', () => pickUp());
+  inner.append(button);
+
+  // The receiver turns around its right end, where the cord is
+  receiver.style.transformOrigin = '100% 50%';
+  let busy = false;
+  function pickUp() {
+    if (busy) return;                                     // one call at a time
+    busy = true;
+    dialTone();
+    openSlip();
+    if (reduceMotion) { busy = false; return; }
+    const up = 'translateY(-35%) rotate(-7deg)';
+    const lift = receiver.animate([{ transform: 'none' }, { transform: up }],
+      { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+    setTimeout(() => {
+      const down = receiver.animate([{ transform: up }, { transform: 'none' }],
+        { duration: 300, easing: 'cubic-bezier(0.55, 0, 0.75, 0.2)', fill: 'forwards' });
+      down.onfinish = () => { lift.cancel(); down.cancel(); clack(); busy = false; };   // back to rest, nothing left behind
+    }, 350 + 2000);
+  }
+
+  // A soft dial tone: 350 Hz + 440 Hz together, low, 1.4s, faded in and out
+  function dialTone() {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    const t = ctx.currentTime + 0.05;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.022, t + 0.12);
+    gain.gain.setValueAtTime(0.022, t + 1.0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    gain.connect(out);
+    [350, 440].forEach(f => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      osc.connect(gain);
+      osc.start(t);
+      osc.stop(t + 1.45);
+    });
+  }
+  // The receiver back in its cradle: a short, filtered burst of noise
+  function clack() {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    const t = ctx.currentTime;
+    const noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.05), ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2;
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 1400;
+    band.Q.value = 1.4;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.35;
+    src.connect(band).connect(gain).connect(out);
+    src.start(t);
+  }
+
+  // The slip: above the phone on desktop, centred under the title on phones
+  let slipFrom = null;
+  function openSlip() {
+    slipFrom = document.activeElement;
+    slip.hidden = false;
+    const r = base.getBoundingClientRect();
+    const w = slip.offsetWidth, h = slip.offsetHeight;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const left = vw < 640 ? (vw - w) / 2 : r.left + r.width / 2 - w / 2;
+    const top = vw < 640 ? 96 : r.top - h - 16;
+    slip.style.left = `${clamp(left, 16, vw - w - 16)}px`;
+    slip.style.top = `${clamp(top, 72, vh - h - 16)}px`;
+  }
+  function closeSlip() {
+    if (slip.hidden) return;
+    slip.hidden = true;
+    if (slip.contains(document.activeElement) && slipFrom) slipFrom.focus({ preventScroll: true });
+  }
+  document.getElementById('phoneSlipClose').addEventListener('click', closeSlip);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSlip(); });
+  document.addEventListener('pointerdown', e => {
+    if (slip.hidden || slip.contains(e.target) || over(e)) return;
+    closeSlip();
+  });
+
+  // Over it: the steam and the record player behind don't get the press; pointer; a click picks up
+  inner.addEventListener('pointerdown', e => { if (over(e)) e.stopPropagation(); }, true);
+  inner.addEventListener('pointermove', e => inner.classList.toggle('is-over-phone', over(e)));
+  inner.addEventListener('pointerleave', () => inner.classList.remove('is-over-phone'));
+  inner.addEventListener('click', e => { if (over(e)) { e.stopPropagation(); pickUp(); } }, true);
+}
+
+
+/* ---------- 10r. Blind date with a book (from day 12) ----------
+   Under the side table, five books wrapped in brown paper. One at a time: a clue is
+   stamped on the paper (ask for another, up to three), you pick one of four titles, the
+   paper tears open on the cover. Guess after 1 clue = 3 hearts, after 2 = 2, after 3 = 1.
+   The five books and the answers' order come from the day, so everyone gets the same
+   quiz that day; a new set every day. The result is kept per day (no replay), and saved
+   as a story picture: the parcel, a wax seal with the score, the hearts. */
+
+// Clues go from hardest to easiest. colour = the cover.
+const BLIND_DATES = [
+  { title: 'Pride and Prejudice', author: 'Jane Austen', colour: '#7a2e3a',
+    clues: ['Regency England', 'a proposal that goes very wrong', 'five unmarried sisters'] },
+  { title: 'The Great Gatsby', author: 'F. Scott Fitzgerald', colour: '#1f3a5f',
+    clues: ['parties full of strangers', 'Long Island, 1922', 'a green light across the water'] },
+  { title: 'The Hobbit', author: 'J.R.R. Tolkien', colour: '#3d5a3a',
+    clues: ['an unexpected party', 'a dragon asleep on gold', 'thirteen dwarves'] },
+  { title: 'Little Women', author: 'Louisa May Alcott', colour: '#b5835a',
+    clues: ['four sisters', 'a writer who sells her hair', 'a boy next door called Laurie'] },
+  { title: 'The Silent Patient', author: 'Alex Michaelides', colour: '#2b2b2b',
+    clues: ['a London clinic', 'a psychotherapist who won’t let go', 'a painter who stops speaking'] },
+  { title: 'Gone Girl', author: 'Gillian Flynn', colour: '#5a1f1f',
+    clues: ['a diary', 'two narrators you shouldn’t trust', 'a wife missing on their anniversary'] },
+  { title: 'The Night Circus', author: 'Erin Morgenstern', colour: '#1a1a2e',
+    clues: ['two young magicians in a contest', 'black and white tents', 'it opens only at night'] },
+  { title: 'The Little Prince', author: 'Antoine de Saint-Exupéry', colour: '#e8c96a',
+    clues: ['a pilot stranded in the desert', 'a fox who wants to be tamed', 'a rose on a tiny planet'] },
+  { title: 'Jane Eyre', author: 'Charlotte Brontë', colour: '#4a3b52',
+    clues: ['strange sounds from the attic', 'an orphan becomes a governess', 'Thornfield Hall'] },
+  { title: 'The Seven Husbands of Evelyn Hugo', author: 'Taylor Jenkins Reid', colour: '#1d4d4f',
+    clues: ['a young journalist gets the interview', 'a reclusive Hollywood icon', 'seven marriages'] },
+  { title: 'Rebecca', author: 'Daphne du Maurier', colour: '#3b2a2a',
+    clues: ['a narrator whose name we never learn', 'a housekeeper called Mrs Danvers', 'Manderley'] },
+  { title: 'Murder on the Orient Express', author: 'Agatha Christie', colour: '#8b2c3a',
+    clues: ['every passenger has an alibi', 'a train stuck in the snow', 'a Belgian detective'] },
+  { title: 'The Book Thief', author: 'Markus Zusak', colour: '#6b5a3e',
+    clues: ['Germany, 1939', 'a girl who steals books', 'narrated by Death'] },
+  { title: 'The Secret History', author: 'Donna Tartt', colour: '#243b2f',
+    clues: ['a college in Vermont', 'a circle of classics students', 'we know about the murder from page one'] },
+  { title: 'A Christmas Carol', author: 'Charles Dickens', colour: '#7a1f1f',
+    clues: ['a turkey bought from a window', 'a miser on Christmas Eve', 'three ghosts'] },
+  { title: 'Les Misérables', author: 'Victor Hugo', colour: '#2e3f5c',
+    clues: ['barricades in Paris', 'an inspector who never gives up', 'a stolen loaf of bread'] },
+  { title: '1984', author: 'George Orwell', colour: '#3a3f44',
+    clues: ['a ministry that rewrites the past', 'the Thought Police', 'Big Brother is watching'] },
+  { title: 'To Kill a Mockingbird', author: 'Harper Lee', colour: '#8a6d3b',
+    clues: ['a small town in Alabama', 'a girl called Scout', 'a lawyer called Atticus Finch'] },
+  { title: 'Frankenstein', author: 'Mary Shelley', colour: '#2f4a3a',
+    clues: ['a ship stuck in the Arctic ice', 'a young student in Ingolstadt', 'a creature made, not born'] },
+  { title: 'Wuthering Heights', author: 'Emily Brontë', colour: '#4b4f5c',
+    clues: ['a cold welcome on the Yorkshire moors', 'two houses, two families', 'Heathcliff and Cathy'] },
+  { title: 'Dracula', author: 'Bram Stoker', colour: '#3b1a24',
+    clues: ['a story told in letters and diaries', 'a solicitor sent to Transylvania', 'a count who sleeps by day'] },
+  { title: 'The Catcher in the Rye', author: 'J.D. Salinger', colour: '#b0453a',
+    clues: ['a red hunting hat', 'expelled from prep school', 'Holden Caulfield'] },
+  { title: 'Harry Potter and the Philosopher’s Stone', author: 'J.K. Rowling', colour: '#8a5a1f',
+    clues: ['a cupboard under the stairs', 'letters delivered by owl', 'platform nine and three-quarters'] },
+  { title: 'The Hunger Games', author: 'Suzanne Collins', colour: '#3a2a1f',
+    clues: ['a mockingjay pin', 'a televised contest to survive', 'she volunteers as tribute'] },
+  { title: 'It Ends with Us', author: 'Colleen Hoover', colour: '#c46a7a',
+    clues: ['old letters to Ellen DeGeneres', 'a flower shop in Boston', 'a neurosurgeon called Ryle'] },
+  { title: 'A Court of Thorns and Roses', author: 'Sarah J. Maas', colour: '#2c4a5a',
+    clues: ['a wolf killed in the snow', 'a faerie court where everyone wears a mask', 'Feyre'] },
+  { title: 'Fourth Wing', author: 'Rebecca Yarros', colour: '#2d3b4f',
+    clues: ['a narrow parapet on the first day', 'Basgiath War College', 'dragons that choose their riders'] },
+  { title: 'Normal People', author: 'Sally Rooney', colour: '#7f9c8a',
+    clues: ['a small town in County Sligo', 'Trinity College Dublin', 'Connell and Marianne'] },
+  { title: 'The Song of Achilles', author: 'Madeline Miller', colour: '#a07a3c',
+    clues: ['a centaur teacher in the mountains', 'the Trojan War, from the inside', 'told by Patroclus'] },
+  { title: 'Anne of Green Gables', author: 'L.M. Montgomery', colour: '#6c8a4f',
+    clues: ['they wanted a boy to help on the farm', 'a slate broken over a boy’s head', 'a red-haired orphan on Prince Edward Island'] },
+];
+const BLIND_DATE_KEY = 'librairie-de-noel:blind-date';     // { [day]: { books: [titles], hearts: [0–3 ×5] } }
+const BLIND_DATE_BOOKS = { x: 77.9, y: 85.3, w: 4.6, h: 6.3 };   // the stack under the side table, % of the scene
+const HEART_PATH = 'M12 21.2s-7.6-4.7-10.1-9.4C.3 8.4 2 4.3 5.9 3.9c2.5-.3 4.6.9 6.1 3.1 1.5-2.2 3.6-3.4 6.1-3.1 3.9.4 5.6 4.5 3.8 7.9-2.5 4.7-9.9 9.4-9.9 9.4z';
+
+function shuffled(list, random) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+// The day's five books: every 6 days the whole pool once (no book twice in a row of days),
+// and for each, 3 other titles; the four answers in a shuffled order
+function blindDateSet(day) {
+  const n = BLIND_DATES.length, per = 5, daysPerCycle = Math.floor(n / per);
+  const step = Math.max(0, day - 12);
+  const cycle = Math.floor(step / daysPerCycle), slot = step % daysPerCycle;
+  const order = shuffled(BLIND_DATES.map((_, i) => i), seededRandom(1225 + cycle * 7919));
+  const random = seededRandom(day * 104729 + 12);
+  return order.slice(slot * per, slot * per + per).map(i => {
+    const others = shuffled(BLIND_DATES.map((_, j) => j).filter(j => j !== i), random).slice(0, 3);
+    return { book: i, options: shuffled([i, ...others], random) };
+  });
+}
+function getBlindDates() {
+  try { return JSON.parse(localStorage.getItem(BLIND_DATE_KEY)) || {}; } catch { return {}; }
+}
+function getBlindDate(day) {
+  const r = getBlindDates()[day];
+  const set = blindDateSet(day).map(s => BLIND_DATES[s.book].title);
+  if (!r || !Array.isArray(r.hearts) || r.hearts.length !== 5 || !Array.isArray(r.books)) return null;
+  if (r.books.join('|') !== set.join('|')) return null;           // another day's set (or an old one)
+  if (!r.hearts.every(h => Number.isInteger(h) && h >= 0 && h <= 3)) return null;
+  return r;
+}
+function setBlindDate(day, r) {
+  try {
+    const all = getBlindDates();
+    all[day] = r;
+    localStorage.setItem(BLIND_DATE_KEY, JSON.stringify(all));
+  } catch { /* private mode: it just isn't kept */ }
+}
+const blindDateScore = hearts => hearts.reduce((a, b) => a + b, 0);
+function blindDateLine(score) {
+  return score >= 13 ? 'a true bookworm. they all wanted a second date.'
+    : score >= 8 ? 'well-read romantic. a few sparks, a few surprises.'
+    : 'first-date jitters. the books still like you.';
+}
+// A cover's text: ink on light covers, cream on dark ones
+function coverInk(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.55 ? 'var(--ink)' : 'var(--cream)';
+}
+function heartSVG(filled, className = '') {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', `heart ${filled ? 'is-filled' : ''} ${className}`.trim());
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', HEART_PATH);
+  svg.append(path);
+  return svg;
+}
+
+/* --- The story picture: 1080×1920 --- */
+const PARCEL_W = 760, PARCEL_H = 560;
+let parcelCache = null;
+// The wrapped parcel (paper, creases, twine, bow), drawn once at 2× and kept
+function parcelArt() {
+  if (parcelCache) return parcelCache;
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const W = PARCEL_W, H = PARCEL_H, S = 2;
+  const canvas = sizedCanvas(W * S, H * S);
+  const o = canvas.getContext('2d');
+  o.scale(S, S);
+  const random = seededRandom(0x6b726166);
+  o.beginPath();
+  o.roundRect(0, 0, W, H, 8);
+  o.fillStyle = token('--kraft');
+  o.fill();
+  o.save();
+  o.clip();
+  // fibres: short strands, mostly along the paper, some across; light and dark
+  for (let i = 0; i < 2600; i++) {
+    const x = random() * W, y = random() * H, len = 6 + random() * 22;
+    const a = (random() - 0.5) * 0.7 + (random() < 0.18 ? Math.PI / 2 : 0);
+    o.strokeStyle = random() < 0.5 ? `rgb(255 236 200 / ${0.05 + random() * 0.09})` : `rgb(70 40 15 / ${0.05 + random() * 0.08})`;
+    o.lineWidth = 0.5 + random() * 0.8;
+    o.beginPath();
+    o.moveTo(x, y);
+    o.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    o.stroke();
+  }
+  for (let i = 0; i < 1400; i++) {                                   // little flecks
+    o.fillStyle = `rgb(60 35 12 / ${0.08 + random() * 0.15})`;
+    o.fillRect(random() * W, random() * H, 1 + random() * 1.4, 1 + random() * 1.4);
+  }
+  // the ends folded over: a soft darker triangle at each short end, with a lit edge
+  [[0, 1], [W, -1]].forEach(([x, dir]) => {
+    o.beginPath();
+    o.moveTo(x, 0);
+    o.lineTo(x + dir * 96, H / 2);
+    o.lineTo(x, H);
+    o.closePath();
+    o.fillStyle = 'rgb(60 35 12 / 0.12)';
+    o.fill();
+    o.strokeStyle = 'rgb(255 238 205 / 0.22)';
+    o.lineWidth = 1.5;
+    o.beginPath();
+    o.moveTo(x, 0);
+    o.lineTo(x + dir * 96, H / 2);
+    o.lineTo(x, H);
+    o.stroke();
+  });
+  // soft creases: a dark line with a lit line beside it
+  if ('filter' in o) o.filter = 'blur(1.2px)';
+  for (let i = 0; i < 6; i++) {
+    const x = 60 + random() * (W - 120), y = 40 + random() * (H - 80);
+    const a = random() * Math.PI, len = 120 + random() * 220;
+    const dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2, nx = -Math.sin(a) * 1.6, ny = Math.cos(a) * 1.6;
+    o.lineWidth = 2.4;
+    o.strokeStyle = 'rgb(60 35 12 / 0.16)';
+    o.beginPath(); o.moveTo(x - dx, y - dy); o.lineTo(x + dx, y + dy); o.stroke();
+    o.strokeStyle = 'rgb(255 240 210 / 0.18)';
+    o.beginPath(); o.moveTo(x - dx + nx, y - dy + ny); o.lineTo(x + dx + nx, y + dy + ny); o.stroke();
+  }
+  o.filter = 'none';
+  // light from the top left, a little shade bottom right
+  const light = o.createLinearGradient(0, 0, W, H);
+  light.addColorStop(0, 'rgb(255 245 225 / 0.14)');
+  light.addColorStop(0.5, 'rgb(255 245 225 / 0)');
+  light.addColorStop(1, 'rgb(40 20 5 / 0.24)');
+  o.fillStyle = light;
+  o.fillRect(0, 0, W, H);
+  o.strokeStyle = 'rgb(50 28 10 / 0.3)';
+  o.lineWidth = 3;
+  o.strokeRect(0, 0, W, H);
+  o.restore();
+
+  // twine: a cord with a shadow, twisted (short dark stripes), lit along its top
+  const twine = token('--twine');
+  const rope = draw => {
+    o.save();
+    o.lineCap = 'round';
+    o.lineJoin = 'round';
+    o.shadowColor = 'rgb(30 15 5 / 0.45)';
+    o.shadowBlur = 4 * S;
+    o.shadowOffsetY = 3 * S;
+    o.strokeStyle = twine;
+    o.lineWidth = 8;
+    draw(); o.stroke();
+    o.restore();
+    o.save();
+    o.lineWidth = 8;
+    o.setLineDash([2.5, 3.5]);
+    o.strokeStyle = 'rgb(120 88 50 / 0.22)';
+    draw(); o.stroke();
+    o.setLineDash([]);
+    o.lineWidth = 1.6;
+    o.strokeStyle = 'rgb(255 248 228 / 0.4)';
+    o.translate(-0.8, -1.4);
+    draw(); o.stroke();
+    o.restore();
+  };
+  const cx = W / 2, cy = H / 2;
+  rope(() => { o.beginPath(); o.moveTo(0, cy + 2); o.lineTo(W, cy - 2); });
+  rope(() => { o.beginPath(); o.moveTo(cx - 2, 0); o.lineTo(cx + 2, H); });
+  // the bow: two loops and two tails
+  rope(() => { o.beginPath(); o.moveTo(cx, cy); o.bezierCurveTo(cx - 40, cy - 78, cx - 150, cy - 82, cx - 138, cy - 22); o.bezierCurveTo(cx - 128, cy + 18, cx - 52, cy + 6, cx, cy); });
+  rope(() => { o.beginPath(); o.moveTo(cx, cy); o.bezierCurveTo(cx + 44, cy - 84, cx + 156, cy - 72, cx + 140, cy - 14); o.bezierCurveTo(cx + 128, cy + 24, cx + 54, cy + 8, cx, cy); });
+  rope(() => { o.beginPath(); o.moveTo(cx, cy); o.bezierCurveTo(cx - 18, cy + 44, cx - 52, cy + 96, cx - 86, cy + 146); });
+  rope(() => { o.beginPath(); o.moveTo(cx, cy); o.bezierCurveTo(cx + 26, cy + 50, cx + 44, cy + 104, cx + 96, cy + 150); });
+  parcelCache = canvas;
+  return canvas;
+}
+// The red wax seal over the knot, "X/15" pressed into it
+function drawSeal(o, score, token) {
+  const R = 88;
+  const random = seededRandom(4471);
+  const wax = token('--stamp-red');
+  o.save();
+  o.beginPath();
+  for (let i = 0; i <= 48; i++) {                                   // an uneven, poured edge
+    const a = i / 48 * Math.PI * 2;
+    const r = R * (1 + (random() - 0.5) * 0.09 + Math.sin(a * 5) * 0.015);
+    i ? o.lineTo(Math.cos(a) * r, Math.sin(a) * r) : o.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  o.closePath();
+  o.shadowColor = 'rgb(20 5 5 / 0.5)';
+  o.shadowBlur = 10;
+  o.shadowOffsetY = 5;
+  o.fillStyle = wax;
+  o.fill();
+  o.shadowColor = 'transparent';
+  const depth = o.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R * 1.05);   // round: lit top left, dark rim
+  depth.addColorStop(0, 'rgb(255 200 200 / 0.18)');
+  depth.addColorStop(0.6, 'rgb(0 0 0 / 0)');
+  depth.addColorStop(1, 'rgb(30 0 5 / 0.42)');
+  o.fillStyle = depth;
+  o.fill();
+  // the pressed ring
+  o.lineWidth = 4;
+  o.strokeStyle = 'rgb(40 5 10 / 0.4)';
+  o.beginPath(); o.arc(1, 1.5, R * 0.72, 0, Math.PI * 2); o.stroke();
+  o.lineWidth = 2;
+  o.strokeStyle = 'rgb(255 190 190 / 0.25)';
+  o.beginPath(); o.arc(-1, -1.5, R * 0.72, 0, Math.PI * 2); o.stroke();
+  // the score, embossed: a dark side and a lit side
+  const text = `${score}/15`;
+  let size = 56;
+  o.font = `${size}px Gloock`;
+  while (o.measureText(text).width > R * 1.25 && size > 30) { size -= 2; o.font = `${size}px Gloock`; }
+  o.textAlign = 'center';
+  o.textBaseline = 'middle';
+  o.fillStyle = 'rgb(35 0 8 / 0.55)';
+  o.fillText(text, 2, 4);
+  o.fillStyle = 'rgb(255 205 205 / 0.32)';
+  o.fillText(text, -1, 1);
+  o.fillStyle = wax;
+  o.fillText(text, 0, 2.5);
+  // a glossy highlight
+  const gloss = o.createRadialGradient(-R * 0.38, -R * 0.48, 0, -R * 0.38, -R * 0.48, R * 0.42);
+  gloss.addColorStop(0, 'rgb(255 255 255 / 0.42)');
+  gloss.addColorStop(1, 'rgb(255 255 255 / 0)');
+  o.fillStyle = gloss;
+  o.beginPath();
+  o.ellipse(-R * 0.38, -R * 0.48, R * 0.42, R * 0.2, -0.5, 0, Math.PI * 2);
+  o.fill();
+  o.restore();
+}
+// The tag on its string: "BLIND DATE #N", the shop, the credit on its bottom edge
+function drawTag(o, day, token) {
+  const TW = 330, TH = 150;
+  o.save();
+  // the string, from the bow's right tail to the hole
+  o.strokeStyle = token('--twine');
+  o.lineWidth = 3;
+  o.lineCap = 'round';
+  o.beginPath();
+  o.moveTo(92, 146);
+  o.quadraticCurveTo(58, 172, 62, 206);
+  o.stroke();
+  o.translate(196, 222);
+  o.rotate(7 * Math.PI / 180);
+  const L = -TW / 2, T = -TH / 2;
+  o.beginPath();
+  o.moveTo(L + 34, T);
+  o.lineTo(-L, T);
+  o.lineTo(-L, -T);
+  o.lineTo(L + 34, -T);
+  o.lineTo(L, -T - 34);
+  o.lineTo(L, T + 34);
+  o.closePath();
+  o.shadowColor = 'rgb(20 10 5 / 0.45)';
+  o.shadowBlur = 12;
+  o.shadowOffsetY = 6;
+  o.fillStyle = token('--receipt-paper');
+  o.fill();
+  o.shadowColor = 'transparent';
+  o.save();
+  o.clip();
+  const random = seededRandom(day * 31);
+  o.fillStyle = 'rgb(60 50 40 / 0.06)';
+  for (let i = 0; i < 900; i++) o.fillRect(L + random() * TW, T + random() * TH, 1, 1);
+  o.restore();
+  // the hole, with its ring
+  o.fillStyle = token('--kraft');
+  o.beginPath(); o.arc(L + 30, 0, 15, 0, Math.PI * 2); o.fill();
+  o.fillStyle = 'rgb(40 22 8 / 0.85)';
+  o.beginPath(); o.arc(L + 30, 0, 7, 0, Math.PI * 2); o.fill();
+  // the text
+  o.fillStyle = token('--ink');
+  o.textAlign = 'left';
+  o.textBaseline = 'alphabetic';
+  o.font = 'bold 28px "Courier Prime"';
+  o.fillText(`BLIND DATE #${day}`, L + 64, -14);
+  o.font = '15px "Courier Prime"';
+  o.fillText('LIBRAIRIE DE NOËL · PARIS', L + 64, 16);
+  o.globalAlpha = 0.7;
+  o.font = '11px "Courier Prime"';
+  o.fillText('DESIGNED BY @EIRINIDESIGNS', L + 64, 56);
+  o.restore();
+}
+// The whole story at scale k (k = 1: the 1080×1920 file)
+function paintDateStory(ground, res, bg, k = 1) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const light = bg === 'cream';
+  const c = sizedCanvas(Math.round(STORY_W * k), Math.round(STORY_H * k));
+  const o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(ground, 0, 0, c.width, c.height);
+  o.scale(k, k);
+  const score = blindDateScore(res.hearts);
+
+  // The parcel: centred, turned −2°, a soft two-layer shadow
+  o.save();
+  o.translate(STORY_W / 2, 560);
+  o.rotate(-2 * Math.PI / 180);
+  const art = parcelArt();
+  o.shadowColor = light ? 'rgb(43 34 48 / 0.32)' : 'rgb(0 0 0 / 0.45)';
+  o.shadowBlur = 70 * k;
+  o.shadowOffsetY = 36 * k;
+  o.drawImage(art, -PARCEL_W / 2, -PARCEL_H / 2, PARCEL_W, PARCEL_H);
+  o.shadowColor = light ? 'rgb(43 34 48 / 0.3)' : 'rgb(0 0 0 / 0.38)';
+  o.shadowBlur = 6 * k;
+  o.shadowOffsetY = 3 * k;
+  o.drawImage(art, -PARCEL_W / 2, -PARCEL_H / 2, PARCEL_W, PARCEL_H);
+  o.shadowColor = 'transparent';
+  drawTag(o, res.day, token);
+  drawSeal(o, score, token);
+  o.restore();
+
+  // The card under it: the 5×3 hearts, then the five titles
+  const SW = 620, HEART = 46, GAP_X = 16, GAP_Y = 10, LH = 36;
+  const gridW = 3 * HEART + 2 * GAP_X, gridH = 5 * HEART + 4 * GAP_Y;
+  const SH = 40 + gridH + 32 + 5 * LH + 30;
+  const top = 905;
+  o.save();
+  o.translate(STORY_W / 2, top + SH / 2);
+  o.rotate(1 * Math.PI / 180);
+  o.shadowColor = light ? 'rgb(43 34 48 / 0.3)' : 'rgb(0 0 0 / 0.42)';
+  o.shadowBlur = 40 * k;
+  o.shadowOffsetY = 18 * k;
+  o.fillStyle = token('--receipt-paper');
+  o.fillRect(-SW / 2, -SH / 2, SW, SH);
+  o.shadowColor = 'transparent';
+  const heart = new Path2D(HEART_PATH);
+  let y = -SH / 2 + 40;
+  res.hearts.forEach((h, row) => {
+    for (let i = 0; i < 3; i++) {
+      o.save();
+      o.translate(-gridW / 2 + i * (HEART + GAP_X), y + row * (HEART + GAP_Y));
+      o.scale(HEART / 24, HEART / 24);
+      if (i < h) { o.fillStyle = token('--stamp-red'); o.fill(heart); }
+      else { o.strokeStyle = token('--ink-70'); o.lineWidth = 1.5; o.stroke(heart); }
+      o.restore();
+    }
+  });
+  y += gridH + 32;
+  o.fillStyle = token('--ink');
+  o.textAlign = 'center';
+  o.textBaseline = 'middle';
+  res.books.forEach((title, i) => {
+    let size = 24;
+    o.font = `${size}px "Courier Prime"`;
+    while (o.measureText(title).width > SW - 70 && size > 16) { size -= 1; o.font = `${size}px "Courier Prime"`; }
+    o.fillText(title, 0, y + i * LH + LH / 2);
+  });
+  o.restore();
+
+  // "can you beat me?" and the line home, inside the safe zone
+  o.fillStyle = token(light ? '--ink' : '--cream');
+  o.textAlign = 'center';
+  o.textBaseline = 'alphabetic';
+  o.font = '56px Gloock';
+  const after = top + SH + 90;
+  o.fillText('can you beat me?', STORY_W / 2, after);
+  o.font = '30px "Courier Prime"';
+  o.fillText('play yours → librairiedenoel.netlify.app', STORY_W / 2, Math.min(after + 62, 1620));
+  return c;
+}
+
+function setupBlindDate(currentDay) {
+  if (currentDay < 12) return;
+  const inner = document.querySelector('.scene__inner');
+  const card = document.getElementById('dateCard');
+  const views = { intro: 'dateIntro', round: 'dateRound', result: 'dateResult', story: 'dateStoryView' };
+  Object.keys(views).forEach(k => { views[k] = document.getElementById(views[k]); });
+  const $ = id => document.getElementById(id);
+  const status = $('dateStatus');
+  const set = blindDateSet(currentDay).map(s => ({ ...s, book: BLIND_DATES[s.book], options: s.options.map(i => BLIND_DATES[i]) }));
+
+  // The invisible button over the stack under the side table
+  const spot = document.createElement('button');
+  spot.type = 'button';
+  spot.className = 'date-spot';
+  spot.setAttribute('aria-label', 'Blind date with a book');
+  spot.setAttribute('aria-expanded', 'false');
+  spot.setAttribute('aria-controls', 'dateCard');
+  placeInScene(spot, BLIND_DATE_BOOKS);
+  inner.append(spot);
+  let hint = null;
+  if (currentDay === 12) {                                   // day 12: a hint, until it's opened
+    hint = document.createElement('p');
+    hint.className = 'date-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.textContent = 'blind date with a book?';
+    placeInScene(hint, { x: BLIND_DATE_BOOKS.x + BLIND_DATE_BOOKS.w / 2, y: BLIND_DATE_BOOKS.y - 0.6 });
+    spot.after(hint);
+    keepHintOnScreen(hint);
+    spot.addEventListener('pointerenter', () => hint.classList.add('is-lifted'));
+    spot.addEventListener('pointerleave', () => hint.classList.remove('is-lifted'));
+    spot.addEventListener('focus', () => hint.classList.add('is-lifted'));
+    spot.addEventListener('blur', () => hint.classList.remove('is-lifted'));
+  }
+
+  const show = name => Object.entries(views).forEach(([k, el]) => { el.hidden = k !== name; });
+  card.classList.toggle('is-printed', false);
+
+  // --- Sounds ---
+  const noiseBuffer = (ctx, seconds, shape) => {
+    const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * shape(i / d.length);
+    return b;
+  };
+  function playNoise(seconds, shape, filter, freq, q, peak) {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer(ctx, seconds, shape);
+    const f = ctx.createBiquadFilter();
+    f.type = filter;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = peak;
+    src.connect(f).connect(g).connect(out);
+    src.start();
+  }
+  function tone(freqs, { type = 'sine', peak = 0.03, decay = 0.9, gap = 0.12, slide = 0 } = {}) {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    freqs.forEach((f, i) => {
+      const t = ctx.currentTime + 0.02 + i * gap;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f, t);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(f * slide, t + decay);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      osc.connect(g).connect(out);
+      osc.start(t);
+      osc.stop(t + decay + 0.05);
+    });
+  }
+  const stampSound = () => { playNoise(0.04, x => (1 - x) ** 3, 'lowpass', 900, 0.7, 0.5); tone([150], { peak: 0.05, decay: 0.08 }); };
+  const ripSound = () => playNoise(0.6, x => (Math.random() < 0.35 ? 1 : 0.25) * Math.sin(Math.PI * Math.min(1, x * 1.2)), 'bandpass', 2600, 0.8, 0.5);
+  const chime = () => tone([1046.5, 1318.5], { peak: 0.03, decay: 0.9, gap: 0.13 });
+  const thud = () => { tone([120], { peak: 0.12, decay: 0.28, slide: 0.6 }); playNoise(0.12, x => (1 - x) ** 2, 'lowpass', 300, 0.7, 0.35); };
+
+  // --- One round ---
+  const parcel = $('dateParcel'), paper = $('datePaper'), cover = $('dateCover');
+  const clueList = $('dateClues'), answers = $('dateAnswers'), clueButton = $('dateClue');
+  const after = $('dateAfter'), verdict = $('dateVerdict'), roundHearts = $('dateHearts'), next = $('dateNext');
+  let round = 0, clues = 0, answered = false, hearts = [], tearing = null;
+
+  function stampClue() {
+    const s = set[round];
+    const li = document.createElement('li');
+    li.className = 'parcel__clue';
+    li.textContent = s.book.clues[clues];
+    li.style.rotate = `${((clues * 37 + round * 11) % 5 - 2) * 0.6}deg`;
+    clueList.append(li);
+    clues++;
+    stampSound();
+    if (!reduceMotion) {
+      li.animate([{ opacity: 0, transform: 'scale(1.3)' }, { opacity: 1, transform: 'scale(1)' }],
+        { duration: 250, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
+    clueButton.hidden = clues >= 3;
+    status.textContent = `Clue ${clues}: ${li.textContent}`;
+  }
+  function startRound() {
+    const s = set[round];
+    show('round');
+    $('dateCount').textContent = `date ${round + 1} of 5`;
+    clues = 0;
+    answered = false;
+    tearing?.cancel();
+    paper.hidden = false;
+    paper.style.opacity = '';
+    parcel.classList.remove('is-open');
+    clueList.replaceChildren();
+    $('dateTagNo').textContent = `№ ${round + 1}`;
+    cover.style.setProperty('--cover', s.book.colour);
+    cover.style.setProperty('--cover-ink', coverInk(s.book.colour));
+    $('dateCoverTitle').textContent = s.book.title;
+    $('dateCoverAuthor').textContent = s.book.author;
+    answers.replaceChildren(...s.options.map((b, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'date-card__answer';
+      button.textContent = `${b.title}, ${b.author}`;
+      button.setAttribute('aria-keyshortcuts', String(i + 1));
+      button.addEventListener('click', () => pick(i));
+      return button;
+    }));
+    after.hidden = true;
+    clueButton.hidden = false;
+    stampClue();
+    answers.firstChild.focus({ preventScroll: true });
+  }
+  function pick(i) {
+    if (answered) return;
+    answered = true;
+    const s = set[round];
+    const right = s.options[i] === s.book;
+    const won = right ? 4 - clues : 0;
+    hearts.push(won);
+    const buttons = [...answers.children];
+    buttons.forEach((b, j) => {
+      b.disabled = true;
+      if (j === i) b.dataset.state = right ? 'right' : 'wrong';
+      else if (s.options[j] === s.book) b.dataset.state = 'correct';
+    });
+    clueButton.hidden = true;
+    ripSound();
+    const reveal = () => {
+      paper.hidden = true;
+      parcel.classList.add('is-open');
+      right ? chime() : thud();
+      verdict.textContent = right ? 'it’s a match ♡' : 'not this time';
+      roundHearts.replaceChildren(...[0, 1, 2].map(n => heartSVG(n < won)));
+      roundHearts.setAttribute('aria-label', `${won} of 3 hearts`);
+      if (!reduceMotion) {
+        [...roundHearts.children].forEach((h, n) => h.animate(
+          [{ transform: 'scale(0.4)', opacity: 0 }, { transform: 'scale(1.18)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }],
+          { duration: 380, delay: n * 90, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }));
+      }
+      next.textContent = round === 4 ? 'see your dates →' : 'next date →';
+      after.hidden = false;
+      status.textContent = `${right ? 'It’s a match' : 'Not this time'}: ${s.book.title} by ${s.book.author}. ${won} of 3 hearts.`;
+      next.focus({ preventScroll: true });
+    };
+    if (reduceMotion) {
+      tearing = paper.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+    } else {
+      // the paper tears from right to left along a ragged edge, and lifts away
+      const edge = p => {
+        const pts = [];
+        for (let k = 0; k <= 10; k++) pts.push(`${Math.max(0, p + (k % 2 ? 4 : -3))}% ${k * 10}%`);
+        return `polygon(0% 0%, ${pts.join(', ')}, 0% 100%)`;
+      };
+      tearing = paper.animate([
+        { clipPath: edge(104), transform: 'none' },
+        { clipPath: edge(60), transform: 'translate(-2%, -1%) rotate(-1.5deg)', offset: 0.45 },
+        { clipPath: edge(-6), transform: 'translate(-6%, -3%) rotate(-4deg)' },
+      ], { duration: 700, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
+    }
+    tearing.onfinish = reveal;
+  }
+  clueButton.addEventListener('click', () => { if (!answered && clues < 3) stampClue(); });
+  next.addEventListener('click', () => {
+    if (!answered) return;
+    round++;
+    if (round < 5) return startRound();
+    result = { day: currentDay, books: set.map(s => s.book.title), hearts };
+    setBlindDate(currentDay, result);
+    showResult();
+  });
+
+  // --- The result ---
+  let result = getBlindDate(currentDay);
+  function showResult() {
+    show('result');
+    card.classList.remove('is-printed');
+    const score = blindDateScore(result.hearts);
+    $('dateNo').textContent = `blind date #${currentDay}`;
+    const grid = $('dateGrid');
+    grid.replaceChildren(...result.hearts.map(h => {
+      const row = document.createElement('span');
+      row.className = 'date-card__row';
+      row.append(...[0, 1, 2].map(n => heartSVG(n < h)));
+      return row;
+    }));
+    grid.setAttribute('aria-label', result.hearts.map((h, i) => `date ${i + 1}: ${h} of 3 hearts`).join(', '));
+    $('dateScore').textContent = `${score} / 15`;
+    $('dateLine').textContent = blindDateLine(score);
+    $('dateBooks').replaceChildren(...result.books.map(title => {
+      const b = BLIND_DATES.find(x => x.title === title);
+      const li = document.createElement('li');
+      const chip = document.createElement('span');
+      chip.className = 'date-card__chip';
+      chip.style.setProperty('--cover', b ? b.colour : 'var(--ink)');
+      li.append(chip, document.createTextNode(title));
+      return li;
+    }));
+    $('dateTomorrow').hidden = currentDay >= TOTAL_DAYS;
+    $('dateSave').focus({ preventScroll: true });
+  }
+
+  // Copy result: the hearts as text, one group per date
+  const copyButton = $('dateCopy');
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {                // older iOS: a hidden field, selected by hand
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+      document.body.append(field);
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      field.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      field.remove();
+      ok ? resolve() : reject(new Error('copy'));
+    });
+  }
+  let copied = 0;
+  copyButton.addEventListener('click', () => {
+    const score = blindDateScore(result.hearts);
+    const text = [
+      `Librairie de Noël · blind date #${currentDay} 📚`,
+      result.hearts.map(h => '♥'.repeat(h) + '♡'.repeat(3 - h)).join(' '),
+      `${score}/15`,
+      'librairiedenoel.netlify.app',
+    ].join('\n');
+    copyText(text).then(() => {
+      copyButton.textContent = 'copied ✓';
+      status.textContent = 'Result copied.';
+      clearTimeout(copied);
+      copied = setTimeout(() => { copyButton.textContent = 'copy result'; }, 2000);
+    }).catch(() => { status.textContent = 'Couldn’t copy, sorry.'; });
+  });
+
+  // --- The story picture ---
+  const view = $('dateCanvas'), viewCtx = view.getContext('2d');
+  const wait = $('dateWait'), zoomOpen = $('dateZoomOpen');
+  const swatches = [...card.querySelectorAll('.receipt-swatch')];
+  let bg = getReceiptBg(), ground = null, picture = null, blob = null, run = 0;
+  const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  showBg();
+  const viewK = () => view.width / STORY_W;
+  function fit() {
+    if (card.hidden || views.story.hidden) return;
+    const narrow = window.innerWidth < 900;
+    const maxH = narrow ? window.innerHeight - 72 : window.innerHeight * 0.92;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const maxW = Math.min(window.innerWidth - 24, window.innerWidth < 640 ? Infinity : 720) - padX;
+    for (let pass = 0; pass < 2; pass++) {
+      const chrome = card.scrollHeight - view.offsetHeight;
+      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
+      view.style.height = `${h}px`;
+      view.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+    const k = storyScale(view.offsetHeight);
+    if (Math.abs(k - viewK()) < 1e-6) return;
+    view.width = Math.round(STORY_W * k);
+    view.height = Math.round(STORY_H * k);
+    if (ground) viewCtx.drawImage(paintDateStory(ground, result, bg, k), 0, 0);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  async function draw(fade) {
+    const token = ++run;
+    await receiptFontsReady();
+    if (bg === 'shop') await loadRoomImage();
+    ground = await storyGround(bg);
+    if (token !== run) return;
+    picture = paintDateStory(ground, result, bg, 1);
+    blob = new Promise(resolve => picture.toBlob(resolve, 'image/png'));
+    const shown = paintDateStory(ground, result, bg, viewK());
+    wait.hidden = true;
+    zoomOpen.hidden = false;
+    if (!fade || reduceMotion) { viewCtx.drawImage(shown, 0, 0); return; }
+    const before = copyCanvas(view), start = performance.now();
+    const step = now => {
+      if (token !== run) return;
+      const a = Math.min(1, (now - start) / 250);
+      viewCtx.globalAlpha = 1;
+      viewCtx.drawImage(before, 0, 0);
+      viewCtx.globalAlpha = a;
+      viewCtx.drawImage(shown, 0, 0);
+      viewCtx.globalAlpha = 1;
+      if (a < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function showStory() {
+    show('story');
+    card.classList.add('is-printed');
+    wait.hidden = false;
+    zoomOpen.hidden = true;
+    viewCtx.clearRect(0, 0, view.width, view.height);
+    ground = null;
+    fit();
+    card.scrollTop = 0;
+    draw(false);
+    $('dateSaveStory').focus({ preventScroll: true });
+  }
+  $('dateSave').addEventListener('click', showStory);
+  $('dateBack').addEventListener('click', () => { run++; showResult(); });
+  swatches.forEach(s => s.addEventListener('click', () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    setReceiptBg(bg);
+    showBg();
+    if (!views.story.hidden) draw(true);
+  }));
+  zoomOpen.addEventListener('click', () => {
+    if (ground) storyZoom.open(k => paintDateStory(ground, result, bg, k), zoomOpen);
+  });
+  $('dateSaveStory').addEventListener('click', async () => {
+    const png = await blob;
+    if (!png) return;
+    const name = `blind-date-${currentDay}.png`;
+    const file = new File([png], name, { type: 'image/png' });
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        status.textContent = 'Saved for your story.';
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(png);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    status.textContent = 'Saved for your story.';
+  });
+
+  // --- Keyboard: 1–4 pick an answer, Enter goes on to the next date ---
+  card.addEventListener('keydown', e => {
+    if (views.round.hidden) return;
+    if (!answered && /^[1-4]$/.test(e.key)) { e.preventDefault(); pick(Number(e.key) - 1); }
+    else if (answered && e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); next.click(); }
+  });
+
+  // --- Open and close ---
+  $('dateStart').addEventListener('click', () => { round = 0; hearts = []; startRound(); });
+  let openedFrom = null;
+  function open() {
+    openedFrom = document.activeElement;
+    card.hidden = false;
+    spot.setAttribute('aria-expanded', 'true');
+    if (hint) hint.classList.add('is-gone');
+    if (result) showResult();
+    else if (views.round.hidden) { show('intro'); card.classList.remove('is-printed'); $('dateStart').focus({ preventScroll: true }); }
+    else card.focus({ preventScroll: true });           // a round in progress: carry on where you were
+  }
+  function close() {
+    if (card.hidden) return;
+    run++;
+    card.hidden = true;
+    spot.setAttribute('aria-expanded', 'false');
+    if (openedFrom && (card.contains(document.activeElement) || document.activeElement === card || document.activeElement === document.body)) {
+      openedFrom.focus({ preventScroll: true });
+    }
+  }
+  spot.addEventListener('click', () => (card.hidden ? open() : close()));
+  $('dateClose').addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.addEventListener('pointerdown', e => {
+    if (card.hidden || card.contains(e.target) || spot.contains(e.target) || storyZoom.contains(e.target)) return;
     close();
   });
 }
@@ -5029,6 +6005,8 @@ setupPoinsettias(currentDay);      // two étoiles de Noël on the sill (day 7+)
 setupGlobe(currentDay);            // spin the globe: a Christmas tradition (day 8+)
 setupTree(currentDay);             // the tree waits for its star; parcels not to peek at (day 9+)
 setupReceipt(currentDay);          // print your reading receipt (day 11+)
+setupPhone(currentDay);            // the telephone: not ringing yet (day 12+)
+setupBlindDate(currentDay);        // blind date with a book: five wrapped books a day (day 12+)
 setupSoundToggle();
 buildCalendar(currentDay);
 setupNote(currentDay);
