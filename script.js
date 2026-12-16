@@ -5230,9 +5230,9 @@ function setShowResult(day, r) {
 }
 const showScore = hearts => hearts.reduce((a, b) => a + b, 0);
 function showLine(score) {
-  return score >= 13 ? 'a true bookworm. they all wanted a second date.'
-    : score >= 8 ? 'well-read romantic. a few sparks, a few surprises.'
-    : 'first-date jitters. the books still like you.';
+  return score >= 13 ? 'standing ovation. you’ve read the book AND seen the film.'
+    : score >= 8 ? 'a solid matinée. a few twists you didn’t see coming.'
+    : 'the credits rolled too soon. the books will wait for you.';
 }
 const showSerial = (day, round) => `Nº ${String(day).padStart(4, '0')}-${String(round).padStart(2, '0')}`;
 function heartSVG(filled) {
@@ -5394,7 +5394,7 @@ function ticketArt(res, token) {
   const lines = [''];
   words.forEach(w => {
     const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${w}` : w;
-    if (o.measureText(next).width > 330) lines.push(w); else lines[lines.length - 1] = next;
+    if (o.measureText(next).width > 400) lines.push(w); else lines[lines.length - 1] = next;
   });
   lines.forEach((l, i) => o.fillText(l, sx, 630 + i * 42));
   rule(gy + 5 * HEART + 4 * GY + 26);
