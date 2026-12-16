@@ -2705,7 +2705,35 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .show-hint.is-gone { opacity: 0; }
 
 .note.show-card .note__text { margin-top: 10px; }
-.show-card__intro .note__title { margin-top: 4px; padding-right: 40px; }
+#showTitle:focus { outline: none; }
+/* the intro's blank ticket: smaller, with a projector flicker the first time */
+.ticket-wrap.ticket-wrap--mini { width: 86%; margin: 14px auto 0; }
+.ticket--mini { --stub: 40px; }
+.ticket--mini .ticket__admit { font-size: 0.75rem; }
+.ticket--mini .ticket__main { padding: 12px 14px 14px 12px; }
+.ticket--mini .ticket__now { font-size: 1.1875rem; }
+.ticket--mini .ticket__rows { gap: 5px; margin-top: 6px; }
+.ticket--mini .ticket__row dd { display: flex; align-items: center; min-height: 0.9em; }
+.ticket--mini .ticket__row:nth-child(2) .ticket__bar { flex: 0 0 64%; }
+.ticket--mini .ticket__row:nth-child(3) .ticket__bar { flex: 0 0 78%; }
+.ticket-wrap--mini.is-flickering { animation: projector 0.6s linear both; }
+@keyframes projector {
+  0%   { opacity: 0; }
+  12%  { opacity: 0.7; }
+  20%  { opacity: 0.25; }
+  34%  { opacity: 0.85; }
+  44%  { opacity: 0.5; }
+  60%  { opacity: 0.95; }
+  72%  { opacity: 0.75; }
+  100% { opacity: 1; }
+}
+.show-card__rules {
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ticket-ink);
+}
 .show-card__primary {
   min-height: 44px;
   margin-top: 18px;
@@ -2919,9 +2947,17 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .show-card__answer:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
 .show-card__answer:disabled { cursor: default; opacity: 0.45; }
 .show-card__answer[data-state] { opacity: 1; }
-.show-card__answer[data-state="right"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+/* after answering: the book is ink-filled and tagged; a wrong pick struck through; the rest faded */
 .show-card__answer[data-state="wrong"] { text-decoration: line-through 1.5px; }
-.show-card__answer[data-state="correct"] { border: 1.5px solid var(--ink); }
+.show-card__answer[data-state="correct"] { background: var(--ticket-ink); border-color: var(--ticket-ink); color: var(--cream); }
+.show-card__tag {
+  display: inline-block;
+  margin-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
 .show-card__more {
   min-height: 44px;
   margin-top: 4px;
@@ -3013,6 +3049,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   .show-card__after { margin-top: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .ticket-wrap--mini.is-flickering { animation: none; }
   .show-hint { animation: none; transition: opacity 0.6s var(--ease); }
   .show-hint.is-lifted { transform: none; }
 }

@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=49">
-  <script src="script.js?v=47" defer></script>
+  <link rel="stylesheet" href="style.css?v=50">
+  <script src="script.js?v=48" defer></script>
 </head>
 <body>
 
@@ -323,11 +323,26 @@
        guess the book behind each film. All the text inside is set by script.js. -->
   <aside class="note receipt-card show-card" id="showCard" role="dialog" aria-labelledby="showTitle" tabindex="-1" hidden>
     <button class="note__close" id="showClose" type="button" aria-label="Close">✕</button>
-    <h2 class="visually-hidden" id="showTitle">Now showing</h2>
+    <h2 class="visually-hidden" id="showTitle" tabindex="-1">Now showing</h2>
 
     <div class="show-card__intro" id="showIntro">
-      <p class="note__title" aria-hidden="true">Now showing</p>
+      <!-- a smaller, blank ticket: tonight's programme, not printed yet -->
+      <div class="ticket-wrap ticket-wrap--mini" id="showIntroTicket" aria-hidden="true">
+        <div class="ticket ticket--mini">
+          <div class="ticket__stub"><span class="ticket__admit">ADMIT ONE</span></div>
+          <div class="ticket__main">
+            <p class="ticket__house">CINÉMA DE NOËL · PARIS</p>
+            <p class="ticket__now" id="showIntroNo">NOW SHOWING</p>
+            <dl class="ticket__rows">
+              <div class="ticket__row"><dt>THE STORY</dt><dd><span class="ticket__bar"></span></dd></div>
+              <div class="ticket__row"><dt>DIRECTED BY</dt><dd><span class="ticket__bar"></span></dd></div>
+              <div class="ticket__row"><dt>STARRING</dt><dd><span class="ticket__bar"></span></dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
       <p class="note__text">Five films, five books. Guess the book behind each film.</p>
+      <p class="show-card__rules">THE STORY FIRST · REVEAL MORE IF YOU NEED · FEWER CLUES, MORE ♥</p>
       <button class="show-card__primary" id="showStart" type="button">start</button>
     </div>
 

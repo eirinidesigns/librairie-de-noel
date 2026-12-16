@@ -3193,7 +3193,7 @@ function setupGlobe(currentDay) {
    with a little "ting", and the tree's lights come on from the top down. Let go
    anywhere else and it glides back to the floor. Not remembered: on every visit
    the tree starts unlit and the star waits on the floor again (the ornaments do
-   stay, see 10o). Keyboards: a hidden button does it all.
+   stay, see 10o). From day 12 the star is simply on top and the tree lit. Keyboards: a hidden button does it all.
    On day 9 only, the parcels can be tried: they shake, jingle, and a slip says
    not yet. */
 
@@ -3260,9 +3260,9 @@ function setupTree(currentDay) {
   if (gifts) gifts.decode().then(() => { hitGifts = pixelReader(gifts, 0, GIFTS_ALPHA); }).catch(() => {});
   onTree = (x, y) => hitTree(x, y) || hitGifts(x, y);
 
-  // Has the star been placed already?
-  // Every visit, the star starts on the floor
-  let placed = false;
+  // Has the star been placed already? Days 9–11: every visit it starts on the floor.
+  // From day 12 it is simply on the tree, lit (on a phone there is enough to find already)
+  let placed = currentDay >= 12;
 
   // The star: sized and placed at its home; on the floor it is moved with translate
   const star = document.createElement('img');
@@ -3311,6 +3311,14 @@ function setupTree(currentDay) {
   star.style.rotate = `${STAR_REST.rotate}deg`;
   star.classList.add('is-waiting');
   button.addEventListener('click', () => place());
+  if (placed) {                                       // already up there: no drag, no ting, the tree lit
+    star.classList.remove('is-waiting');
+    star.classList.add('is-placed');
+    star.style.rotate = '0deg';
+    moveTo(0, 0);
+    button.remove();
+    lights.classList.add('is-lit', 'is-settled');
+  }
 
   // --- Dragging ---
   let drag = null;
@@ -5160,22 +5168,22 @@ const NOW_SHOWING = [
   ['Twilight', 'Stephenie Meyer', 'Catherine Hardwicke · 2008', 'a new girl in a rainy town, a classmate who never eats', 'Kristen Stewart, Robert Pattinson'],
   ['The Fault in Our Stars', 'John Green', 'Josh Boone · 2014', 'two teenagers meet at a cancer support group', 'Shailene Woodley, Ansel Elgort'],
   ['Dune', 'Frank Herbert', 'Denis Villeneuve · 2021', 'a desert planet, giant worms and a very precious spice', 'Timothée Chalamet, Zendaya, Rebecca Ferguson'],
-  ['Jurassic Park', 'Michael Crichton', 'Steven Spielberg · 1993', 'a theme park where the attractions are very much alive', 'Sam Neill, Laura Dern, Jeff Goldblum'],
+  ['Jurassic Park', 'Michael Crichton', 'Steven Spielberg · 1993', 'an island where the attractions are very much alive', 'Sam Neill, Laura Dern, Jeff Goldblum'],
   ['Forrest Gump', 'Winston Groom', 'Robert Zemeckis · 1994', 'a kind man keeps ending up in history’s biggest moments', 'Tom Hanks, Robin Wright'],
   ['The Notebook', 'Nicholas Sparks', 'Nick Cassavetes · 2004', 'an old man reads a love story aloud in a care home', 'Ryan Gosling, Rachel McAdams'],
-  ['Crazy Rich Asians', 'Kevin Kwan', 'Jon M. Chu · 2018', 'she flies to Singapore to meet his family. they’re rich. very rich', 'Constance Wu, Henry Golding, Michelle Yeoh'],
+  ['Crazy Rich Asians', 'Kevin Kwan', 'Jon M. Chu · 2018', 'she flies to Singapore to meet his family. they’re wealthy. very wealthy', 'Constance Wu, Henry Golding, Michelle Yeoh'],
   ['Life of Pi', 'Yann Martel', 'Ang Lee · 2012', 'a boy, a lifeboat and a Bengal tiger', 'Suraj Sharma, Irrfan Khan'],
   ['The Shining', 'Stephen King', 'Stanley Kubrick · 1980', 'a winter caretaker job at an empty mountain hotel', 'Jack Nicholson, Shelley Duvall'],
   ['Matilda', 'Roald Dahl', 'Danny DeVito · 1996', 'a brilliant little girl, awful parents, a kind teacher', 'Mara Wilson, Danny DeVito, Embeth Davidtz'],
-  ['The Princess Diaries', 'Meg Cabot', 'Garry Marshall · 2001', 'a shy San Francisco teenager finds out she’s a princess', 'Anne Hathaway, Julie Andrews'],
-  ['Bridget Jones’s Diary', 'Helen Fielding', 'Sharon Maguire · 2001', 'a thirtysomething Londoner keeps a very honest diary', 'Renée Zellweger, Colin Firth, Hugh Grant'],
+  ['The Princess Diaries', 'Meg Cabot', 'Garry Marshall · 2001', 'an awkward teenager gets a very unexpected visit from her grandmother', 'Anne Hathaway, Julie Andrews'],
+  ['Bridget Jones’s Diary', 'Helen Fielding', 'Sharon Maguire · 2001', 'a thirtysomething Londoner counts calories, cigarettes and bad dates', 'Renée Zellweger, Colin Firth, Hugh Grant'],
   ['Me Before You', 'Jojo Moyes', 'Thea Sharrock · 2016', 'a cheerful carer and the man she’s hired to look after', 'Emilia Clarke, Sam Claflin'],
   ['Call Me by Your Name', 'André Aciman', 'Luca Guadagnino · 2017', 'one summer in northern Italy, 1983', 'Timothée Chalamet, Armie Hammer'],
-  ['Interview with the Vampire', 'Anne Rice', 'Neil Jordan · 1994', 'a vampire tells his life story to a journalist', 'Tom Cruise, Brad Pitt, Kirsten Dunst'],
+  ['Interview with the Vampire', 'Anne Rice', 'Neil Jordan · 1994', 'a 200-year-old man in New Orleans finally tells a reporter everything', 'Tom Cruise, Brad Pitt, Kirsten Dunst'],
   ['The Godfather', 'Mario Puzo', 'Francis Ford Coppola · 1972', 'a crime family in post-war New York', 'Marlon Brando, Al Pacino'],
-  ['Charlie and the Chocolate Factory', 'Roald Dahl', 'Tim Burton · 2005', 'five golden tickets, one mysterious factory', 'Johnny Depp, Freddie Highmore'],
+  ['Charlie and the Chocolate Factory', 'Roald Dahl', 'Tim Burton · 2005', 'a poor boy, a lucky wrapper, a very strange tour', 'Johnny Depp, Freddie Highmore'],
   ['Les Misérables', 'Victor Hugo', 'Tom Hooper · 2012', 'a former prisoner, a relentless inspector, Paris in revolt', 'Hugh Jackman, Anne Hathaway, Russell Crowe'],
-  ['A Christmas Carol', 'Charles Dickens', 'Brian Henson · 1992 (The Muppet Christmas Carol)', 'a miser meets three ghosts on Christmas Eve', 'Michael Caine and the Muppets'],
+  ['A Christmas Carol', 'Charles Dickens', 'Brian Henson · 1992', 'a miser gets three visitors in one night', 'Michael Caine and the Muppets'],
   ['The Polar Express', 'Chris Van Allsburg', 'Robert Zemeckis · 2004', 'a train stops outside a boy’s house on Christmas Eve', 'Tom Hanks'],
   ['Emma', 'Jane Austen', 'Autumn de Wilde · 2020', 'a matchmaker who is sure she knows best', 'Anya Taylor-Joy, Johnny Flynn'],
   ['Where the Crawdads Sing', 'Delia Owens', 'Olivia Newman · 2022', 'a girl raised alone in the North Carolina marshes', 'Daisy Edgar-Jones'],
@@ -5536,7 +5544,7 @@ function setupNowShowing(currentDay) {
   const ticket = $('showTicket'), rows = [...ticket.querySelectorAll('.ticket__row')];
   const answers = $('showAnswers'), clueButton = $('showClue');
   const after = $('showAfter'), verdict = $('showVerdict'), roundHearts = $('showHearts'), next = $('showNext');
-  const sold = $('showSold'), punchFlash = $('showPunch');
+  const sold = $('showSold'), punchFlash = $('showPunch'), heading = $('showTitle');
   let round = 0, clues = 0, answered = false, hearts = [], shown = [];
 
   // A locked row: its label stays, the text is a covered bar with "tap to reveal" (a button)
@@ -5570,7 +5578,7 @@ function setupNowShowing(currentDay) {
     }
     dd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
     clueButton.hidden = answered || clues >= 3;
-    if (hadFocus) (clueButton.hidden ? answers.firstChild : clueButton).focus({ preventScroll: true });
+    if (hadFocus) (clueButton.hidden ? heading : clueButton).focus({ preventScroll: true });
   }
   function startRound() {
     show('round');
@@ -5594,7 +5602,7 @@ function setupNowShowing(currentDay) {
     after.hidden = true;
     clueButton.hidden = false;
     revealRow(0);                                         // the story, to start
-    answers.firstChild.focus({ preventScroll: true });
+    heading.focus({ preventScroll: true });              // inside the card, but no answer looks chosen
   }
   function pick(i) {
     if (answered) return;
@@ -5605,8 +5613,13 @@ function setupNowShowing(currentDay) {
     hearts.push(won);
     [...answers.children].forEach((b, j) => {
       b.disabled = true;
-      if (j === i) b.dataset.state = right ? 'right' : 'wrong';
-      else if (s.options[j] === s.book) b.dataset.state = 'correct';
+      if (s.options[j] === s.book) {                      // the book, whether you picked it or not: ink-filled, tagged
+        b.dataset.state = 'correct';
+        const tag = document.createElement('span');
+        tag.className = 'show-card__tag';
+        tag.textContent = '♥ the book';
+        b.append(tag);
+      } else if (j === i) b.dataset.state = 'wrong';
     });
     clueButton.hidden = true;
     shown.forEach((done, r) => { if (!done) revealRow(r, true); });   // the rest of the ticket, free, once it's answered
@@ -5823,14 +5836,20 @@ function setupNowShowing(currentDay) {
 
   // --- Open and close ---
   $('showStart').addEventListener('click', () => { round = 0; hearts = []; startRound(); });
-  let openedFrom = null;
+  let openedFrom = null, flickered = false;
+  $('showIntroNo').textContent = `NOW SHOWING #${currentDay}`;
   function open() {
     openedFrom = document.activeElement;
     card.hidden = false;
     spot.setAttribute('aria-expanded', 'true');
     if (hint) hint.classList.add('is-gone');
     if (result) showResult();
-    else if (views.round.hidden) { show('intro'); card.classList.remove('is-printed'); $('showStart').focus({ preventScroll: true }); }
+    else if (views.round.hidden) {
+      show('intro');
+      card.classList.remove('is-printed');
+      if (!flickered && !reduceMotion) { flickered = true; $('showIntroTicket').classList.add('is-flickering'); }   // once
+      $('showStart').focus({ preventScroll: true });
+    }
     else card.focus({ preventScroll: true });           // a round in progress: carry on where you were
   }
   function close() {
