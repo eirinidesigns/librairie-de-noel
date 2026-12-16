@@ -5477,8 +5477,7 @@ function setupNowShowing(currentDay) {
     hint.setAttribute('aria-hidden', 'true');
     hint.textContent = 'the book behind the film?';
     placeInScene(hint, { x: SHOW_SPOT.x + SHOW_SPOT.w / 2, y: SHOW_SPOT.y - 0.6 });
-    spot.after(hint);
-    keepHintOnScreen(hint);
+    spot.after(hint);                                     // it stays by the books, even off screen on phones
     const lift = on => () => hint.classList.toggle('is-lifted', on);
     spot.addEventListener('pointerenter', lift(true));
     spot.addEventListener('pointerleave', lift(false));
