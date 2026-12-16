@@ -8,6 +8,18 @@
         "value": "instrument serif",
         "createdAt": "2026-12-12T15:00:39.462Z",
         "reason": "Project design: Instrument Serif is the site's chosen printed serif (--font-serif token), used across every card since day 1"
+      },
+      {
+        "rule": "side-tab",
+        "value": ".parcel__cover",
+        "createdAt": "2026-12-16T12:00:00.000Z",
+        "reason": "Drawn book spine on the CSS book cover (day 12 quiz), not a UI accent bar"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "receipt-preview",
+        "createdAt": "2026-12-16T12:00:00.000Z",
+        "reason": "Frame around the story canvas: the picture is meant to fill it edge to edge"
       }
     ]
   }
