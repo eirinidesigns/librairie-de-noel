@@ -2788,7 +2788,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .ticket__serial {
   margin-top: 8px;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-align: right;
 }
 .ticket__punch {
@@ -2826,8 +2826,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .ticket__house {
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 0.6875rem;
-  letter-spacing: 0.18em;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
   text-align: center;
 }
 .ticket__now {
@@ -2844,8 +2844,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   gap: 6px;
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
 }
 .ticket__row dt::after { content: ""; flex: 1; border-bottom: 1.5px dotted var(--ticket-ink); }
 .ticket__row dd {
@@ -2975,7 +2975,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   .ticket__row dd { font-size: 0.8125rem; }
   .ticket__serial { margin-top: 4px; }
   .ticket-wrap { margin-top: 6px; }
-  .show-card__q { margin-top: 6px; font-size: 0.875rem; line-height: 1.7; }
+  .show-card__q { margin-top: 4px; font-size: 0.875rem; line-height: 1.65; }
   .show-card__answers { gap: 4px; }
   .show-card__answer { font-size: 1rem; }
   .show-card__after { margin-top: 4px; }
