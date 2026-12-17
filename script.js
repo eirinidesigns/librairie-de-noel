@@ -66,6 +66,8 @@ const LAYERS = {
   'armchair-midnight': { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
   'armchair-mustard':  { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
   'armchair-plum':     { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
+  // The flashlight (day 13), lying on the book stack left of the armchair (see 10s)
+  flashlight:   { x: 53.668, y: 74.374, w: 4.775, h: 4.103, v: 24, alt: 'A small flashlight lying on the books by the armchair.' },
   recordplayer: { x: 1.592,  y: 55.981, w: 19.682, h: 44.159, v: 21, alt: 'An old record player with its lid open, on a wooden cabinet.' },
   // The tree (day 9), in front of the record player: the fir with its bulbs unlit, then three
   // groups of lit bulbs (hidden until the star is on top, see 10n), then the parcels underneath
@@ -136,11 +138,11 @@ const DAYS = [
     title: 'An old telephone',
     text: 'A telephone appeared by the records. It isn’t ringing yet. Keep an ear out. Under the side table, five old cinema tickets. Each film began as a book. Guess which.' },
 
-  // Days 13–21 are interactions we'll build later. For now: title and text only.
-  // Day 13 is free since the parcels moved to day 10 (placeholder until it gets its own thing)
-  { day: 13, layer: null,
-    title: 'A quiet evening',
-    text: 'Nothing new tonight. Just the snow, the lamps and the tree, and a good book by the window.' },
+  { day: 13, layer: 'flashlight', interaction: 'lights-out',
+    title: 'Lights out',
+    text: 'The lights in this old shop flicker on winter nights. If they ever go out, the flashlight is on the books by the armchair. And the bookseller’s little lockbox has been locked for years…' },
+
+  // Days 14–21 are interactions we'll build later. For now: title and text only.
   { day: 14, layer: null, interaction: 'book-of-day',
     title: 'The book of the day',
     text: 'From the pile beside the armchair, one book chosen just for tonight.' },
@@ -5871,6 +5873,893 @@ function setupNowShowing(currentDay) {
 }
 
 
+/* ---------- 10s. Lights out: a flashlight escape room (from day 13) ----------
+   A flashlight lies on the books by the armchair. Click it: the shop's lights flicker
+   twice and go out. In the dark, a warm beam follows the mouse (on phones, 70px above
+   the finger). Four marks in invisible ink are hidden around the room, readable only in
+   the beam: hold the light on one for 0.4s and it's copied into the notebook. The four
+   marks open the bookseller's lockbox (three versions: digits read left to right,
+   symbols with their numbers, or four letters). Inside: a letter, an old photograph and
+   a slip of paper. The time is saved as a story picture: a polaroid of the dark shop. */
+
+const FLASHLIGHT_ALPHA = 0.3;
+// Where the marks can be (the centre of each, % of the scene), each on a surface
+const ESCAPE_SPOTS = [
+  { x: 19.4, y: 18.8 },   // the globe
+  { x: 22.2, y: 50.0 },   // the lamp shade on the left shelf
+  { x: 9.0,  y: 62.6 },   // the record player's lid
+  { x: 81.3, y: 24.3 },   // the clock on the right shelf
+  { x: 95.9, y: 39.0 },   // the picture frame
+  { x: 88.5, y: 63.9 },   // a rung of the ladder
+  { x: 50.0, y: 69.5 },   // the cat's blanket
+  { x: 66.0, y: 78.6 },   // the armchair's seat
+  { x: 42.9, y: 80.8 },   // a gift tag
+  { x: 48.5, y: 56.4 },   // the bottom rail of the window frame
+  { x: 58.0, y: 66.6 },   // the right poinsettia's pot
+  { x: 55.0, y: 93.9 },   // the rug
+];
+const ESCAPE_SYMBOLS = ['☾', '✦', '♥', '♣'];
+const ESCAPE_WORD = ['N', 'O', 'Ë', 'L'];
+const ESCAPE_LETTERS = [...'ABCDE', 'Ë', ...'FGHIJKLMNOPQRSTUVWXYZ'];
+const ESCAPE_HINTS = {
+  A: 'the shop reads left to right.',
+  B: 'each symbol keeps its number.',
+  C: 'the shop’s name, in one word.',
+};
+const ESCAPE_KEY = 'librairie-de-noel:lights-out';
+function escapeStore() {
+  try { return JSON.parse(localStorage.getItem(ESCAPE_KEY)) || {}; } catch { return {}; }
+}
+function escapeSave(data) {
+  try { localStorage.setItem(ESCAPE_KEY, JSON.stringify(data)); } catch { /* private mode: no memory, no problem */ }
+}
+const mmss = ms => {
+  const s = Math.floor(ms / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// One play: the version, four marks on four random spots, and the lock's code
+function escapePlan(version) {
+  let spots;
+  do spots = shuffled(ESCAPE_SPOTS).slice(0, 4);
+  // left to right needs four clearly different columns (the cat's blanket and the window share one)
+  while (version === 'A' && spots.some((s, i) => spots.some((t, j) => i < j && Math.abs(s.x - t.x) < 4)));
+  const digits = shuffled([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4).map(String);
+  const tilt = () => Math.random() * 10 - 5;
+  let marks, code;
+  if (version === 'A') {
+    marks = spots.map((s, i) => ({ ...s, text: digits[i] }));
+    code = marks.slice().sort((a, b) => a.x - b.x).map(m => m.text);
+  } else if (version === 'B') {
+    marks = spots.map((s, i) => ({ ...s, text: `${ESCAPE_SYMBOLS[i]}${digits[i]}` }));
+    code = digits;                                          // in the lock's fixed order: ☾ ✦ ♥ ♣
+  } else {
+    marks = spots.map((s, i) => ({ ...s, text: ESCAPE_WORD[i] }));
+    code = ESCAPE_WORD;
+  }
+  marks.forEach(m => { m.rot = tilt(); m.found = false; m.dwell = 0; });
+  return { version, marks, code, letters: version === 'C' };
+}
+
+// The polaroid's photo: the shop in the dark, one warm beam on the flashlight's books
+const POL_W = 860, POL_H = 1060, POL_PHOTO = 780;
+function escapePhoto(room, torch, token) {
+  const P = POL_PHOTO;
+  const c = sizedCanvas(P, P);
+  const o = c.getContext('2d');
+  const dark = token('--dark-room');
+  // the square crop: around the flashlight, inside the room
+  const spotX = (LAYERS.flashlight.x + LAYERS.flashlight.w / 2) / 100 * SCENE.width;
+  const spotY = (LAYERS.flashlight.y + LAYERS.flashlight.h / 2) / 100 * SCENE.height;
+  const S = 1900;
+  const sx = clamp(spotX - S / 2, 0, SCENE.width - S), sy = clamp(spotY - S * 0.62, 0, SCENE.height - S);
+  const k = P / S;
+  o.fillStyle = dark;
+  o.fillRect(0, 0, P, P);
+  if (room) o.drawImage(room, sx * room.naturalWidth / SCENE.width, sy * room.naturalHeight / SCENE.height,
+    S * room.naturalWidth / SCENE.width, S * room.naturalHeight / SCENE.height, 0, 0, P, P);
+  const L = LAYERS.flashlight;
+  if (torch && torch.naturalWidth) {
+    o.drawImage(torch, (L.x / 100 * SCENE.width - sx) * k, (L.y / 100 * SCENE.height - sy) * k, L.w / 100 * SCENE.width * k, L.h / 100 * SCENE.height * k);
+  }
+  const bx = (spotX - sx) * k, by = (spotY - sy) * k - 20, R = 240;
+  // the dark, with the beam cut out of it
+  const night = sizedCanvas(P, P), n = night.getContext('2d');
+  n.fillStyle = rgbaFromHex(dark, 0.94);
+  n.fillRect(0, 0, P, P);
+  n.globalCompositeOperation = 'destination-out';
+  const g = n.createRadialGradient(bx, by, 0, bx, by, R);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(0.6, 'rgba(0,0,0,1)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  n.fillStyle = g;
+  n.fillRect(0, 0, P, P);
+  o.drawImage(night, 0, 0);
+  const warm = token('--beam-warm');
+  const t = o.createRadialGradient(bx, by, 0, bx, by, R);
+  t.addColorStop(0, rgbaFromHex(warm, 0.1));
+  t.addColorStop(1, rgbaFromHex(warm, 0));
+  o.fillStyle = t;
+  o.fillRect(0, 0, P, P);
+  // a little film grain
+  const random = seededRandom(1313);
+  for (let i = 0; i < 9000; i++) {
+    o.fillStyle = random() < 0.5 ? 'rgba(255,240,220,0.07)' : 'rgba(0,0,0,0.12)';
+    o.fillRect(random() * P, random() * P, 1.4, 1.4);
+  }
+  return c;
+}
+
+// A red-ink stamp, worn like the PAID one: two frames, the words, then uneven ink
+function escapeStamp(lines, color, seed) {
+  const pad = 10, W = 300, H = 170;
+  const c = sizedCanvas(W + pad * 2, H + pad * 2);
+  const s = c.getContext('2d');
+  s.translate(pad, pad);
+  s.strokeStyle = s.fillStyle = color;
+  const rr = (x, y, w, h, r) => { s.beginPath(); s.roundRect(x, y, w, h, r); s.stroke(); };
+  s.lineWidth = 5; rr(2, 2, W - 4, H - 4, 14);
+  s.lineWidth = 2; rr(12, 12, W - 24, H - 24, 8);
+  s.textAlign = 'left';
+  s.textBaseline = 'middle';
+  const tracked = (text, size, y, tr) => {
+    s.font = `bold ${size}px "Courier Prime"`;
+    const w = [...text].reduce((sum, ch) => sum + s.measureText(ch).width + tr, -tr);
+    let x = W / 2 - w / 2;
+    [...text].forEach(ch => { s.fillText(ch, x, y); x += s.measureText(ch).width + tr; });
+  };
+  tracked(lines[0], 32, 58, 6);
+  tracked(lines[1], 60, 112, 4);
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  s.globalCompositeOperation = 'destination-out';
+  const random = seededRandom(seed);
+  for (let i = 0; i < c.width * c.height / 30; i++) {
+    s.globalAlpha = 0.15 + random() * 0.6;
+    s.fillRect(random() * c.width, random() * c.height, 1 + random() * 2.4, 1 + random() * 2.4);
+  }
+  for (let i = 0; i < 6; i++) {
+    s.globalAlpha = 0.18;
+    s.beginPath();
+    s.ellipse(random() * c.width, random() * c.height, 10 + random() * 26, 6 + random() * 14, random() * 3, 0, Math.PI * 2);
+    s.fill();
+  }
+  return c;
+}
+
+function escapePolaroid(res, photo, token) {
+  const c = sizedCanvas(POL_W, POL_H);
+  const o = c.getContext('2d');
+  o.fillStyle = token('--polaroid');
+  o.fillRect(0, 0, POL_W, POL_H);
+  o.drawImage(photo, 40, 40, POL_PHOTO, POL_PHOTO);
+  const ink = token('--receipt-ink');
+  o.fillStyle = ink;
+  o.textBaseline = 'alphabetic';
+  o.textAlign = 'left';
+  const tracked = (text, font, x, y, tr) => {
+    o.font = font;
+    [...text].forEach(ch => { o.fillText(ch, x, y); x += o.measureText(ch).width + tr; });
+  };
+  tracked(`LIGHTS OUT · ESCAPE #${res.day}`, 'bold 27px "Courier Prime"', 56, 898, 2);
+  tracked(`VERSION ${res.version}`, '24px "Courier Prime"', 56, 940, 3);
+  o.globalAlpha = 0.7;
+  tracked('DESIGNED BY @EIRINIDESIGNS', '15px "Courier Prime"', 56, 1020, 2.4);
+  o.globalAlpha = 1;
+  // the stamp, pressed on a little crooked
+  const stamp = escapeStamp(['ESCAPED', mmss(res.time)], token('--stamp-red'), 1300 + res.time % 997);
+  o.save();
+  o.globalAlpha = 0.85;
+  o.globalCompositeOperation = 'multiply';
+  o.translate(POL_W - 175, 935);
+  o.rotate(-8 * Math.PI / 180);
+  o.drawImage(stamp, -stamp.width / 2, -stamp.height / 2);
+  o.restore();
+  return c;
+}
+
+function paintEscapeStory(ground, res, photo, bg, k = 1) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const light = bg === 'cream';
+  const c = sizedCanvas(Math.round(STORY_W * k), Math.round(STORY_H * k));
+  const o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(ground, 0, 0, c.width, c.height);
+  o.scale(k, k);
+  const art = escapePolaroid(res, photo, token);
+  const top = 210;
+  o.save();
+  o.translate(STORY_W / 2, top + POL_H / 2);
+  o.rotate(-2 * Math.PI / 180);
+  o.shadowColor = light ? 'rgb(43 34 48 / 0.3)' : 'rgb(0 0 0 / 0.45)';
+  o.shadowBlur = 60 * k;
+  o.shadowOffsetY = 30 * k;
+  o.drawImage(art, -POL_W / 2, -POL_H / 2, POL_W, POL_H);
+  o.shadowColor = light ? 'rgb(43 34 48 / 0.35)' : 'rgb(0 0 0 / 0.5)';
+  o.shadowBlur = 5 * k;
+  o.shadowOffsetY = 3 * k;
+  o.drawImage(art, -POL_W / 2, -POL_H / 2, POL_W, POL_H);
+  o.restore();
+
+  o.fillStyle = token(light ? '--ink' : '--cream');
+  o.textAlign = 'center';
+  o.textBaseline = 'alphabetic';
+  o.font = '56px Gloock';
+  const after = top + POL_H + 140;
+  o.fillText('can you escape faster? 🔦', STORY_W / 2, after);
+  o.font = '30px "Courier Prime"';
+  o.fillText('play yours → librairiedenoel.netlify.app', STORY_W / 2, Math.min(after + 62, 1620));
+  return c;
+}
+
+function setupLightsOut(currentDay) {
+  if (currentDay < 13) return;
+  const $ = id => document.getElementById(id);
+  const inner = document.querySelector('.scene__inner');
+  const scene = document.getElementById('scene');
+  const stage = document.getElementById('stage');
+  const calendar = document.querySelector('.calendar');
+  const torch = $('layer-flashlight');
+  if (!torch) return;
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+
+  // --- The flashlight: alpha hit-test, pointer, a small lift; it goes before the window ---
+  let hit = () => false;
+  torch.decode().then(() => { hit = pixelReader(torch, 0, FLASHLIGHT_ALPHA); }).catch(() => {});
+  const over = e => !e.target.closest('.note') && hit(e.clientX, e.clientY);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'visually-hidden flashlight-pick';
+  button.textContent = 'Pick up the flashlight';
+  button.addEventListener('click', () => lightsOut());
+  inner.append(button);
+  let hint = null;
+  if (currentDay === 13) {                                   // day 13: a hint, until it's picked up
+    hint = document.createElement('p');
+    hint.className = 'show-hint flash-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.textContent = 'what’s this for?';
+    placeInScene(hint, { x: LAYERS.flashlight.x + LAYERS.flashlight.w / 2, y: LAYERS.flashlight.y - 0.8 });
+    inner.append(hint);
+  }
+  const hover = on => {
+    torch.classList.toggle('is-hover', on);
+    inner.classList.toggle('is-over-flashlight', on);
+    if (hint) hint.classList.toggle('is-lifted', on);
+  };
+  inner.addEventListener('pointerdown', e => { if (over(e)) e.stopPropagation(); }, true);
+  inner.addEventListener('pointermove', e => hover(over(e)));
+  inner.addEventListener('pointerleave', () => hover(false));
+  inner.addEventListener('click', e => { if (over(e)) { e.stopPropagation(); e.preventDefault(); hover(false); lightsOut(); } }, true);
+
+  // --- Sounds (Web Audio, all soft) ---
+  function noise(seconds, shape, type, freq, q, peak, delay = 0) {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * shape(i / d.length);
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = peak;
+    src.connect(f).connect(g).connect(out);
+    src.start(ctx.currentTime + delay);
+  }
+  function tone(freq, { peak = 0.03, decay = 0.3, slide = 0, type = 'sine', delay = 0 } = {}) {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    const t = ctx.currentTime + 0.02 + delay;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(freq * slide, t + decay);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + decay + 0.05);
+  }
+  const buzz = delay => noise(0.08, x => (1 - x) ** 2, 'bandpass', 120, 2, 0.25, delay);
+  // a soft power-down: a low hum sliding down, filtered
+  function powerDown() {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx, t = ctx.currentTime + 0.02;
+    const osc = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(180, t);
+    osc.frequency.exponentialRampToValueAtTime(28, t + 0.9);
+    f.type = 'lowpass';
+    f.frequency.value = 520;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+    osc.connect(f).connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + 1);
+    noise(0.03, x => (1 - x) ** 3, 'highpass', 1800, 0.7, 0.2);
+  }
+  // a pencil scribble: three quick strokes of paper noise
+  const scribble = () => [0, 0.09, 0.2].forEach((d, i) => noise(0.07 + i * 0.02, x => Math.sin(Math.PI * x) ** 2, 'bandpass', 3200 + i * 500, 1.2, 0.3, d));
+  const tick = () => noise(0.012, x => (1 - x) ** 4, 'highpass', 3800, 0.8, 0.3);
+  const clunk = () => { tone(90, { peak: 0.1, decay: 0.22, slide: 0.7 }); noise(0.09, x => (1 - x) ** 2, 'lowpass', 260, 0.7, 0.4); };
+  const unlock = () => { noise(0.02, x => (1 - x) ** 4, 'highpass', 2600, 0.7, 0.4); noise(0.03, x => (1 - x) ** 3, 'bandpass', 1500, 1, 0.4, 0.09); tone(880, { peak: 0.02, decay: 0.6, delay: 0.16 }); tone(1318.5, { peak: 0.018, decay: 0.7, delay: 0.26 }); };
+
+  // --- The dark: one canvas over the whole room, with the beam cut out of it ---
+  const canvas = $('dark'), o = canvas.getContext('2d');
+  const book = $('escapeBook'), card = $('escapeCard');
+  let plan = null, playing = false, raf = 0, startAt = 0, t0 = 0, stopAt = 0, lastFind = 0;
+  let tx = 0, ty = 0, bx = 0, by = 0, aiming = false, dpr = 1;
+  let glimStart = -1e9, glimMark = null, lastSecond = -1;
+  const DARK = () => rgbaFromHex(token('--dark-room'), 0.94);
+  function size() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(window.innerWidth * dpr);
+    canvas.height = Math.round(window.innerHeight * dpr);
+  }
+  window.addEventListener('resize', () => { if (!canvas.hidden) size(); });
+  const sceneBox = () => scene.getBoundingClientRect();
+  const beamRadius = () => (window.innerWidth < 640 ? window.innerWidth * 0.22 : sceneBox().width * 0.11);
+  const at = (m, r = sceneBox()) => [r.left + m.x / 100 * r.width, r.top + m.y / 100 * r.height];
+
+  // How dark, and how open the beam, t ms after the click
+  const FLICKER = [[0, 0], [110, 0.6], [200, 0.05], [430, 0.72], [560, 0.08], [900, 0.15], [1250, 1]];
+  function darkness(t) {
+    if (reduceMotion) return Math.min(1, t / 600);
+    for (let i = 1; i < FLICKER.length; i++) {
+      const [ta, a] = FLICKER[i - 1], [tb, b] = FLICKER[i];
+      if (t <= tb) return a + (b - a) * (t - ta) / (tb - ta);
+    }
+    return 1;
+  }
+  const outAt = () => (reduceMotion ? 600 : 1250);          // the moment it's fully dark (the timer starts)
+  const beamOpen = t => clamp((t - outAt()) / 400, 0, 1);
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const t = now - startAt;
+    bx += (tx - bx) * 0.25;
+    by += (ty - by) * 0.25;
+    // near an edge, the room slides along (there's no panning by hand in the dark)
+    if (aiming && t > outAt()) {
+      const vw = window.innerWidth, edge = vw * 0.14;
+      const push = tx < edge ? -(edge - tx) / edge : tx > vw - edge ? (tx - (vw - edge)) / edge : 0;
+      if (push) stage.scrollLeft += push * 10;
+    }
+    draw(t, now);
+    if (playing && t > outAt()) find(now);
+    if (playing && !stopAt) {
+      const sec = Math.floor(Math.max(0, now - t0) / 1000);
+      if (sec !== lastSecond) { lastSecond = sec; $('escapeTime').textContent = mmss(sec * 1000); }
+    }
+  }
+  function draw(t, now) {
+    const d = dpr, W = canvas.width, H = canvas.height;
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.globalCompositeOperation = 'source-over';
+    o.globalAlpha = 1;
+    o.clearRect(0, 0, W, H);
+    o.globalAlpha = darkness(t);
+    o.fillStyle = DARK();
+    o.fillRect(0, 0, W, H);
+    o.globalAlpha = 1;
+    const open = beamOpen(t);
+    if (!open) return;
+    const R = beamRadius() * (0.35 + 0.65 * open);
+    const g = o.createRadialGradient(bx * d, by * d, 0, bx * d, by * d, R * d);
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(0.6, 'rgba(0,0,0,1)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    o.globalCompositeOperation = 'destination-out';
+    o.globalAlpha = open;
+    o.fillStyle = g;
+    o.fillRect((bx - R) * d, (by - R) * d, R * 2 * d, R * 2 * d);
+    o.globalCompositeOperation = 'source-over';
+    const warm = token('--beam-warm');
+    const w = o.createRadialGradient(bx * d, by * d, 0, bx * d, by * d, R * d);
+    w.addColorStop(0, rgbaFromHex(warm, 0.06));
+    w.addColorStop(1, rgbaFromHex(warm, 0));
+    o.fillStyle = w;
+    o.fillRect((bx - R) * d, (by - R) * d, R * 2 * d, R * 2 * d);
+    o.globalAlpha = 1;
+    // the marks: invisible ink, warm and faintly glowing, only inside the beam
+    if (!plan) return;
+    const box = sceneBox(), fs = box.height * 0.022;
+    const ink = token('--invisible-ink');
+    const pulse = glimMark ? Math.max(0, Math.sin(Math.PI * Math.min(1, (now - glimStart) / 1400))) : 0;
+    o.font = `${fs * d}px "Homemade Apple", cursive`;
+    o.textAlign = 'center';
+    o.textBaseline = 'middle';
+    plan.marks.forEach(m => {
+      const [x, y] = at(m, box);
+      const dist = Math.hypot(x - bx, y - by);
+      let a = clamp((R - dist) / (R * 0.4), 0, 1) * 0.92;
+      if (m === glimMark && pulse) a = Math.max(a, pulse * 0.3 * clamp(1 - (dist - R) / R, 0, 1));
+      if (a <= 0.01) return;
+      o.save();
+      o.globalAlpha = a;
+      o.translate(x * d, y * d);
+      o.rotate(m.rot * Math.PI / 180);
+      o.shadowColor = rgbaFromHex(ink, 0.8);
+      o.shadowBlur = 10 * d;
+      o.fillStyle = ink;
+      o.fillText(m.text, 0, 0);
+      o.restore();
+    });
+  }
+
+  // A mark is found when the beam's centre stays on it for 0.4s
+  let lastFrame = 0;
+  function find(now) {
+    const dt = lastFrame ? Math.min(100, now - lastFrame) : 0;
+    lastFrame = now;
+    const box = sceneBox(), reach = Math.max(box.height * 0.022 * 1.6, 26);
+    plan.marks.forEach(m => {
+      if (m.found) return;
+      const [x, y] = at(m, box);
+      m.dwell = Math.hypot(x - bx, y - by) < reach ? m.dwell + dt : 0;
+      if (m.dwell >= 400) {
+        m.found = true;
+        m.order = plan.marks.filter(n => n.found).length;
+        lastFind = now;
+        glimMark = null;
+        scribble();
+        updateBook(m);
+      }
+    });
+    // stuck for 90s: the nearest unfound mark glimmers once every 8s
+    if (now - lastFind > 90000 && now - glimStart > 8000) {
+      const left = plan.marks.filter(m => !m.found);
+      if (left.length) {
+        glimMark = left.reduce((best, m) => {
+          const [x, y] = at(m, box), [bxx, byy] = at(best, box);
+          return Math.hypot(x - bx, y - by) < Math.hypot(bxx - bx, byy - by) ? m : best;
+        });
+        glimStart = now;
+      }
+    }
+  }
+
+  // --- Aiming: the mouse, or 70px above a finger; arrow keys too ---
+  function aim(e) {
+    tx = e.clientX;
+    ty = e.clientY - (e.pointerType === 'mouse' ? 0 : 70);
+    aiming = true;
+  }
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') try { canvas.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
+    aim(e);
+  });
+  canvas.addEventListener('pointermove', aim);
+  ['pointerup', 'pointercancel'].forEach(type => canvas.addEventListener(type, e => { if (e.pointerType !== 'mouse') aiming = false; }));
+  canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') aiming = false; });
+  canvas.addEventListener('keydown', e => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    tx = clamp(tx + step[0] * 28, 0, window.innerWidth);
+    ty = clamp(ty + step[1] * 28, 0, window.innerHeight);
+    aiming = tx < window.innerWidth * 0.14 || tx > window.innerWidth * 0.86;   // keys reach the edges too
+  });
+
+  // --- The notebook ---
+  function updateBook() {
+    const found = plan.marks.filter(m => m.found).sort((a, b) => a.order - b.order);
+    $('escapeFound').textContent = `found ${found.length}/4`;
+    const marks = $('escapeMarks');
+    marks.replaceChildren(...[0, 1, 2, 3].map(i => {
+      const span = document.createElement('span');
+      span.className = found[i] ? 'escape-book__mark' : 'escape-book__mark is-empty';
+      span.textContent = found[i] ? found[i].text : '·';
+      return span;
+    }));
+    marks.setAttribute('aria-label', found.length ? `found: ${found.map(m => m.text).join(', ')}` : 'nothing found yet');
+    const ready = found.length === 4;
+    const lockOpen = $('escapeLockOpen');
+    lockOpen.textContent = ready ? 'the lockbox ↓' : 'the lockbox';
+    lockOpen.classList.toggle('is-ready', ready);
+    if (ready) $('escapeStatus').textContent = 'All four found. The lockbox is ready.';
+  }
+
+  // --- Lights out ---
+  let lastVersion = null, from = null;
+  function pickVersion() {
+    const forced = new URLSearchParams(location.search).get('escape');
+    if (/^[ABC]$/.test(forced || '')) return forced;
+    const last = lastVersion || escapeStore().last;
+    const options = ['A', 'B', 'C'].filter(v => v !== last);
+    return options[Math.floor(Math.random() * options.length)];
+  }
+  function lightsOut() {
+    if (playing) return;
+    from = document.activeElement;
+    if (hint) hint.classList.add('is-gone');
+    // close whatever card is open: the dark has no cards
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    plan = escapePlan(pickVersion());
+    if (new URLSearchParams(location.search).has('escape')) window.escapeDebug = () => plan;   // testing only (?escape=A|B|C)
+    lastVersion = plan.version;
+    escapeSave({ ...escapeStore(), last: plan.version });
+    playing = true;
+    stopAt = 0;
+    lastSecond = -1;
+    lastFrame = 0;
+    glimMark = null;
+    card.hidden = true;
+    size();
+    canvas.classList.remove('is-fading');
+    canvas.hidden = false;
+    document.body.classList.add('is-lights-out');
+    if (!reduceMotion) scene.classList.add('is-flickering');
+    stage.inert = true;
+    calendar.inert = true;
+    const r = torch.getBoundingClientRect();
+    bx = tx = r.left + r.width / 2;
+    by = ty = r.top + r.height / 2 - (window.innerWidth < 640 ? 70 : 0);
+    aiming = false;
+    $('escapeHint').textContent = ESCAPE_HINTS[plan.version];
+    $('escapeTime').textContent = '00:00';
+    setupLock();
+    updateBook();
+    startAt = performance.now();
+    t0 = startAt + outAt();
+    lastFind = t0;
+    if (!reduceMotion) { buzz(0.1); buzz(0.43); }
+    setTimeout(() => {
+      powerDown();
+      scene.classList.remove('is-flickering');
+      book.hidden = false;
+      canvas.focus({ preventScroll: true });
+    }, reduceMotion ? 0 : 900);
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
+  }
+  // The lights come back on: a warm 1.2s fade, then the room is the room again
+  function lightsOn() {
+    playing = false;
+    aiming = false;
+    book.hidden = true;
+    canvas.classList.add('is-fading');
+    setTimeout(() => {
+      cancelAnimationFrame(raf);
+      canvas.hidden = true;
+      canvas.classList.remove('is-fading');
+      document.body.classList.remove('is-lights-out');
+      stage.inert = false;
+      calendar.inert = false;
+    }, 1200);
+  }
+  $('escapeQuit').addEventListener('click', () => {         // giving up: no result
+    closeCard();
+    lightsOn();
+    setTimeout(() => button.focus({ preventScroll: true }), 1250);
+  });
+
+  // --- The lockbox: four dials (digits, or letters for the word) ---
+  const dialsBox = $('lockDials'), lockbox = $('lockbox'), tip = $('lockTip');
+  let dials = [];
+  function setupLock() {
+    const alphabet = plan.letters ? ESCAPE_LETTERS : '0123456789'.split('');
+    lockbox.classList.remove('is-open', 'is-shaking');
+    $('lockSymbols').hidden = plan.version !== 'B';
+    $('lockSymbols').replaceChildren(...ESCAPE_SYMBOLS.map(s => { const span = document.createElement('span'); span.textContent = s; return span; }));
+    tip.textContent = { A: 'four numbers, in the right order', B: 'one number for each symbol', C: 'four letters' }[plan.version];
+    tip.classList.remove('is-wrong');
+    $('lockTry').disabled = false;
+    dials = [0, 1, 2, 3].map(i => makeDial(i, alphabet));
+    dialsBox.replaceChildren(...dials.map(d => d.el));
+  }
+  function makeDial(i, alphabet) {
+    let value = 0;
+    const el = document.createElement('div');
+    el.className = 'dial';
+    const up = document.createElement('button');
+    const down = document.createElement('button');
+    [up, down].forEach((b, n) => {
+      b.type = 'button';
+      b.className = 'dial__step';
+      b.tabIndex = -1;
+      b.setAttribute('aria-hidden', 'true');
+      b.textContent = n ? '▾' : '▴';
+      b.addEventListener('click', () => turn(n ? 1 : -1));
+    });
+    const wheel = document.createElement('div');
+    wheel.className = 'dial__wheel';
+    wheel.tabIndex = 0;
+    wheel.setAttribute('role', 'spinbutton');
+    wheel.setAttribute('aria-label', plan.version === 'B' ? `dial ${i + 1}, ${['moon', 'star', 'heart', 'club'][i]}` : `dial ${i + 1}`);
+    const cells = [document.createElement('span'), document.createElement('span'), document.createElement('span')];
+    cells.forEach((c, n) => { c.className = ['dial__prev', 'dial__now', 'dial__next'][n]; c.setAttribute('aria-hidden', 'true'); });
+    wheel.append(...cells);
+    el.append(up, wheel, down);
+    const N = alphabet.length;
+    function render() {
+      cells[0].textContent = alphabet[(value - 1 + N) % N];
+      cells[1].textContent = alphabet[value];
+      cells[2].textContent = alphabet[(value + 1) % N];
+      wheel.setAttribute('aria-valuenow', String(value));
+      wheel.setAttribute('aria-valuetext', alphabet[value]);
+    }
+    function turn(step) {
+      value = (value + step + N) % N;
+      render();
+      tick();
+      tip.classList.remove('is-wrong');
+    }
+    // the mouse wheel, a vertical drag (one step per 22px), the keys
+    wheel.addEventListener('wheel', e => { e.preventDefault(); if (Math.abs(e.deltaY) > 2) turn(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+    let dragY = null;
+    wheel.addEventListener('pointerdown', e => { dragY = e.clientY; try { wheel.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ } });
+    wheel.addEventListener('pointermove', e => {
+      if (dragY === null) return;
+      const steps = Math.trunc((dragY - e.clientY) / 22);
+      if (steps) { dragY -= steps * 22; turn(steps > 0 ? 1 : -1); }
+    });
+    ['pointerup', 'pointercancel'].forEach(type => wheel.addEventListener(type, () => { dragY = null; }));
+    wheel.addEventListener('keydown', e => {
+      if (e.key === 'ArrowUp') { e.preventDefault(); turn(-1); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); turn(1); }
+      else if (e.key === 'ArrowRight' && dials[i + 1]) { e.preventDefault(); dials[i + 1].wheel.focus(); }
+      else if (e.key === 'ArrowLeft' && dials[i - 1]) { e.preventDefault(); dials[i - 1].wheel.focus(); }
+      else if (e.key === 'Enter') { e.preventDefault(); tryCode(); }
+      else if (e.key.length === 1) {                        // type it: the dial jumps there, then the next one
+        const want = e.key.toUpperCase();
+        const n = alphabet.indexOf(want);
+        if (n < 0) return;
+        e.preventDefault();
+        value = n;
+        render();
+        tick();
+        tip.classList.remove('is-wrong');
+        if (dials[i + 1]) dials[i + 1].wheel.focus();
+      }
+    });
+    render();
+    return { el, wheel, get value() { return alphabet[value]; } };
+  }
+  function tryCode() {
+    if (!playing || lockbox.classList.contains('is-open')) return;
+    const typed = dials.map(d => d.value);
+    const right = typed.every((v, i) => v === plan.code[i] || (plan.letters && plan.code[i] === 'Ë' && v === 'E'));
+    if (!right) {
+      clunk();
+      tip.textContent = 'not quite. the lock won’t turn.';
+      tip.classList.add('is-wrong');
+      lockbox.classList.remove('is-shaking');
+      void lockbox.offsetWidth;                             // restart the shake
+      lockbox.classList.add('is-shaking');
+      return;
+    }
+    // Open: the timer stops, the lid lifts, the lights come back on
+    stopAt = performance.now();
+    const time = stopAt - t0;
+    $('escapeTime').textContent = mmss(time);
+    unlock();
+    lockbox.classList.remove('is-shaking');
+    lockbox.classList.add('is-open');
+    $('lockTry').disabled = true;
+    tip.textContent = 'click.';
+    const store = escapeStore();
+    const best = (store.best || {})[plan.version];
+    escapeSave({ ...store, best: { ...(store.best || {}), [plan.version]: best ? Math.min(best, time) : time } });
+    result = { day: currentDay, version: plan.version, time, best: best || null };
+    lightsOn();
+    setTimeout(showInside, reduceMotion ? 300 : 1100);   // the lid lifts first, the lights come up
+  }
+  $('lockTry').addEventListener('click', tryCode);
+
+  // Deckled (the photograph) and torn (the slip) edges, cut once
+  function ragged(el, amp, n) {
+    const r = () => (Math.random() * amp).toFixed(1);
+    const at = i => (i / n * 100).toFixed(1);
+    const pts = [];
+    for (let i = 0; i <= n; i++) pts.push(`${at(i)}% ${r()}px`);
+    for (let i = 1; i <= n; i++) pts.push(`calc(100% - ${r()}px) ${at(i)}%`);
+    for (let i = n - 1; i >= 0; i--) pts.push(`${at(i)}% calc(100% - ${r()}px)`);
+    for (let i = n - 1; i >= 1; i--) pts.push(`${r()}px ${at(i)}%`);
+    el.style.clipPath = `polygon(${pts.join(', ')})`;
+  }
+  ragged(card.querySelector('.escape-photo__paper'), 1.6, 22);
+  ragged(card.querySelector('.escape-slip__paper'), 3.2, 9);
+
+  // --- The card: the lock, then what's inside, then the story picture ---
+  const views = { lock: $('escapeLockView'), inside: $('escapeInside'), story: $('escapeStoryView') };
+  const show = name => Object.entries(views).forEach(([k, el]) => { el.hidden = k !== name; });
+  let result = null, cardFrom = null;
+  function openLock() {
+    cardFrom = document.activeElement;
+    show('lock');
+    card.classList.remove('is-printed', 'is-inside');
+    card.hidden = false;
+    $('escapeLockOpen').setAttribute('aria-expanded', 'true');
+    dials[0].wheel.focus({ preventScroll: true });
+  }
+  $('escapeLockOpen').addEventListener('click', openLock);
+  function closeCard() {
+    if (card.hidden) return;
+    run++;
+    card.hidden = true;
+    $('escapeLockOpen').setAttribute('aria-expanded', 'false');
+    if (playing) $('escapeLockOpen').focus({ preventScroll: true });
+    else if (card.contains(document.activeElement) || document.activeElement === document.body) {
+      (from && from.isConnected ? from : button).focus({ preventScroll: true });
+    }
+  }
+  $('escapeClose').addEventListener('click', closeCard);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+
+  function showInside() {
+    show('inside');
+    card.classList.remove('is-printed');
+    card.classList.add('is-inside');
+    card.hidden = false;
+    $('escapeResult').textContent = `escaped in ${mmss(result.time)} · version ${result.version}`;
+    const best = $('escapeBest');
+    best.hidden = !result.best;
+    if (result.best) best.textContent = result.time < result.best ? `a new best (was ${mmss(result.best)})` : `best: ${mmss(result.best)}`;
+    card.scrollTop = 0;
+    $('escapeSave').focus({ preventScroll: true });
+  }
+  $('escapeAgain').addEventListener('click', () => {
+    card.hidden = true;
+    setTimeout(lightsOut, 50);
+  });
+
+  // Copy result
+  const copyButton = $('escapeCopy'), status = $('escapeStatus');
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+      document.body.append(field);
+      field.select();
+      field.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      field.remove();
+      ok ? resolve() : reject(new Error('copy'));
+    });
+  }
+  let copied = 0;
+  copyButton.addEventListener('click', () => {
+    const text = [
+      `Librairie de Noël · lights out #${result.day} 🔦`,
+      `escaped in ${mmss(result.time)} (version ${result.version})`,
+      'librairiedenoel.netlify.app',
+    ].join('\n');
+    copyText(text).then(() => {
+      copyButton.textContent = 'copied ✓';
+      status.textContent = 'Result copied.';
+      clearTimeout(copied);
+      copied = setTimeout(() => { copyButton.textContent = 'copy result'; }, 2000);
+    }).catch(() => { status.textContent = 'Couldn’t copy, sorry.'; });
+  });
+
+  // The story picture (same system as the receipt and the ticket)
+  const view = $('escapeCanvas'), viewCtx = view.getContext('2d');
+  const wait = $('escapeWait'), zoomOpen = $('escapeZoomOpen');
+  const swatches = [...card.querySelectorAll('.receipt-swatch')];
+  let bg = getReceiptBg(), ground = null, photo = null, blob = null, run = 0;
+  const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  const viewK = () => view.width / STORY_W;
+  const paint = k => paintEscapeStory(ground, result, photo, bg, k);
+  function fit() {
+    if (card.hidden || views.story.hidden) return;
+    const narrow = window.innerWidth < 900;
+    const maxH = narrow ? window.innerHeight - 72 : window.innerHeight * 0.92;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const maxW = Math.min(window.innerWidth - 24, window.innerWidth < 640 ? Infinity : 720) - padX;
+    for (let pass = 0; pass < 2; pass++) {
+      const chrome = card.scrollHeight - view.offsetHeight;
+      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
+      view.style.height = `${h}px`;
+      view.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+    const k = storyScale(view.offsetHeight);
+    if (Math.abs(k - viewK()) < 1e-6) return;
+    view.width = Math.round(STORY_W * k);
+    view.height = Math.round(STORY_H * k);
+    if (ground && photo) viewCtx.drawImage(paint(k), 0, 0);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  async function drawStory(fade) {
+    const token2 = ++run;
+    await receiptFontsReady();
+    const room = await loadRoomImage();
+    if (!photo) photo = escapePhoto(room, torch, token);
+    ground = await storyGround(bg);
+    if (token2 !== run) return;
+    const picture = paint(1);
+    blob = new Promise(resolve => picture.toBlob(resolve, 'image/png'));
+    const shown = paint(viewK());
+    wait.hidden = true;
+    zoomOpen.hidden = false;
+    if (!fade || reduceMotion) { viewCtx.drawImage(shown, 0, 0); return; }
+    const before = copyCanvas(view), start = performance.now();
+    const step = now => {
+      if (token2 !== run) return;
+      const a = Math.min(1, (now - start) / 250);
+      viewCtx.globalAlpha = 1;
+      viewCtx.drawImage(before, 0, 0);
+      viewCtx.globalAlpha = a;
+      viewCtx.drawImage(shown, 0, 0);
+      viewCtx.globalAlpha = 1;
+      if (a < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  $('escapeSave').addEventListener('click', () => {
+    bg = getReceiptBg();
+    showBg();
+    show('story');
+    card.classList.remove('is-inside');
+    card.classList.add('is-printed');
+    wait.hidden = false;
+    zoomOpen.hidden = true;
+    viewCtx.clearRect(0, 0, view.width, view.height);
+    ground = null;
+    fit();
+    card.scrollTop = 0;
+    drawStory(false);
+    $('escapeSaveStory').focus({ preventScroll: true });
+  });
+  $('escapeBack').addEventListener('click', () => { run++; showInside(); });
+  swatches.forEach(s => s.addEventListener('click', () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    setReceiptBg(bg);
+    showBg();
+    if (!views.story.hidden) drawStory(true);
+  }));
+  zoomOpen.addEventListener('click', () => { if (ground && photo) storyZoom.open(paint, zoomOpen); });
+  $('escapeSaveStory').addEventListener('click', async () => {
+    const png = await blob;
+    if (!png) return;
+    const name = `lights-out-${currentDay}.png`;
+    const file = new File([png], name, { type: 'image/png' });
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        status.textContent = 'Saved for your story.';
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(png);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    status.textContent = 'Saved for your story.';
+  });
+}
+
+
 /* ---------- 11. Start ---------- */
 
 const { day: currentDay, isPreview } = getCurrentDay();
@@ -5900,6 +6789,7 @@ setupTree(currentDay);             // the tree waits for its star; parcels not t
 setupReceipt(currentDay);          // print your reading receipt (day 11+)
 setupPhone(currentDay);            // the telephone: not ringing yet (day 12+)
 setupNowShowing(currentDay);       // now showing: guess the book behind the film (day 12+)
+setupLightsOut(currentDay);        // lights out: a flashlight escape room (day 13+)
 setupSoundToggle();
 buildCalendar(currentDay);
 setupNote(currentDay);

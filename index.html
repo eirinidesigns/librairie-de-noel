@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=52">
-  <script src="script.js?v=48" defer></script>
+  <link rel="stylesheet" href="style.css?v=54">
+  <script src="script.js?v=52" defer></script>
 </head>
 <body>
 
@@ -93,6 +93,9 @@
 
   <!-- A soft dark shade along the top and bottom edges so the interface text stays readable -->
   <div class="shade" aria-hidden="true"></div>
+
+  <!-- Lights out (day 13+): the dark over the room, with the flashlight's beam cut out of it -->
+  <canvas class="dark" id="dark" tabindex="0" role="application" aria-label="The shop in the dark. Move the flashlight with the mouse, a finger or the arrow keys." hidden></canvas>
 
   <!-- ============ INTERFACE ============ -->
   <header class="hud hud--top">
@@ -414,6 +417,82 @@
       </div>
     </div>
     <p class="visually-hidden" id="showStatus" role="status"></p>
+  </aside>
+
+  <!-- ============ LIGHTS OUT (day 13+) ============
+       The notebook (bottom-left, while it's dark) and the bookseller's lockbox, then
+       what's inside it and the story picture. Filled in by script.js (10s). -->
+  <aside class="escape-book" id="escapeBook" aria-label="Your notebook" hidden>
+    <p class="escape-book__found" id="escapeFound">found 0/4</p>
+    <p class="escape-book__marks" id="escapeMarks"></p>
+    <p class="escape-book__hint" id="escapeHint"></p>
+    <p class="escape-book__time" id="escapeTime" aria-label="time">00:00</p>
+    <button class="escape-book__lock" id="escapeLockOpen" type="button" aria-haspopup="dialog" aria-expanded="false">the lockbox</button>
+    <button class="escape-book__quit" id="escapeQuit" type="button">turn the lights back on</button>
+  </aside>
+
+  <aside class="note receipt-card escape-card" id="escapeCard" role="dialog" aria-labelledby="escapeTitle" tabindex="-1" hidden>
+    <button class="note__close" id="escapeClose" type="button" aria-label="Close">✕</button>
+
+    <div class="escape-card__lock" id="escapeLockView">
+      <h2 class="note__title" id="escapeTitle">The bookseller’s lockbox</h2>
+      <div class="lockbox" id="lockbox">
+        <div class="lockbox__lid" aria-hidden="true"></div>
+        <div class="lockbox__front">
+          <div class="lockbox__symbols" id="lockSymbols" aria-hidden="true" hidden></div>
+          <div class="lockbox__dials" id="lockDials" role="group" aria-label="The lock’s four dials"></div>
+        </div>
+      </div>
+      <p class="escape-card__tip" id="lockTip">four numbers, in the right order</p>
+      <button class="show-card__primary" id="lockTry" type="button">open the box</button>
+    </div>
+
+    <div class="escape-card__inside" id="escapeInside" hidden>
+      <p class="escape-card__result" id="escapeResult">escaped in 00:00</p>
+      <p class="escape-card__best" id="escapeBest" hidden></p>
+      <div class="escape-table">
+        <div class="escape-letter">
+          <p>If you’re reading this, you found your way in the dark. Every good story starts with a little light. This shop has kept its lights on for a long time — for readers like you.</p>
+          <p class="escape-letter__sign">Merci. — the bookseller</p>
+        </div>
+        <figure class="escape-photo">
+          <div class="escape-photo__paper">
+            <img src="assets/room-full.webp" alt="An old sepia photograph of the bookshop, written on its border: Librairie de Noël, the first winter." width="5152" height="2876" loading="lazy" decoding="async">
+            <span class="escape-photo__caption" aria-hidden="true">Librairie de Noël,<br>the first winter</span>
+          </div>
+        </figure>
+        <div class="escape-slip"><p class="escape-slip__paper">☎ call on the 24th, after dark.</p></div>
+      </div>
+      <div class="show-card__actions">
+        <button class="receipt-card__save" id="escapeSave" type="button">save for your story</button>
+        <button class="receipt-card__again" id="escapeCopy" type="button">copy result</button>
+      </div>
+      <button class="receipt-card__again escape-card__again" id="escapeAgain" type="button">play again (another version)</button>
+    </div>
+
+    <div class="receipt-card__out" id="escapeStoryView" hidden>
+      <div class="receipt-preview">
+        <canvas class="receipt-preview__canvas" id="escapeCanvas" width="1080" height="1920" role="img" aria-label="Your escape, as a story picture"></canvas>
+        <p class="receipt-preview__wait" id="escapeWait" aria-hidden="true">developing…</p>
+        <button class="receipt-preview__zoom" id="escapeZoomOpen" type="button" aria-label="See it full size" hidden></button>
+      </div>
+      <div class="receipt-card__bg">
+        <span class="receipt-card__bg-label" id="escapeBgLabel">background</span>
+        <div class="receipt-card__swatches" role="group" aria-labelledby="escapeBgLabel">
+          <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
+          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="receipt-card__actions">
+        <button class="receipt-card__save" id="escapeSaveStory" type="button">save for your story</button>
+        <button class="receipt-card__again" id="escapeBack" type="button">back</button>
+      </div>
+    </div>
+    <p class="visually-hidden" id="escapeStatus" role="status"></p>
   </aside>
 
   <!-- Says "Postcard saved" to screen readers after the stamp is used -->

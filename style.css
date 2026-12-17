@@ -91,6 +91,15 @@
   /* Now showing (day 12): the cinema ticket's card stock and its bordeaux ink */
   --ticket-paper: var(--paper);          /* #f3ead6 */
   --ticket-ink: #7a2e3a;
+  --dark-room: #0b0810;                  /* lights out (day 13): the dark, at 94% */
+  --beam-warm: #ffd9a0;                  /* the flashlight's faint warm tint */
+  --invisible-ink: #f0c98a;              /* the marks: invisible ink, warm in the beam */
+  --polaroid: #f7f3ea;
+  --letter-paper: #ead9b6;               /* the bookseller's letter, aged */
+  --photo-border: #f4eee2;
+  --photo-vignette: rgb(46 26 8 / 0.6);
+  --box-wood: #4b2b1b;                   /* the lockbox */
+  --box-wood-dark: #2a170d;
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -3052,4 +3061,309 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   .ticket-wrap--mini.is-flickering { animation: none; }
   .show-hint { animation: none; transition: opacity 0.6s var(--ease); }
   .show-hint.is-lifted { transform: none; }
+}
+
+
+/* ---------- Lights out: the flashlight escape room (day 13+) ---------- */
+#layer-flashlight { transition: translate 0.25s var(--ease), filter 0.25s var(--ease); }
+#layer-flashlight.is-hover { translate: 0 -3px; filter: drop-shadow(0 0 10px var(--lamp-mid)); }
+.scene__inner.is-over-flashlight,
+.scene__inner.is-over-flashlight .fog,
+.scene__inner.is-over-flashlight .reads-spot { cursor: pointer; }
+.scene__inner.is-over-flashlight .reads-spot::before { opacity: 0; }   /* it's the flashlight, not the stack */
+
+/* the shop's lights flicker twice before they go out (script.js adds and removes it) */
+.scene.is-flickering :is(.glows, .glow-group, .tree-lights) { animation: lights-flicker 0.9s steps(1, end) both; }
+@keyframes lights-flicker {
+  0%   { opacity: 1; }
+  12%  { opacity: 0.15; }
+  22%  { opacity: 1; }
+  48%  { opacity: 0.1; }
+  62%  { opacity: 1; }
+  100% { opacity: 0.9; }
+}
+
+/* The dark: a canvas over the room (under the title and the cards) */
+.dark {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;            /* a drag moves the beam, not the room */
+  cursor: none;                  /* the beam is the pointer */
+  outline: none;
+  transition: opacity 1.2s var(--ease);
+}
+.dark[hidden] { display: none; }
+.dark.is-fading { opacity: 0; pointer-events: none; }
+.dark:focus-visible { box-shadow: inset 0 0 0 2px var(--cream-30); }
+body.is-lights-out .hint,
+body.is-lights-out #hint,
+body.is-lights-out .calendar,
+body.is-lights-out .note:not(.escape-card) { visibility: hidden; }
+
+/* The notebook, bottom-left while it's dark */
+.escape-book {
+  position: fixed;
+  left: max(var(--edge), env(safe-area-inset-left));
+  bottom: var(--edge-bottom);
+  z-index: 5;
+  width: 208px;
+  margin: 0;
+  padding: 16px 16px 8px;
+  background: var(--paper);
+  color: var(--ink);
+  rotate: -1.5deg;
+  box-shadow:
+    0 1px 1px var(--paper-shadow),
+    0 14px 28px -10px var(--paper-shadow);
+  animation: fade-in 0.5s var(--ease) backwards;
+}
+.escape-book[hidden] { display: none; }
+.escape-book p { margin: 0; }
+.escape-book__found { font-style: italic; font-size: 1.0625rem; }
+.escape-book__marks {
+  display: flex;
+  gap: 12px;
+  min-height: 1.8em;
+  margin-top: 2px;
+  font-family: var(--font-hand);
+  font-size: 1.125rem;
+  line-height: 1.8;
+}
+.escape-book__mark.is-empty { color: var(--ink-30); }
+.escape-book__hint { margin-top: 2px; font-style: italic; font-size: 0.9375rem; line-height: 1.35; color: var(--ink-70); }
+.escape-book__time { margin-top: 8px; font-family: var(--font-mono); font-size: 0.875rem; }
+.escape-book__lock {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  border: 1px solid var(--ink);
+  background: none;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.escape-book__lock:hover,
+.escape-book__lock.is-ready { background: var(--ink); color: var(--paper); }
+.escape-book__quit {
+  display: block;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.9375rem;
+  color: var(--ink-70);
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.escape-book__quit:hover { color: var(--ink); }
+.escape-book__lock:focus-visible,
+.escape-book__quit:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+
+/* The lockbox card */
+.escape-card__lock { text-align: center; }
+.escape-card .note__title { margin: 0 40px 0 0; text-align: left; }
+.lockbox {
+  position: relative;
+  max-width: 320px;
+  margin: 16px auto 0;
+  padding-top: 24px;
+  perspective: 700px;
+}
+.lockbox::before {                /* inside the box, seen when the lid lifts */
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  height: 20px;
+  background: var(--box-wood-dark);
+  box-shadow: inset 0 -6px 0 var(--letter-paper);
+}
+.lockbox__lid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--box-wood);
+  box-shadow: inset 0 -3px 0 var(--box-wood-dark), inset 0 2px 0 var(--brass-dark);
+  transform-origin: 50% 0;
+  transition: transform 0.6s var(--ease);
+}
+.lockbox.is-open .lockbox__lid { transform: rotateX(-118deg); }
+.lockbox__front {
+  position: relative;
+  padding: 14px 14px 16px;
+  border-radius: 0 0 8px 8px;
+  background: var(--box-wood);
+  box-shadow: inset 0 -6px 0 var(--box-wood-dark);
+}
+.lockbox.is-shaking { animation: lock-shake 0.4s var(--ease); }
+@keyframes lock-shake {
+  0%, 100% { translate: 0; }
+  20% { translate: -6px; }
+  40% { translate: 5px; }
+  60% { translate: -4px; }
+  80% { translate: 2px; }
+}
+.lockbox__symbols {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 2px;
+  font-size: 1.25rem;
+  color: var(--brass-light);
+}
+.lockbox__symbols[hidden] { display: none; }
+.lockbox__dials { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.dial { display: flex; flex-direction: column; align-items: stretch; }
+.dial__step {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1.375rem;
+  line-height: 1;
+  color: var(--brass-light);
+  cursor: pointer;
+}
+.dial__step:hover { color: var(--cream); }
+.dial__wheel {
+  display: grid;
+  grid-template-rows: 1fr 1.5fr 1fr;
+  place-items: center;
+  height: 96px;
+  border-radius: 6px;
+  background: var(--brass-light);
+  box-shadow:
+    inset 0 16px 12px -10px var(--brass-dark),
+    inset 0 -16px 12px -10px var(--brass-dark),
+    0 2px 0 var(--box-wood-dark);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--box-wood-dark);
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dial__wheel:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
+.dial__prev,
+.dial__next { font-size: 0.875rem; opacity: 0.5; }
+.dial__now { font-size: 1.75rem; line-height: 1; }
+.escape-card__tip { margin: 12px 0 0; font-style: italic; color: var(--ink-70); }
+.escape-card__tip.is-wrong { color: var(--stamp-red); }
+.escape-card #lockTry { margin-top: 8px; }
+.escape-card #lockTry:disabled { opacity: 0.35; cursor: default; }
+
+/* What's inside: a letter, a photograph, a slip, laid out like on a table */
+.escape-card__inside p { margin: 0; }
+.escape-card__result { margin-right: 40px; font-family: var(--font-mono); font-size: 0.9375rem; }
+.escape-card__best { margin-top: 2px; font-style: italic; color: var(--ink-70); }
+.escape-card__best[hidden] { display: none; }
+.escape-table {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  grid-template-areas: "letter letter" "photo slip";
+  align-items: center;
+  gap: 12px 14px;
+  margin-top: 14px;
+}
+.escape-letter {
+  grid-area: letter;
+  padding: 16px 18px 12px;
+  background: var(--letter-paper);
+  rotate: -1deg;
+  box-shadow: 0 1px 1px var(--paper-shadow), 0 10px 18px -10px var(--paper-shadow);
+  font-family: var(--font-hand);
+  font-size: 0.8125rem;
+  line-height: 1.85;
+}
+.escape-card__inside .escape-letter__sign { margin-top: 6px; text-align: right; }
+.escape-photo {
+  grid-area: photo;
+  margin: 0;
+  rotate: -4deg;
+  filter: drop-shadow(0 6px 8px var(--paper-shadow));
+}
+.escape-photo__paper {
+  position: relative;
+  padding: 6px 6px 0;
+  background: var(--photo-border);
+}
+.escape-photo__paper img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: 52% 62%;
+  filter: sepia(0.85) contrast(1.05) brightness(0.92) saturate(0.8);
+}
+.escape-photo__paper::after {     /* the vignette and a little grain, over the picture only */
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  aspect-ratio: 4 / 3;
+  box-shadow: inset 0 0 22px var(--photo-vignette);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.escape-photo__caption {
+  display: block;
+  padding: 4px 2px 6px;
+  font-family: var(--font-hand);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--ink-70);
+}
+.escape-slip {
+  grid-area: slip;
+  rotate: 3deg;
+  filter: drop-shadow(0 4px 6px var(--paper-shadow));
+}
+.escape-card__inside .escape-slip__paper {
+  padding: 14px 14px 12px;
+  background: var(--receipt-paper);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--receipt-ink);
+}
+.escape-card__inside .show-card__actions { margin-top: 16px; }
+.escape-card__again { display: block; margin-top: 2px; }
+
+@media (max-width: 899px) {
+  .note.escape-card {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    translate: -50% 0;
+    max-height: calc(100svh - 72px - env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 639px) {
+  .escape-book { width: 196px; padding: 14px 14px 6px; }
+  .escape-letter { padding: 14px 14px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lockbox__lid { transition: none; }
+  .lockbox.is-shaking { animation: none; }
+  .escape-book { animation: none; }
+  #layer-flashlight.is-hover { translate: none; }
 }
