@@ -100,6 +100,13 @@
   --photo-vignette: rgb(46 26 8 / 0.6);
   --box-wood: #4b2b1b;                   /* the lockbox */
   --box-wood-dark: #2a170d;
+  --crown-bordeaux: #7a2e3a;             /* the cracker's paper crowns (day 14) and its confetti */
+  --crown-gold: #c9a24a;
+  --crown-emerald: #2f5d4a;
+  --crown-midnight: #1c2541;
+  --crown-blush: #d8a7a0;
+  --crown-cream: #efe4cf;
+  --cracker-inside: #f6efe2;             /* the paper inside a torn cracker */
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -3367,4 +3374,130 @@ body.is-lights-out .note:not(.escape-card) { visibility: hidden; }
   .lockbox.is-shaking { animation: none; }
   .escape-book { animation: none; }
   #layer-flashlight.is-hover { translate: none; }
+}
+
+
+/* ---------- A Christmas cracker (day 14+) ---------- */
+#layer-cracker { transition: translate 0.25s var(--ease), filter 0.25s var(--ease); }
+#layer-cracker.is-hover { translate: 0 -3px; filter: drop-shadow(0 0 10px var(--lamp-mid)); }
+.scene__inner.is-over-cracker,
+.scene__inner.is-over-cracker .fog { cursor: pointer; }
+
+.cracker-card__pull { text-align: center; }
+.cracker-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 18px -8px 0;
+  padding: 26px 0 22px;
+  touch-action: none;             /* a drag pulls the cracker, never scrolls the card */
+  cursor: grab;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cracker-stage:active { cursor: grabbing; }
+.cracker-stage:focus-visible { outline: 1.5px solid var(--ink); outline-offset: -4px; }
+.cracker-toy { position: relative; width: 70%; }
+.cracker-toy__half {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 6px var(--paper-shadow));
+}
+.cracker-toy__half img { display: block; width: 100%; height: 100%; -webkit-user-drag: none; }
+.cracker-toy__half--left { transform-origin: 100% 50%; }
+.cracker-toy__half--right { transform-origin: 0 50%; }
+/* the paper inside, showing at the torn end once it has gone bang */
+.cracker-toy__inside {
+  position: absolute;
+  top: 18%;
+  bottom: 18%;
+  width: 9%;
+  background: var(--cracker-inside);
+  opacity: 0;
+}
+.cracker-toy__half--left .cracker-toy__inside { right: 0; }
+.cracker-toy__half--right .cracker-toy__inside { left: 0; }
+.cracker-toy.is-open .cracker-toy__inside { opacity: 0.85; }
+.cracker-toy.is-springing .cracker-toy__half { transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.cracker-toy.is-open .cracker-toy__half { transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.cracker-stage__confetti {
+  position: absolute;
+  inset: -40px -8px 0;
+  width: calc(100% + 16px);
+  height: calc(100% + 40px);
+  pointer-events: none;
+}
+.cracker-card__tip { margin: 4px 0 0; font-style: italic; color: var(--ink-70); }
+.cracker-card__result .cracker-stage { cursor: default; margin-top: 8px; padding: 14px 0 10px; }
+
+/* What fell out: the crown and the joke side by side, the fortune below (the hero) */
+.cracker-items {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  grid-template-areas: "crown joke" "fortune fortune";
+  align-items: center;
+  gap: 14px 16px;
+}
+.cracker-crown { grid-area: crown; rotate: -6deg; filter: drop-shadow(0 4px 5px var(--paper-shadow)); }
+.cracker-crown__svg { display: block; width: 100%; height: auto; }
+.cracker-joke {
+  grid-area: joke;
+  padding: 12px 14px 10px;
+  background: var(--receipt-paper);
+  color: var(--receipt-ink);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  rotate: 2deg;
+  box-shadow: 0 1px 1px var(--paper-shadow), 0 8px 14px -8px var(--paper-shadow);
+}
+.cracker-joke p { margin: 0; }
+.cracker-joke__tap {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.9375rem;
+  color: var(--ink-70);
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.cracker-joke__tap:hover { color: var(--ink); }
+.cracker-joke__tap:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.cracker-joke__a { margin-top: 8px !important; font-weight: 700; outline: none; }
+.cracker-fortune {
+  grid-area: fortune;
+  padding: 18px 20px 20px;
+  background: var(--letter-paper);
+  rotate: -1deg;
+  text-align: center;
+  box-shadow: 0 1px 1px var(--paper-shadow), 0 14px 22px -12px var(--paper-shadow);
+}
+.cracker-fortune p { margin: 0; }
+.cracker-fortune__title { font-family: var(--font-sign); font-size: 1.125rem; }
+.cracker-fortune__text { margin-top: 8px !important; font-family: var(--font-serif); font-style: italic; font-size: 1.375rem; line-height: 1.3; text-wrap: balance; }
+.cracker-card__tomorrow { margin: 14px 0 0; font-style: italic; font-size: 0.9375rem; color: var(--ink-70); text-align: center; }
+.cracker-card__tomorrow[hidden] { display: none; }
+.cracker-card__result .show-card__actions { margin-top: 14px; }
+
+@media (max-width: 899px) {
+  .note.cracker-card {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    translate: -50% 0;
+    max-height: calc(100svh - 72px - env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 639px) {
+  .cracker-fortune__text { font-size: 1.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #layer-cracker.is-hover { translate: none; }
+  .cracker-toy.is-springing .cracker-toy__half,
+  .cracker-toy.is-open .cracker-toy__half { transition: opacity 0.2s; }
 }

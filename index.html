@@ -23,8 +23,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=55">
-  <script src="script.js?v=54" defer></script>
+  <link rel="stylesheet" href="style.css?v=57">
+  <script src="script.js?v=61" defer></script>
 </head>
 <body>
 
@@ -493,6 +493,57 @@
       </div>
     </div>
     <p class="visually-hidden" id="escapeStatus" role="status"></p>
+  </aside>
+
+  <!-- ============ A CHRISTMAS CRACKER (day 14+) ============
+       Pull it: a bang, then a paper crown, a joke and a reading fortune. Filled in by script.js (10t). -->
+  <aside class="note receipt-card cracker-card" id="crackerCard" role="dialog" aria-labelledby="crackerTitle" tabindex="-1" hidden>
+    <button class="note__close" id="crackerClose" type="button" aria-label="Close">✕</button>
+    <h2 class="visually-hidden" id="crackerTitle" tabindex="-1">A Christmas cracker</h2>
+
+    <div class="cracker-card__pull" id="crackerPull">
+      <div class="cracker-stage" id="crackerStage" role="button" tabindex="0" aria-label="Pull the cracker: drag its ends apart, or press Enter">
+        <div class="cracker-toy" id="crackerToy">
+          <span class="cracker-toy__half cracker-toy__half--left" id="crackerLeft"><img src="assets/objects/cracker-left.webp?v=25" alt="" draggable="false"><i class="cracker-toy__inside"></i></span>
+          <span class="cracker-toy__half cracker-toy__half--right" id="crackerRight"><img src="assets/objects/cracker-right.webp?v=25" alt="" draggable="false"><i class="cracker-toy__inside"></i></span>
+        </div>
+        <canvas class="cracker-stage__confetti" id="crackerConfetti" aria-hidden="true"></canvas>
+      </div>
+      <p class="cracker-card__tip" id="crackerTip">grab an end and pull ↔</p>
+    </div>
+
+    <div class="cracker-card__result" id="crackerResult" hidden>
+      <div class="cracker-items" id="crackerItems"></div>
+      <p class="cracker-card__tomorrow" id="crackerTomorrow" hidden>come back tomorrow… there might be another</p>
+      <div class="show-card__actions">
+        <button class="receipt-card__save" id="crackerSave" type="button">save for your story</button>
+        <button class="receipt-card__again" id="crackerCopy" type="button">copy fortune</button>
+      </div>
+    </div>
+
+    <div class="receipt-card__out" id="crackerStoryView" hidden>
+      <div class="receipt-preview">
+        <canvas class="receipt-preview__canvas" id="crackerCanvas" width="1080" height="1920" role="img" aria-label="Your cracker, as a story picture"></canvas>
+        <p class="receipt-preview__wait" id="crackerWait" aria-hidden="true">laying it out…</p>
+        <button class="receipt-preview__zoom" id="crackerZoomOpen" type="button" aria-label="See it full size" hidden></button>
+      </div>
+      <div class="receipt-card__bg">
+        <span class="receipt-card__bg-label" id="crackerBgLabel">background</span>
+        <div class="receipt-card__swatches" role="group" aria-labelledby="crackerBgLabel">
+          <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
+          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="receipt-card__actions">
+        <button class="receipt-card__save" id="crackerSaveStory" type="button">save for your story</button>
+        <button class="receipt-card__again" id="crackerBack" type="button">back</button>
+      </div>
+    </div>
+    <p class="visually-hidden" id="crackerStatus" role="status"></p>
   </aside>
 
   <!-- Says "Postcard saved" to screen readers after the stamp is used -->

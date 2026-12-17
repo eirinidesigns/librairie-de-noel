@@ -76,6 +76,8 @@ const LAYERS = {
   'tree-glow-b': { x: 19.546, y: 23.331, w: 26.320, h: 73.853, v: 22, alt: '' },
   'tree-glow-c': { x: 19.546, y: 23.331, w: 26.320, h: 73.853, v: 22, alt: '' },
   gifts:         { x: 20.439, y: 79.312, w: 25.427, h: 18.011, v: 22, alt: 'Parcels wrapped in brown paper and string under the tree.' },
+  // The Christmas cracker (day 14), on the tall parcel right of the tree (see 10t)
+  cracker:       { x: 38.141, y: 77.225, w: 8.385, h: 5.772, v: 25, alt: 'A Christmas cracker lying on a parcel.' },
   // The telephone (day 12) in two parts: the base, and the receiver that lifts off it (see 10q)
   'phone-base':     { x: 13.470, y: 61.474, w: 7.065, h: 11.057, v: 23, alt: 'A brass and wood rotary telephone.' },
   'phone-receiver': { x: 13.956, y: 61.439, w: 6.561, h: 1.808,  v: 23, alt: '' },
@@ -142,10 +144,11 @@ const DAYS = [
     title: 'Lights out',
     text: 'The lights in this old shop flicker on winter nights. If they ever go out, the flashlight is on the books by the armchair. And the bookseller’s little lockbox has been locked for years…' },
 
-  // Days 14–21 are interactions we'll build later. For now: title and text only.
-  { day: 14, layer: null, interaction: 'book-of-day',
-    title: 'The book of the day',
-    text: 'From the pile beside the armchair, one book chosen just for tonight.' },
+  { day: 14, layer: 'cracker', interaction: 'cracker',
+    title: 'A Christmas cracker',
+    text: 'Someone left a Christmas cracker on the parcels. In Britain you pull one with a friend at the table: a bang, a paper crown, a terrible joke, and a little fortune for the new year.' },
+
+  // Days 15–21 are interactions we'll build later. For now: title and text only.
   { day: 15, layer: null, interaction: 'lights-out',
     title: 'Lights out',
     text: 'Turn the lamps off one by one, and watch the shop glow by the light of the tree alone.' },
@@ -3201,12 +3204,13 @@ function setupGlobe(currentDay) {
 
 const TREE = { x: 19.546, y: 23.331, w: 26.320, h: 73.853 };   // % of the scene (= LAYERS['tree-base'])
 const STAR = { x: 28.96, y: 16.3, w: 4.35, v: 22 };           // its home on the tree top (% of the scene)
-const STAR_FLOOR = { x: 39.7, y: 72.8, rotate: -18 };            // where it waits: just right of the parcels
-const STAR_FLOOR_PHONE = { x: 47.5, y: 73.2, rotate: -18 };      // phones: on the floor right of the receipt strip, just above "10 more nights…"
+const STAR_FLOOR = { x: 22.5, y: 75.0, rotate: -18 };            // where it waits: on the large left parcel (the cracker has the right one)
+const STAR_FLOOR_PHONE = { x: 47.5, y: 73.2, rotate: -18 };      // phones: on the floor right of the receipt strip (clear of the cracker, which ends at 46.5)
 const STAR_SNAP = 6;                                           // % of the scene width: close enough to drop it
 try { localStorage.removeItem('librairie-de-noel:star-placed'); } catch { /* the star isn't remembered any more: clear the old key */ }
 const GIFTS_ALPHA = 0.3;
 let onTree = () => false;                                      // the record player and the bulbs behind ask this
+let onCracker = () => false;                                   // the parcels under it ask this (day 14+)
 
 // A handwritten hint in the room, centred on something. On phones the panorama shows
 // only part of the room: the hint slides sideways (--nudge) to stay on screen.
@@ -3463,7 +3467,7 @@ function setupTree(currentDay) {
 
   // --- The parcels: day 9 a shake, a jingle and a slip (not yet); from day 10 they open (10o) ---
   if (!gifts) return;
-  const over = e => !e.target.closest('button, a, .note, .tree-star, .ornament') && !onPhone(e.clientX, e.clientY) && hitGifts(e.clientX, e.clientY);
+  const over = e => !e.target.closest('button, a, .note, .tree-star, .ornament') && !onPhone(e.clientX, e.clientY) && !onCracker(e.clientX, e.clientY) && hitGifts(e.clientX, e.clientY);
   inner.addEventListener('pointermove', e => inner.classList.toggle('is-over-gifts', over(e)));
   inner.addEventListener('click', e => { if (over(e)) tryGifts(); });
 
@@ -3552,7 +3556,7 @@ function setupTree(currentDay) {
 const ORNAMENT_KEY = 'librairie-de-noel:ornaments';
 const ORNAMENT_W = 1.7;                                   // % of the scene width
 const ORNAMENT_SNAP = 5;                                  // % of the scene width: close enough to a hook
-const ORNAMENT_FLOAT = { x: 46.6, y: 75.5 };              // where a new one waits: on the floor, right of the presents
+const ORNAMENT_FLOAT = { x: 48.4, y: 75.5 };              // where a new one waits: on the floor, right of the presents (clear of the cracker)
 const ORNAMENT_HOOKS = [                                  // where each loop hangs (% of the scene)
   [31.54, 33.47], [27.90, 39.55], [34.70, 40.42], [30.33, 46.94], [25.72, 53.03], [36.88, 52.16], [32.27, 57.37],
   [24.51, 63.02], [39.31, 61.28], [27.90, 70.41], [34.21, 70.41], [39.55, 73.02], [22.81, 77.36], [31.06, 77.36],
@@ -6797,6 +6801,817 @@ function setupLightsOut(currentDay) {
 }
 
 
+/* ---------- 10t. A Christmas cracker (from day 14) ----------
+   On the tall parcel right of the tree. Click it: a card with the cracker, big. Grab an
+   end (or both, with two fingers) and pull: it stretches and trembles, and past 35% of its
+   width it goes BANG. Confetti, torn ends, and three things fall out: a paper crown, a
+   terrible joke and a reading fortune for 2027. One cracker a day (kept in localStorage);
+   the result is saved as a story picture, a flat-lay of what came out of it. */
+
+const CRACKER_LEFT = { x: 38.335, y: 77.990, w: 4.387, h: 4.172 };    // the two halves, % of the scene
+const CRACKER_RIGHT = { x: 42.352, y: 77.225, w: 3.824, h: 3.894 };
+const CRACKER_ALPHA = 0.3;
+const CRACKER_SNAP = 0.35;                                // pulled this far apart (share of its width): bang
+const CRACKER_KEY = 'librairie-de-noel:cracker';
+const CROWN_COLOURS = ['bordeaux', 'gold', 'emerald', 'midnight', 'blush', 'cream'];
+const CRACKER_JOKES = [
+  ['why did the book join the police?', 'it wanted to go undercover.'],
+  ['why was the maths book sad?', 'it had too many problems.'],
+  ['what do you call a dinosaur that reads?', 'a thesaurus.'],
+  ['why do books never get cold?', 'they all have jackets.'],
+  ['why did the librarian slip?', 'she was in the non-friction section.'],
+  ['what do elves read on holiday?', 'elf-help books.'],
+  ['what’s a reindeer’s favourite novel?', 'Jingle Eyre.'],
+  ['what’s a pirate’s favourite author?', 'Arrr-thur Conan Doyle.'],
+];
+const CRACKER_FORTUNES = [
+  'a book you pick up by accident will change your whole year.',
+  'you will finally finish the one on your nightstand.',
+  'a stranger on a train will recommend your next favourite book.',
+  '2027 is the year you stop apologising for rereading.',
+  'a secondhand book will be hiding a note meant just for you.',
+  'you will cry over a book in public. it will be worth it.',
+  'one book will keep you up until 3am. no regrets.',
+  'your TBR will grow. so will you.',
+  'a library card will be your best purchase of the year. (it’s free.)',
+  'you will lend a book and actually get it back. a true miracle.',
+  'a rainy afternoon and a very thick novel are in your near future.',
+  'you’ll read a whole book in one sitting and forget to eat.',
+  'someone will ask what you’re reading. say yes to that conversation.',
+  'a classic you’ve avoided for years will surprise you.',
+  'a bookshop you’ve never visited will feel like home.',
+  'you’ll find a new favourite author and read everything they wrote.',
+  'a book will find you exactly when you need it.',
+  'this year your bookmark will travel further than you do.',
+  'you’ll start a book club. or at least a group chat about one book.',
+  'a short book will change your mind about something big.',
+];
+function getCracker(day) {
+  try {
+    const r = JSON.parse(localStorage.getItem(CRACKER_KEY));
+    if (r && r.day === day && CROWN_COLOURS.includes(r.crown) && CRACKER_JOKES[r.joke] && CRACKER_FORTUNES[r.fortune]) return r;
+  } catch { /* nothing kept */ }
+  return null;
+}
+function setCracker(r) {
+  try { localStorage.setItem(CRACKER_KEY, JSON.stringify(r)); } catch { /* private mode */ }
+}
+
+// The crown: a zigzag band (5 points), in a 200×84 box; a fold down the middle
+const CROWN_W = 200, CROWN_H = 84;
+function crownPoints() {
+  const pts = [[0, CROWN_H]];
+  const n = 5, top = 6, valley = 40;
+  for (let i = 0; i <= n * 2; i++) pts.push([i * CROWN_W / (n * 2), i % 2 ? valley : top]);
+  pts.push([CROWN_W, CROWN_H]);
+  return pts;
+}
+function crownSVG(colour) {
+  const pts = crownPoints().map(p => p.join(',')).join(' ');
+  const id = `tissue-${Math.random().toString(36).slice(2, 7)}`;
+  return `<svg class="cracker-crown__svg" viewBox="0 0 ${CROWN_W} ${CROWN_H}" aria-hidden="true">
+    <defs><filter id="${id}"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.22 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs>
+    <polygon points="${pts}" fill="var(--crown-${colour})"/>
+    <polygon points="${pts}" fill="var(--crown-${colour})" filter="url(#${id})"/>
+    <rect x="0" y="${CROWN_H - 16}" width="${CROWN_W}" height="2" fill="rgb(0 0 0 / 0.14)"/>
+    <rect x="${CROWN_W / 2 - 1}" y="6" width="2" height="${CROWN_H - 6}" fill="rgb(0 0 0 / 0.1)"/>
+    <rect x="${CROWN_W / 2 + 1}" y="6" width="3" height="${CROWN_H - 6}" fill="rgb(255 255 255 / 0.12)"/>
+  </svg>`;
+}
+
+// A jagged torn edge, as a clip-path polygon: the inner end of a half (side: 'right' or 'left')
+function tornClip(side, teeth = 9, depth = 6) {
+  const pts = [];
+  const edge = i => `${(i / teeth * 100).toFixed(1)}%`;
+  const bite = i => (i % 2 ? depth : depth * 0.25) + Math.random() * depth * 0.5;
+  if (side === 'right') {
+    pts.push('0 0');
+    for (let i = 0; i <= teeth; i++) pts.push(`calc(100% - ${bite(i).toFixed(1)}px) ${edge(i)}`);
+    pts.push('0 100%');
+  } else {
+    for (let i = 0; i <= teeth; i++) pts.push(`${bite(i).toFixed(1)}px ${edge(i)}`);
+    pts.push('100% 100%', '100% 0');
+  }
+  return `polygon(${pts.join(', ')})`;
+}
+
+/* --- The story: a flat-lay of what came out of the cracker --- */
+function wrapText(o, text, maxW) {
+  const greedy = w => {
+    const lines = [];
+    let line = '';
+    text.split(' ').forEach(word => {
+      const next = line ? `${line} ${word}` : word;
+      if (o.measureText(next).width > w && line) { lines.push(line); line = word; } else line = next;
+    });
+    if (line) lines.push(line);
+    return lines;
+  };
+  // balanced: the narrowest width that still needs no more lines, so the lines come out even
+  const n = greedy(maxW).length;
+  let lo = maxW * 0.4, hi = maxW;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    if (greedy(mid).length > n) lo = mid; else hi = mid;
+  }
+  return greedy(hi);
+}
+// One half, its torn end jagged and lighter inside (drawn on its own small canvas)
+function tornHalf(img, side, seed, token) {
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c = sizedCanvas(W, H), o = c.getContext('2d');
+  const random = seededRandom(seed);
+  const teeth = 10, depth = W * 0.05;
+  const jag = [];
+  for (let i = 0; i <= teeth; i++) jag.push([(i % 2 ? depth : depth * 0.25) + random() * depth * 0.5, H * i / teeth]);
+  o.beginPath();
+  if (side === 'right') {
+    o.moveTo(0, 0);
+    jag.forEach(([d, y]) => o.lineTo(W - d, y));
+    o.lineTo(0, H);
+  } else {
+    jag.forEach(([d, y], i) => (i ? o.lineTo(d, y) : o.moveTo(d, y)));
+    o.lineTo(W, H);
+    o.lineTo(W, 0);
+  }
+  o.closePath();
+  o.save();
+  o.clip();
+  o.drawImage(img, 0, 0);
+  // the paper inside, lighter, just along the tear
+  o.globalCompositeOperation = 'source-atop';
+  o.fillStyle = rgbaFromHex(token('--cracker-inside'), 0.85);
+  o.beginPath();
+  if (side === 'right') {
+    o.moveTo(W, 0);
+    jag.forEach(([d, y]) => o.lineTo(W - d - depth * 0.9, y));
+    o.lineTo(W, H);
+  } else {
+    o.moveTo(0, 0);
+    jag.forEach(([d, y]) => o.lineTo(d + depth * 0.9, y));
+    o.lineTo(0, H);
+  }
+  o.closePath();
+  o.globalAlpha = 0.55;
+  o.fill();
+  o.restore();
+  return c;
+}
+function paintCrackerStory(ground, res, halves, bg, k = 1) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const light = bg === 'cream';
+  const c = sizedCanvas(Math.round(STORY_W * k), Math.round(STORY_H * k));
+  const o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(ground, 0, 0, c.width, c.height);
+  o.scale(k, k);
+  const shade = light ? 'rgb(43 34 48 / 0.3)' : 'rgb(0 0 0 / 0.45)';
+  const shadow = (blur, y, col = shade) => { o.shadowColor = col; o.shadowBlur = blur * k; o.shadowOffsetY = y * k; o.shadowOffsetX = 0; };
+  const noShadow = () => { o.shadowColor = 'transparent'; o.shadowBlur = 0; o.shadowOffsetY = 0; };
+
+  // Measure the fortune first: the whole flat-lay is centred on the story's height from it
+  const fortune = CRACKER_FORTUNES[res.fortune], joke = CRACKER_JOKES[res.joke];
+  const FW = 820, padX = 70, lineH = 64;
+  o.font = '48px Gloock';
+  const lines = wrapText(o, fortune, FW - padX * 2);
+  const FH = 150 + lines.length * lineH + 70;
+  const HALVES_H = 330, CROWN_GAP = 20, crownW = 360, crownH = crownW * CROWN_H / CROWN_W, JOKE_PEEK = 96, URL_GAP = 96;
+  const total = HALVES_H + CROWN_GAP + crownH + 40 + FH + JOKE_PEEK + URL_GAP;
+  const top = Math.max(200, (STORY_H - total) / 2);
+  const halvesY = top + HALVES_H / 2, crownY = top + HALVES_H + CROWN_GAP + crownH / 2;
+  const fy = crownY + crownH / 2 + 40;
+
+  // a little confetti, under everything (fixed seed), around the flat-lay
+  const random = seededRandom(1414);
+  const colours = ['--crown-bordeaux', '--crown-gold', '--crown-cream', '--crown-emerald'].map(token);
+  for (let i = 0; i < 54; i++) {
+    const x = 60 + random() * 960, y = top - 60 + random() * (total + 40);
+    if (x > 160 && x < 920 && y > fy - 20 && y < fy + FH + 20) continue;     // none under the fortune: it would be hidden anyway
+    o.save();
+    o.translate(x, y);
+    o.rotate(random() * Math.PI);
+    o.fillStyle = colours[i % colours.length];
+    shadow(4, 2);
+    o.fillRect(-7, -4, 14 + random() * 6, 8);
+    o.restore();
+  }
+  noShadow();
+
+  // 1. the halves, crossed in a loose V at the top, torn ends meeting low in the middle
+  const [left, right] = halves;
+  const drawHalf = (img, cx, cy, angle, w) => {
+    const h = w * img.height / img.width;
+    o.save();
+    o.translate(cx, cy);
+    o.rotate(angle);
+    shadow(40, 26);
+    o.drawImage(img, -w / 2, -h / 2, w, h);
+    shadow(6, 4, light ? 'rgb(43 34 48 / 0.35)' : 'rgb(0 0 0 / 0.5)');
+    o.drawImage(img, -w / 2, -h / 2, w, h);
+    o.restore();
+  };
+  const halfW = 440;
+  drawHalf(left, 352, halvesY, 24 * Math.PI / 180, halfW);
+  drawHalf(right, 728, halvesY + 6, -24 * Math.PI / 180, halfW * right.width / left.width);
+  noShadow();
+
+  // 2. the crown, lying open below them
+  o.save();
+  o.translate(540, crownY);
+  o.rotate(3 * Math.PI / 180);
+  o.translate(-crownW / 2, -crownH / 2);
+  o.scale(crownW / CROWN_W, crownH / CROWN_H);
+  const crown = new Path2D();
+  crownPoints().forEach(([x, y], i) => (i ? crown.lineTo(x, y) : crown.moveTo(x, y)));
+  crown.closePath();
+  shadow(14 / (crownW / CROWN_W), 6 / (crownW / CROWN_W));
+  o.fillStyle = token(`--crown-${res.crown}`);
+  o.fill(crown);
+  noShadow();
+  o.fillStyle = 'rgb(0 0 0 / 0.12)';
+  o.fillRect(CROWN_W / 2 - 1, 6, 2, CROWN_H - 6);
+  o.fillRect(0, CROWN_H - 16, CROWN_W, 2);
+  o.fillStyle = 'rgb(255 255 255 / 0.12)';
+  o.fillRect(CROWN_W / 2 + 1, 6, 3, CROWN_H - 6);
+  o.restore();
+
+  // 3. the joke slip, tucked under the fortune: only its question shows
+  const JW = 640, JH = 170, jy = fy + FH - JH + JOKE_PEEK;
+  o.save();
+  o.translate(540 + 60, jy + JH / 2);
+  o.rotate(2.5 * Math.PI / 180);
+  shadow(18, 8);
+  o.fillStyle = token('--receipt-paper');
+  o.fillRect(-JW / 2, -JH / 2, JW, JH);
+  noShadow();
+  o.fillStyle = token('--receipt-ink');
+  o.font = '26px "Courier Prime"';
+  o.textAlign = 'center';
+  o.textBaseline = 'alphabetic';
+  o.fillText(joke[0], 0, JH / 2 - 34);
+  o.restore();
+
+  // 4. the fortune: aged paper, a slight curl (darker shadows under its corners), −2°
+  o.save();
+  o.translate(540, fy + FH / 2);
+  o.rotate(-2 * Math.PI / 180);
+  o.translate(-FW / 2, -FH / 2);
+  o.fillStyle = light ? 'rgb(43 34 48 / 0.28)' : 'rgb(0 0 0 / 0.42)';
+  o.filter = `blur(${14 * k}px)`;
+  o.beginPath();
+  o.ellipse(40, FH - 6, 70, 22, 0, 0, Math.PI * 2);
+  o.ellipse(FW - 40, FH - 6, 70, 22, 0, 0, Math.PI * 2);
+  o.fill();
+  o.filter = 'none';
+  shadow(40, 18);
+  o.fillStyle = token('--letter-paper');
+  o.fillRect(0, 0, FW, FH);
+  noShadow();
+  const age = o.createRadialGradient(FW / 2, FH / 2, Math.min(FW, FH) * 0.35, FW / 2, FH / 2, FW * 0.62);
+  age.addColorStop(0, 'rgba(120, 80, 30, 0)');
+  age.addColorStop(1, 'rgba(120, 80, 30, 0.16)');
+  o.fillStyle = age;
+  o.fillRect(0, 0, FW, FH);
+  o.fillStyle = token('--ink');
+  o.textBaseline = 'alphabetic';
+  const tracked = (text, size, y, tr, bold = false) => {
+    o.font = `${bold ? 'bold ' : ''}${size}px "Courier Prime"`;
+    o.textAlign = 'left';
+    const w = [...text].reduce((sum, ch) => sum + o.measureText(ch).width + tr, -tr);
+    let x = FW / 2 - w / 2;
+    [...text].forEach(ch => { o.fillText(ch, x, y); x += o.measureText(ch).width + tr; });
+  };
+  tracked('MY 2027 READING FORTUNE', 26, 84, 5, true);
+  o.font = '48px Gloock';
+  o.textAlign = 'center';
+  lines.forEach((l, i) => o.fillText(l, FW / 2, 150 + 34 + i * lineH));
+  o.globalAlpha = 0.65;
+  tracked('DESIGNED BY @EIRINIDESIGNS', 16, FH - 28, 3);
+  o.globalAlpha = 1;
+  o.restore();
+  const urlY = Math.min(fy + FH + JOKE_PEEK + URL_GAP, 1660);
+
+  o.fillStyle = token(light ? '--ink' : '--cream');
+  o.textAlign = 'center';
+  o.font = '30px "Courier Prime"';
+  o.fillText('pull yours → librairiedenoel.netlify.app', STORY_W / 2, urlY);
+  return c;
+}
+
+function setupCracker(currentDay) {
+  if (currentDay < 14) return;
+  const $ = id => document.getElementById(id);
+  const inner = document.querySelector('.scene__inner');
+  const toy = $('layer-cracker');
+  const card = $('crackerCard');
+  if (!toy || !card) return;
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+
+  // --- In the room: alpha hit-test, pointer, a small lift; before the parcels and the window ---
+  let hit = () => false;
+  toy.decode().then(() => { hit = pixelReader(toy, 0, CRACKER_ALPHA); }).catch(() => {});
+  onCracker = (x, y) => hit(x, y);
+  const over = e => !e.target.closest('.note, .tree-star, .ornament') && hit(e.clientX, e.clientY);
+  const pick = document.createElement('button');
+  pick.type = 'button';
+  pick.className = 'visually-hidden cracker-pick';
+  pick.textContent = 'Open the Christmas cracker';
+  pick.setAttribute('aria-haspopup', 'dialog');
+  pick.addEventListener('click', () => open());
+  inner.append(pick);
+  let hint = null;
+  if (currentDay === 14) {
+    hint = document.createElement('p');
+    hint.className = 'show-hint cracker-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.textContent = 'pull me?';
+    placeInScene(hint, { x: LAYERS.cracker.x + LAYERS.cracker.w / 2, y: LAYERS.cracker.y - 0.4 });
+    inner.append(hint);
+  }
+  const hover = on => {
+    toy.classList.toggle('is-hover', on);
+    inner.classList.toggle('is-over-cracker', on);
+    if (hint) hint.classList.toggle('is-lifted', on);
+  };
+  inner.addEventListener('pointerdown', e => { if (over(e)) e.stopPropagation(); }, true);
+  inner.addEventListener('pointermove', e => hover(over(e)));
+  inner.addEventListener('pointerleave', () => hover(false));
+  inner.addEventListener('click', e => { if (over(e)) { e.stopPropagation(); e.preventDefault(); hover(false); open(); } }, true);
+
+  // --- Sounds ---
+  function noise(seconds, shape, type, freq, q, peak, delay = 0) {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx;
+    const b = ctx.createBuffer(1, Math.max(1, Math.round(ctx.sampleRate * seconds)), ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * shape(i / d.length);
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = peak;
+    src.connect(f).connect(g).connect(out);
+    src.start(ctx.currentTime + delay);
+  }
+  function thump(peak, delay = 0) {
+    const out = soundOut();
+    if (!out) return;
+    const ctx = sound.ctx, t = ctx.currentTime + 0.01 + delay;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.frequency.setValueAtTime(120, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.22);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + 0.3);
+  }
+  // paper creaking as it stretches: short, rough, a little higher as it goes
+  let lastCreak = 0;
+  function creak(amount) {
+    const now = performance.now();
+    if (now - lastCreak < 90) return;
+    lastCreak = now;
+    noise(0.05, x => Math.sin(Math.PI * x) * (0.6 + 0.4 * Math.random()), 'bandpass', 900 + amount * 1800, 3, 0.12 + amount * 0.25);
+  }
+  function bang() {
+    if (reduceMotion) { noise(0.06, x => (1 - x) ** 3, 'lowpass', 1400, 0.7, 0.25); thump(0.05); return; }
+    noise(0.045, x => (1 - x) ** 2, 'highpass', 900, 0.7, 0.9);         // the snap
+    thump(0.16);                                                         // the body of it
+    [0.07, 0.13, 0.2, 0.29].forEach(d => noise(0.012, x => (1 - x) ** 3, 'highpass', 2600 + Math.random() * 2000, 0.8, 0.35, d));   // crackles
+  }
+  const tick = () => noise(0.014, x => (1 - x) ** 4, 'highpass', 3600, 0.8, 0.25);
+
+  // --- The card ---
+  const views = { pull: $('crackerPull'), result: $('crackerResult'), story: $('crackerStoryView') };
+  const show = name => Object.entries(views).forEach(([k, el]) => { el.hidden = k !== name; });
+  const stage = $('crackerStage'), body = $('crackerToy');
+  const halfL = $('crackerLeft'), halfR = $('crackerRight');
+  const tip = $('crackerTip'), status = $('crackerStatus');
+  // the halves keep their offsets from the room: one box around both, each placed inside it
+  const box = {
+    x: CRACKER_LEFT.x, y: Math.min(CRACKER_LEFT.y, CRACKER_RIGHT.y),
+    r: CRACKER_RIGHT.x + CRACKER_RIGHT.w, b: Math.max(CRACKER_LEFT.y + CRACKER_LEFT.h, CRACKER_RIGHT.y + CRACKER_RIGHT.h),
+  };
+  const bw = box.r - box.x, bh = box.b - box.y;
+  body.style.aspectRatio = `${bw * SCENE.width} / ${bh * SCENE.height}`;
+  [[halfL, CRACKER_LEFT], [halfR, CRACKER_RIGHT]].forEach(([el, p]) => {
+    el.style.left = `${(p.x - box.x) / bw * 100}%`;
+    el.style.top = `${(p.y - box.y) / bh * 100}%`;
+    el.style.width = `${p.w / bw * 100}%`;
+    el.style.height = `${p.h / bh * 100}%`;
+  });
+
+  let result = getCracker(currentDay), from = null;
+  function open() {
+    from = document.activeElement;
+    if (hint) hint.classList.add('is-gone');
+    card.hidden = false;
+    pick.setAttribute('aria-expanded', 'true');
+    card.classList.remove('is-printed');
+    if (result) showResult(false);
+    else {
+      show('pull');
+      reset();
+    }
+    $('crackerTitle').focus({ preventScroll: true });
+  }
+  function close() {
+    if (card.hidden) return;
+    run++;
+    card.hidden = true;
+    pick.setAttribute('aria-expanded', 'false');
+    stopConfetti();
+    if (card.contains(document.activeElement) || document.activeElement === document.body) (from && from.isConnected ? from : pick).focus({ preventScroll: true });
+  }
+  $('crackerClose').addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+  // --- Pulling ---
+  let gap = 0, pulling = false, banged = false, raf = 0;
+  const pointers = new Map();
+  let startSpread = 0;
+  const width = () => body.getBoundingClientRect().width;
+  function place(g, tremble = 0) {
+    const ratio = g / width();
+    const s = 1 + Math.min(ratio, CRACKER_SNAP) * 0.14;       // a slight stretch
+    const jx = tremble ? (Math.random() * 2 - 1) * tremble : 0, jy = tremble ? (Math.random() * 2 - 1) * tremble : 0;
+    halfL.style.transform = `translate(${-g / 2 + jx}px, ${jy}px) scaleX(${s})`;
+    halfR.style.transform = `translate(${g / 2 - jx}px, ${-jy}px) scaleX(${s})`;
+  }
+  function reset() {
+    banged = false;
+    gap = 0;
+    pointers.clear();
+    body.classList.remove('is-open', 'is-springing');
+    [halfL, halfR].forEach(el => { el.style.transform = ''; el.style.clipPath = ''; });
+    tip.textContent = 'grab an end and pull ↔';
+    $('crackerItems').replaceChildren();
+  }
+  const spread = () => {
+    const xs = [...pointers.values()].map(p => p.x);
+    return xs.length > 1 ? Math.abs(xs[0] - xs[1]) : 0;
+  };
+  stage.addEventListener('pointerdown', e => {
+    if (banged) return;
+    e.preventDefault();
+    try { stage.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
+    const r = body.getBoundingClientRect();
+    const side = e.clientX < r.left + r.width / 2 ? -1 : 1;              // which end it holds
+    pointers.set(e.pointerId, { x: e.clientX, start: e.clientX, side });
+    if (pointers.size === 2) startSpread = spread() - gap;
+    body.classList.remove('is-springing');
+    pulling = true;
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(loop);
+  });
+  stage.addEventListener('pointermove', e => {
+    const p = pointers.get(e.pointerId);
+    if (!p || banged) return;
+    p.x = e.clientX;
+  });
+  function letGo(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size || banged) return;
+    pulling = false;
+    springBack();
+  }
+  ['pointerup', 'pointercancel'].forEach(t => stage.addEventListener(t, letGo));
+  function currentGap() {
+    if (pointers.size >= 2) return Math.max(0, spread() - startSpread);
+    const [p] = pointers.values();
+    return p ? Math.max(0, (p.x - p.start) * p.side * 2) : 0;           // one hand: the other end pulls back
+  }
+  function loop() {
+    if (!pulling || banged) return;
+    const g = currentGap();
+    const ratio = g / width();
+    if (g > gap + 2) creak(Math.min(1, ratio / CRACKER_SNAP));
+    gap = g;
+    if (ratio >= CRACKER_SNAP) { pop(); return; }
+    place(gap, reduceMotion ? 0 : 3 * Math.min(1, ratio / CRACKER_SNAP));
+    raf = requestAnimationFrame(loop);
+  }
+  function springBack() {
+    if (!gap) return;
+    body.classList.add('is-springing');
+    gap = 0;
+    place(0);
+    tick();
+  }
+  // Keyboard (and anyone who'd rather not drag): Enter / Space pulls it for you
+  stage.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && !banged) { e.preventDefault(); autoPull(); }
+  });
+  function autoPull() {
+    const start = performance.now(), target = width() * CRACKER_SNAP;
+    const step = now => {
+      if (banged) return;
+      const t = Math.min(1, (now - start) / 700);
+      gap = target * t * t;
+      creak(t);
+      place(gap, reduceMotion ? 0 : 3 * t);
+      if (t < 1) requestAnimationFrame(step); else pop();
+    };
+    requestAnimationFrame(step);
+  }
+
+  // --- Bang ---
+  function pop() {
+    banged = true;
+    pulling = false;
+    pointers.clear();
+    bang();
+    result = {
+      day: currentDay,
+      crown: CROWN_COLOURS[Math.floor(Math.random() * CROWN_COLOURS.length)],
+      joke: Math.floor(Math.random() * CRACKER_JOKES.length),
+      fortune: Math.floor(Math.random() * CRACKER_FORTUNES.length),
+    };
+    setCracker(result);
+    tear(gap);
+    if (!reduceMotion) confetti();
+    status.textContent = 'Bang! A paper crown, a joke and your reading fortune fell out.';
+    setTimeout(() => showResult(true), reduceMotion ? 150 : 420);
+  }
+  function tear(g) {
+    const w = width();
+    halfL.style.clipPath = tornClip('right');
+    halfR.style.clipPath = tornClip('left');
+    body.classList.remove('is-springing');
+    body.classList.add('is-open');
+    const apart = w * 0.14;                               // the same resting spread however hard it was pulled
+    halfL.style.transform = `translate(${-apart}px, 4px) rotate(-12deg)`;
+    halfR.style.transform = `translate(${apart}px, 4px) rotate(12deg)`;
+  }
+
+  // Confetti from the middle: little paper bits, gravity and flutter, ~1.4s
+  const confettiCanvas = $('crackerConfetti'), cc = confettiCanvas.getContext('2d');
+  let confettiRaf = 0;
+  function stopConfetti() { cancelAnimationFrame(confettiRaf); cc.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height); }
+  function confetti() {
+    const r = stage.getBoundingClientRect(), b = body.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    confettiCanvas.width = Math.round(r.width * dpr);
+    confettiCanvas.height = Math.round(r.height * dpr);
+    const ox = b.left - r.left + b.width * ((CRACKER_RIGHT.x - box.x) / bw), oy = b.top - r.top + b.height / 2;
+    const colours = ['--crown-bordeaux', '--crown-gold', '--crown-cream', '--crown-emerald'].map(token);
+    const bits = Array.from({ length: 70 }, (_, i) => {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.3;
+      const v = 160 + Math.random() * 260;
+      return { x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 4 + Math.random() * 4, h: 7 + Math.random() * 5,
+        rot: Math.random() * 6, spin: (Math.random() - 0.5) * 14, phase: Math.random() * 6, c: colours[i % colours.length] };
+    });
+    const start = performance.now();
+    let last = start;
+    const frame = now => {
+      const t = (now - start) / 1000, dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      cc.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cc.clearRect(0, 0, r.width, r.height);
+      const fade = Math.min(1, Math.max(0, (1.4 - t) / 0.4));
+      bits.forEach(p => {
+        p.vy += 520 * dt;                                   // gravity
+        p.vx *= 0.985; p.vy *= 0.985;                      // air
+        p.x += (p.vx + Math.sin(t * 9 + p.phase) * 40) * dt;   // flutter
+        p.y += p.vy * dt;
+        p.rot += p.spin * dt;
+        cc.save();
+        cc.globalAlpha = fade;
+        cc.translate(p.x, p.y);
+        cc.rotate(p.rot);
+        cc.scale(1, Math.abs(Math.cos(t * 7 + p.phase)) * 0.8 + 0.2);   // turning over
+        cc.fillStyle = p.c;
+        cc.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        cc.restore();
+      });
+      if (t < 1.4) confettiRaf = requestAnimationFrame(frame); else cc.clearRect(0, 0, r.width, r.height);
+    };
+    confettiRaf = requestAnimationFrame(frame);
+  }
+
+  // --- What fell out ---
+  function buildItems() {
+    const crown = document.createElement('div');
+    crown.className = 'cracker-crown';
+    crown.innerHTML = crownSVG(result.crown);
+    crown.setAttribute('role', 'img');
+    crown.setAttribute('aria-label', `a ${result.crown} paper crown`);
+    const [q, a] = CRACKER_JOKES[result.joke];
+    const joke = document.createElement('div');
+    joke.className = 'cracker-joke';
+    const question = document.createElement('p');
+    question.className = 'cracker-joke__q';
+    question.textContent = q;
+    const reveal = document.createElement('button');
+    reveal.type = 'button';
+    reveal.className = 'cracker-joke__tap';
+    reveal.textContent = 'tap for the answer';
+    reveal.addEventListener('click', () => {
+      const answer = document.createElement('p');
+      answer.className = 'cracker-joke__a';
+      answer.textContent = a;
+      answer.tabIndex = -1;
+      reveal.replaceWith(answer);
+      answer.focus({ preventScroll: true });
+    });
+    joke.append(question, reveal);
+    const fortune = document.createElement('div');
+    fortune.className = 'cracker-fortune';
+    fortune.innerHTML = '<p class="cracker-fortune__title">your 2027 reading fortune</p>';
+    const line = document.createElement('p');
+    line.className = 'cracker-fortune__text';
+    line.textContent = CRACKER_FORTUNES[result.fortune];
+    fortune.append(line);
+    return [crown, joke, fortune];
+  }
+  function showResult(fresh) {
+    show('result');
+    card.classList.remove('is-printed');
+    // the cracker, opened: on a reopen it's simply lying there in two
+    views.result.prepend(stage);
+    if (!fresh) {
+      halfL.style.clipPath = tornClip('right');
+      halfR.style.clipPath = tornClip('left');
+      body.classList.add('is-open');
+      const w = width() || 240;
+      halfL.style.transform = `translate(${-w * 0.14}px, 4px) rotate(-12deg)`;
+      halfR.style.transform = `translate(${w * 0.14}px, 4px) rotate(12deg)`;
+      banged = true;
+    }
+    const items = buildItems();
+    $('crackerItems').replaceChildren(...items);
+    $('crackerTomorrow').hidden = fresh || currentDay >= TOTAL_DAYS;
+    tip.textContent = '';
+    if (fresh && !reduceMotion) {
+      // they fall out of the right half, one after another
+      const from = halfR.getBoundingClientRect();
+      items.forEach((el, i) => {
+        const to = el.getBoundingClientRect();
+        const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
+        el.animate([
+          { transform: `translate(${dx}px, ${dy}px) scale(0.25) rotate(${i % 2 ? 14 : -14}deg)`, opacity: 0 },
+          { opacity: 1, offset: 0.25 },
+          { transform: 'none', opacity: 1 },
+        ], { duration: 650, delay: i * 150, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+      });
+    } else if (fresh) {
+      items.forEach(el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'backwards' }));
+    }
+  }
+
+  // --- Copy the fortune ---
+  const copyButton = $('crackerCopy');
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+      document.body.append(field);
+      field.select();
+      field.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      field.remove();
+      ok ? resolve() : reject(new Error('copy'));
+    });
+  }
+  let copied = 0;
+  copyButton.addEventListener('click', () => {
+    const text = [
+      `Librairie de Noël · cracker #${currentDay} 🎉`,
+      `my 2027 reading fortune: “${CRACKER_FORTUNES[result.fortune]}”`,
+      'librairiedenoel.netlify.app',
+    ].join('\n');
+    copyText(text).then(() => {
+      copyButton.textContent = 'copied ✓';
+      status.textContent = 'Fortune copied.';
+      clearTimeout(copied);
+      copied = setTimeout(() => { copyButton.textContent = 'copy fortune'; }, 2000);
+    }).catch(() => { status.textContent = 'Couldn’t copy, sorry.'; });
+  });
+
+  // --- The story picture (same system as the receipt, the ticket, the polaroid) ---
+  const view = $('crackerCanvas'), viewCtx = view.getContext('2d');
+  const wait = $('crackerWait'), zoomOpen = $('crackerZoomOpen');
+  const swatches = [...card.querySelectorAll('.receipt-swatch')];
+  let bg = getReceiptBg(), ground = null, halves = null, blob = null, run = 0;
+  const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  const viewK = () => view.width / STORY_W;
+  const paint = k => paintCrackerStory(ground, result, halves, bg, k);
+  async function loadHalves() {
+    if (halves) return halves;
+    const [imgL, imgR] = [halfL, halfR].map(el => el.querySelector('img'));
+    await Promise.all([imgL, imgR].map(img => (img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; }))));
+    halves = [tornHalf(imgL, 'right', 21, token), tornHalf(imgR, 'left', 34, token)];
+    return halves;
+  }
+  function fit() {
+    if (card.hidden || views.story.hidden) return;
+    const narrow = window.innerWidth < 900;
+    const maxH = narrow ? window.innerHeight - 72 : window.innerHeight * 0.92;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const maxW = Math.min(window.innerWidth - 24, window.innerWidth < 640 ? Infinity : 720) - padX;
+    for (let pass = 0; pass < 2; pass++) {
+      const chrome = card.scrollHeight - view.offsetHeight;
+      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
+      view.style.height = `${h}px`;
+      view.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+    const k = storyScale(view.offsetHeight);
+    if (Math.abs(k - viewK()) < 1e-6) return;
+    view.width = Math.round(STORY_W * k);
+    view.height = Math.round(STORY_H * k);
+    if (ground && halves) viewCtx.drawImage(paint(k), 0, 0);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  async function drawStory(fade) {
+    const token2 = ++run;
+    await receiptFontsReady();
+    await document.fonts.load('48px Gloock').catch(() => {});
+    if (bg === 'shop') await loadRoomImage();
+    await loadHalves();
+    ground = await storyGround(bg);
+    if (token2 !== run) return;
+    const picture = paint(1);
+    blob = new Promise(resolve => picture.toBlob(resolve, 'image/png'));
+    const shown = paint(viewK());
+    wait.hidden = true;
+    zoomOpen.hidden = false;
+    if (!fade || reduceMotion) { viewCtx.drawImage(shown, 0, 0); return; }
+    const before = copyCanvas(view), start = performance.now();
+    const step = now => {
+      if (token2 !== run) return;
+      const a = Math.min(1, (now - start) / 250);
+      viewCtx.globalAlpha = 1;
+      viewCtx.drawImage(before, 0, 0);
+      viewCtx.globalAlpha = a;
+      viewCtx.drawImage(shown, 0, 0);
+      viewCtx.globalAlpha = 1;
+      if (a < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  $('crackerSave').addEventListener('click', () => {
+    bg = getReceiptBg();
+    showBg();
+    show('story');
+    card.classList.add('is-printed');
+    wait.hidden = false;
+    zoomOpen.hidden = true;
+    viewCtx.clearRect(0, 0, view.width, view.height);
+    ground = null;
+    fit();
+    card.scrollTop = 0;
+    drawStory(false);
+    $('crackerSaveStory').focus({ preventScroll: true });
+  });
+  $('crackerBack').addEventListener('click', () => { run++; showResult(false); $('crackerSave').focus({ preventScroll: true }); });
+  swatches.forEach(s => s.addEventListener('click', () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    setReceiptBg(bg);
+    showBg();
+    if (!views.story.hidden) drawStory(true);
+  }));
+  zoomOpen.addEventListener('click', () => { if (ground && halves) storyZoom.open(paint, zoomOpen); });
+  $('crackerSaveStory').addEventListener('click', async () => {
+    const png = await blob;
+    if (!png) return;
+    const name = `cracker-${currentDay}.png`;
+    const file = new File([png], name, { type: 'image/png' });
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        status.textContent = 'Saved for your story.';
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(png);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    status.textContent = 'Saved for your story.';
+  });
+}
+
+
 /* ---------- 11. Start ---------- */
 
 const { day: currentDay, isPreview } = getCurrentDay();
@@ -6827,6 +7642,7 @@ setupReceipt(currentDay);          // print your reading receipt (day 11+)
 setupPhone(currentDay);            // the telephone: not ringing yet (day 12+)
 setupNowShowing(currentDay);       // now showing: guess the book behind the film (day 12+)
 setupLightsOut(currentDay);        // lights out: a flashlight escape room (day 13+)
+setupCracker(currentDay);          // a Christmas cracker to pull (day 14+)
 setupSoundToggle();
 buildCalendar(currentDay);
 setupNote(currentDay);
