@@ -14,6 +14,12 @@
         "value": "receipt-preview",
         "createdAt": "2026-12-16T12:00:00.000Z",
         "reason": "Frame around the story canvas: the picture is meant to fill it edge to edge"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "receipt-preview__canvas",
+        "createdAt": "2026-12-18T12:00:00.000Z",
+        "reason": "The story canvas inside the preview frame: a picture with no text, meant to fill the frame edge to edge (same false positive as receipt-preview)"
       }
     ]
   }
