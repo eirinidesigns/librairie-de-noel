@@ -5884,20 +5884,24 @@ function setupNowShowing(currentDay) {
 
 const FLASHLIGHT_ALPHA = 0.3;
 // Where the marks can be (the centre of each, % of the scene), each on a surface
+// Only in the middle of the room (x 30–70, y 30–88): never near an edge or under the notebook
 const ESCAPE_SPOTS = [
-  { x: 19.4, y: 18.8 },   // the globe
-  { x: 22.2, y: 50.0 },   // the lamp shade on the left shelf
-  { x: 9.0,  y: 62.6 },   // the record player's lid
-  { x: 81.3, y: 24.3 },   // the clock on the right shelf
-  { x: 95.9, y: 39.0 },   // the picture frame
-  { x: 88.5, y: 63.9 },   // a rung of the ladder
-  { x: 50.0, y: 69.5 },   // the cat's blanket
+  { x: 39.5, y: 45.0 },   // the left curtain, its lower fold
+  { x: 60.0, y: 45.0 },   // the right curtain, its lower fold
+  { x: 50.0, y: 55.5 },   // the window frame, bottom centre
+  { x: 59.7, y: 51.6 },   // the street lamp outside, on the glass
+  { x: 45.6, y: 66.0 },   // the left poinsettia's pot
+  { x: 58.4, y: 66.4 },   // the right poinsettia's pot
+  { x: 50.0, y: 69.8 },   // the cat's blanket
+  { x: 44.0, y: 75.0 },   // the windowsill panel, left
+  { x: 56.0, y: 75.0 },   // the windowsill panel, right
+  { x: 66.0, y: 64.0 },   // the armchair's back
   { x: 66.0, y: 78.6 },   // the armchair's seat
-  { x: 42.9, y: 80.8 },   // a gift tag
-  { x: 48.5, y: 56.4 },   // the bottom rail of the window frame
-  { x: 58.0, y: 66.6 },   // the right poinsettia's pot
-  { x: 55.0, y: 93.9 },   // the rug
+  { x: 43.2, y: 80.4 },   // the gift tag on the right parcel
+  { x: 55.8, y: 84.0 },   // the book stack under the flashlight
+  { x: 36.5, y: 55.2 },   // a big ornament, right side of the tree
 ];
+const ESCAPE_MIDDLE = { from: 30, to: 70 };   // the band of the room the marks live in (% of its width)
 const ESCAPE_SYMBOLS = ['☾', '✦', '♥', '♣'];
 const ESCAPE_WORD = ['N', 'O', 'Ë', 'L'];
 const ESCAPE_LETTERS = [...'ABCDE', 'Ë', ...'FGHIJKLMNOPQRSTUVWXYZ'];
@@ -5927,11 +5931,12 @@ function shuffled(list) {
 }
 
 // One play: the version, four marks on four random spots, and the lock's code
-function escapePlan(version) {
-  let spots;
-  do spots = shuffled(ESCAPE_SPOTS).slice(0, 4);
+function escapePlan(version, usable = () => true) {
+  const pool = ESCAPE_SPOTS.filter(usable);
+  let spots, tries = 0;
   // left to right needs four clearly different columns (the cat's blanket and the window share one)
-  while (version === 'A' && spots.some((s, i) => spots.some((t, j) => i < j && Math.abs(s.x - t.x) < 4)));
+  do spots = shuffled(pool.length >= 4 && tries < 400 ? pool : ESCAPE_SPOTS).slice(0, 4);
+  while (version === 'A' && tries++ < 800 && spots.some((s, i) => spots.some((t, j) => i < j && Math.abs(s.x - t.x) < 4)));
   const digits = shuffled([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4).map(String);
   const tilt = () => Math.random() * 10 - 5;
   let marks, code;
@@ -6219,6 +6224,23 @@ function setupLightsOut(currentDay) {
   const sceneBox = () => scene.getBoundingClientRect();
   const beamRadius = () => (window.innerWidth < 640 ? window.innerWidth * 0.22 : sceneBox().width * 0.11);
   const at = (m, r = sceneBox()) => [r.left + m.x / 100 * r.width, r.top + m.y / 100 * r.height];
+  const debug = new URLSearchParams(location.search).get('escape-debug') === '1';   // every mark shown, for testing
+  // Panning in the dark: the room's centre mid-screen, and never further than the middle band needs
+  const roomW = () => sceneBox().width;
+  const centreScroll = () => clamp(roomW() / 2 - stage.clientWidth / 2, 0, stage.scrollWidth - stage.clientWidth);
+  function panRange() {
+    const W = roomW(), vw = stage.clientWidth, max = stage.scrollWidth - stage.clientWidth;
+    const lo = ESCAPE_MIDDLE.from / 100 * W - vw * 0.2, hi = ESCAPE_MIDDLE.to / 100 * W - vw * 0.8;
+    return [clamp(lo, 0, max), clamp(hi, 0, max)];
+  }
+  // What sits over the room while it's dark: the notebook, the title, the badge corner
+  function uiBoxes() {
+    const boxes = [book.getBoundingClientRect()];
+    document.querySelectorAll('.hud--top > *').forEach(el => boxes.push(el.getBoundingClientRect()));
+    const vw = window.innerWidth, vh = window.innerHeight;
+    boxes.push({ left: vw - 200, right: vw, top: vh - 64, bottom: vh });   // the Netlify badge
+    return boxes;
+  }
 
   // How dark, and how open the beam, t ms after the click
   const FLICKER = [[0, 0], [110, 0.6], [200, 0.05], [430, 0.72], [560, 0.08], [900, 0.15], [1250, 1]];
@@ -6239,10 +6261,12 @@ function setupLightsOut(currentDay) {
     bx += (tx - bx) * 0.25;
     by += (ty - by) * 0.25;
     // near an edge, the room slides along (there's no panning by hand in the dark)
+    // Only where the screen is narrower than the middle band: within 15% of a side, a slow glide
     if (aiming && t > outAt()) {
-      const vw = window.innerWidth, edge = vw * 0.14;
+      const vw = window.innerWidth, edge = vw * 0.15;
       const push = tx < edge ? -(edge - tx) / edge : tx > vw - edge ? (tx - (vw - edge)) / edge : 0;
-      if (push) stage.scrollLeft += push * 10;
+      const [lo, hi] = panRange();
+      if (push && lo <= hi) stage.scrollLeft = clamp(stage.scrollLeft + push * 4, lo, hi);
     }
     draw(t, now);
     if (playing && t > outAt()) find(now);
@@ -6291,7 +6315,7 @@ function setupLightsOut(currentDay) {
     plan.marks.forEach(m => {
       const [x, y] = at(m, box);
       const dist = Math.hypot(x - bx, y - by);
-      let a = clamp((R - dist) / (R * 0.4), 0, 1) * 0.92;
+      let a = debug ? 0.92 : clamp((R - dist) / (R * 0.4), 0, 1) * 0.92;
       if (m === glimMark && pulse) a = Math.max(a, pulse * 0.3 * clamp(1 - (dist - R) / R, 0, 1));
       if (a <= 0.01) return;
       o.save();
@@ -6394,8 +6418,21 @@ function setupLightsOut(currentDay) {
     if (hint) hint.classList.add('is-gone');
     // close whatever card is open: the dark has no cards
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    plan = escapePlan(pickVersion());
-    if (new URLSearchParams(location.search).has('escape')) window.escapeDebug = () => plan;   // testing only (?escape=A|B|C)
+    // Phones: glide the room so its centre is mid-screen; then no mark may sit under the notebook,
+    // the title or the badge corner, seen from there
+    const centre = centreScroll();
+    if (Math.abs(stage.scrollLeft - centre) > 1) stage.scrollTo({ left: centre, behavior: reduceMotion ? 'auto' : 'smooth' });
+    book.classList.add('is-waiting');
+    book.hidden = false;
+    const covers = uiBoxes();
+    const shift = stage.scrollLeft - centre;              // where the room will be once the glide ends
+    const usable = s => {
+      const r = sceneBox();
+      const x = r.left + shift + s.x / 100 * r.width, y = r.top + s.y / 100 * r.height;
+      return !covers.some(b => x > b.left - 28 && x < b.right + 28 && y > b.top - 28 && y < b.bottom + 28);
+    };
+    plan = escapePlan(pickVersion(), usable);
+    if (debug) window.escapeDebug = () => plan;           // testing only (?escape-debug=1)
     lastVersion = plan.version;
     escapeSave({ ...escapeStore(), last: plan.version });
     playing = true;
@@ -6426,7 +6463,7 @@ function setupLightsOut(currentDay) {
     setTimeout(() => {
       powerDown();
       scene.classList.remove('is-flickering');
-      book.hidden = false;
+      book.classList.remove('is-waiting');
       canvas.focus({ preventScroll: true });
     }, reduceMotion ? 0 : 900);
     cancelAnimationFrame(raf);

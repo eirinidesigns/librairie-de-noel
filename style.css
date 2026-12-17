@@ -3121,6 +3121,7 @@ body.is-lights-out .note:not(.escape-card) { visibility: hidden; }
   animation: fade-in 0.5s var(--ease) backwards;
 }
 .escape-book[hidden] { display: none; }
+.escape-book.is-waiting { visibility: hidden; animation: none; }   /* placed (and measured) before it shows */
 .escape-book p { margin: 0; }
 .escape-book__found { font-style: italic; font-size: 1.0625rem; }
 .escape-book__marks {
