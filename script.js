@@ -148,10 +148,10 @@ const DAYS = [
     title: 'A Christmas cracker',
     text: 'Someone left a Christmas cracker on the parcels. In Britain you pull one with a friend at the table: a bang, a paper crown, a terrible joke, and a little fortune for the new year.' },
 
-  // Days 15–21 are interactions we'll build later. For now: title and text only.
-  { day: 15, layer: null, interaction: 'lights-out',
-    title: 'Lights out',
-    text: 'Turn the lamps off one by one, and watch the shop glow by the light of the tree alone.' },
+  // Days 16–21 are interactions we'll build later. For now: title and text only.
+  { day: 15, layer: null, interaction: 'send-gift',
+    title: 'Send a gift',
+    text: 'Tonight the bookseller is wrapping presents. Pick a book, write a letter, and send it to someone you love. It will be waiting under their tree.' },
   { day: 16, layer: null, interaction: 'decorate-tree',
     title: 'Decorate the tree',
     text: 'A box of glass baubles waits by the tree. Hang them wherever you like.' },
@@ -617,15 +617,18 @@ function setupPanorama() {
   }
 
   // --- Open on the window ---
+  // A gift link opens with its parcel in view, a little right of centre (clear of the calendar)
+  const opening = () => (presentView.focus != null
+    ? presentView.focus - 0.28 * stage.clientWidth / stage.scrollWidth : windowCentre);
   whenRoomIsReady(() => {
-    centreOn(windowCentre);
+    centreOn(opening());
     showHintIfPannable();
   });
 
   // Re-centre after resize or rotation — unless the visitor has already looked around,
   // in which case we keep the spot they were looking at.
   function onResize() {
-    requestAnimationFrame(() => centreOn(userHasScrolled ? focus : windowCentre));
+    requestAnimationFrame(() => centreOn(userHasScrolled ? focus : opening()));
   }
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', onResize);
@@ -3491,6 +3494,7 @@ function setupTree(currentDay) {
   const workshop = currentDay >= 10 ? setupOrnaments(currentDay, { gifts, lights, star }) : null;
   function tryGifts() {
     shakeGifts();
+    if (presentView.open) { presentView.open(); return; }    // a gift link is open: the parcels lead to it
     if (workshop) { workshop.openGift(); return; }
     jingleSound();
     openSlip();
@@ -3724,7 +3728,7 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
 
   const hung = [];                                        // { el, hook, shape, colour, pattern }
   let floating = null;                                    // the new one, waiting by the presents
-  const save = () => setOrnaments(hung);
+  const save = () => { if (!presentView.gift) setOrnaments(hung); };   // a gift's tree is never saved over the visitor's own
   const freeHooks = except => ORNAMENT_HOOKS.map((_, i) => i).filter(i => i === except || !hung.some(o => o.hook === i));
 
   // An ornament element at a point (its loop, in % of the scene)
@@ -3747,13 +3751,20 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
     item.el.classList.toggle('is-warm-left', x > 31);   // the warm side faces the middle of the tree
   }
 
-  // The ones already made (earlier visits)
-  getOrnaments().forEach(o => {
-    if (hung.some(h => h.hook === o.hook)) return;
-    const item = make(o);
-    putAt(item, ...ORNAMENT_HOOKS[o.hook]);
-    hung.push(item);
-  });
+  // The ones already made (earlier visits), or the sender's while a gift is open
+  function hangSaved() {
+    shownOrnaments().forEach(o => {
+      if (hung.some(h => h.hook === o.hook)) return;
+      const item = make(o);
+      putAt(item, ...ORNAMENT_HOOKS[o.hook]);
+      hung.push(item);
+    });
+  }
+  hangSaved();
+  refreshOrnaments = () => {
+    hung.splice(0).forEach(o => o.el.remove());
+    hangSaved();
+  };
 
   // --- Swinging: a damped pendulum around the hook ---
   function swing(item, size = 1) {
@@ -7612,9 +7623,702 @@ function setupCracker(currentDay) {
 }
 
 
+/* ---------- 10u. Send a gift (from day 15) ----------
+   A paper tab, "send a gift 🎁": pick a book, wrap it, write a letter, seal it, and get a
+   link. There is no server: everything travels inside the link itself (?gift=…), as a small
+   JSON, deflated when the browser can, then base64url. Whoever opens the link sees the
+   sender's tree (their ornaments, the star on top) and a glowing parcel under it. Their own
+   tree is never touched: it comes back as soon as they go on to explore the shop. */
+
+const PRESENT_BOOKS = [                     // [title, author, cover token, light cover (ink type)]
+  ['Little Women', 'Louisa May Alcott', 1],
+  ['Pride and Prejudice', 'Jane Austen', 2],
+  ['A Christmas Carol', 'Charles Dickens', 3],
+  ['Jane Eyre', 'Charlotte Brontë', 4],
+  ['Emma', 'Jane Austen', 5, true],
+  ['Anne of Green Gables', 'L.M. Montgomery', 6, true],
+  ['The Secret Garden', 'Frances Hodgson Burnett', 7],
+  ['Persuasion', 'Jane Austen', 8],
+  ['Wuthering Heights', 'Emily Brontë', 9],
+  ['Les Misérables', 'Victor Hugo', 10],
+  ['The Night Before Christmas', 'Clement C. Moore', 11],
+  ['The Wind in the Willows', 'Kenneth Grahame', 12, true],
+];
+const PRESENT_CUSTOM_COVERS = [1, 2, 3, 4, 5, 6];         // a written-in title may take one of these six
+const PRESENT_COVER_LABELS = ['bordeaux', 'navy', 'fir green', 'plum', 'caramel', 'sage'];
+const PRESENT_WRAPS = { kraft: 'kraft paper and twine', bordeaux: 'bordeaux paper, gold ribbon', fir: 'fir green paper, red ribbon' };
+const PRESENT_PAPERS = { cream: 'cream', aged: 'aged', blush: 'blush' };
+const PRESENT_SEALS = { bordeaux: 'bordeaux', gold: 'gold', green: 'green' };
+const PRESENT_LIMITS = { name: 20, msg: 400, title: 40 };
+const PRESENT_SHARE_TEXT = 'I left you a gift under the tree in a little Paris bookshop 🎁';
+const PRESENT_SPOT = { x: 39.3, y: 83.4, w: 5 };       // the parcel in the room: in front of the presents, below the cracker
+
+// What the open link holds (null: no gift, or not yet read)
+const presentView = { gift: null, pending: new URLSearchParams(location.search).has('gift'), focus: null };
+// The tree shows the sender's ornaments while a gift is open; the visitor's own stay saved
+function shownOrnaments() { return presentView.gift ? presentView.gift.tree : getOrnaments(); }
+let refreshOrnaments = () => {};                        // set by the tree (10q) once it is up
+
+/* --- The link --- */
+const toBase64url = bytes => {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const fromBase64url = text => {
+  if (!/^[A-Za-z0-9_-]*$/.test(text)) throw new Error('not base64url');
+  const s = atob(text.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((text.length + 3) % 4));
+  return Uint8Array.from(s, ch => ch.charCodeAt(0));
+};
+async function streamBytes(bytes, stream) {
+  const out = new Blob([bytes]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(out).arrayBuffer());
+}
+async function encodePresent(gift) {
+  const bytes = new TextEncoder().encode(JSON.stringify(gift));
+  if ('CompressionStream' in window) {
+    try { return `z${toBase64url(await streamBytes(bytes, new CompressionStream('deflate-raw')))}`; }
+    catch { /* fall through to plain */ }
+  }
+  return `p${toBase64url(bytes)}`;
+}
+async function decodePresent(param) {
+  if (!param || param.length > 12000) return null;
+  try {
+    let bytes = fromBase64url(param.slice(1));
+    if (param[0] === 'z') {
+      if (!('DecompressionStream' in window)) return null;
+      bytes = await streamBytes(bytes, new DecompressionStream('deflate-raw'));
+    } else if (param[0] !== 'p') return null;
+    if (bytes.length > 20000) return null;
+    return checkPresent(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+  } catch { return null; }
+}
+// Only what we know: lengths cut, names checked against the lists, every hook once
+function checkPresent(raw) {
+  if (!raw || typeof raw !== 'object' || raw.v !== 1) return null;
+  const text = (value, max) => (typeof value === 'string' ? [...value.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')].slice(0, max).join('').trim() : '');
+  const pick = (value, list, fallback) => (typeof value === 'string' && Object.hasOwn(list, value) ? value : fallback);
+  let book = null;
+  const b = raw.book;
+  if (b && Number.isInteger(b.i) && b.i >= 0 && b.i < PRESENT_BOOKS.length) book = { i: b.i };
+  else if (b && typeof b === 'object') {
+    const t = text(b.t, PRESENT_LIMITS.title);
+    if (t) book = { t, a: text(b.a, PRESENT_LIMITS.title), c: Number.isInteger(b.c) && b.c >= 0 && b.c < PRESENT_CUSTOM_COVERS.length ? b.c : 0 };
+  }
+  if (!book) return null;
+  const tree = [];
+  if (Array.isArray(raw.tree)) {
+    raw.tree.slice(0, ORNAMENT_HOOKS.length).forEach(o => {
+      if (o && Number.isInteger(o.hook) && o.hook >= 0 && o.hook < ORNAMENT_HOOKS.length && !tree.some(t => t.hook === o.hook)
+        && ORNAMENT_SHAPES.includes(o.shape) && Object.hasOwn(ORNAMENT_COLOURS, o.colour) && ORNAMENT_PATTERNS.includes(o.pattern)) {
+        tree.push({ hook: o.hook, shape: o.shape, colour: o.colour, pattern: o.pattern });
+      }
+    });
+  }
+  return {
+    v: 1,
+    to: text(raw.to, PRESENT_LIMITS.name),
+    from: text(raw.from, PRESENT_LIMITS.name),
+    msg: text(raw.msg, PRESENT_LIMITS.msg),
+    book,
+    wrap: pick(raw.wrap, PRESENT_WRAPS, 'kraft'),
+    paper: pick(raw.paper, PRESENT_PAPERS, 'cream'),
+    seal: pick(raw.seal, PRESENT_SEALS, 'bordeaux'),
+    tree,
+    star: raw.star !== false,
+  };
+}
+function presentLink(code) {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set('gift', code);
+  return url.href;
+}
+
+/* --- The pieces, drawn in HTML/CSS (all text goes in with textContent) --- */
+function presentEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text != null) el.textContent = text;
+  return el;
+}
+function presentBook(book) {
+  if ('i' in book) {
+    const [t, a, cover, light] = PRESENT_BOOKS[book.i];
+    return { t, a, cover, light: !!light };
+  }
+  const cover = PRESENT_CUSTOM_COVERS[book.c];
+  return { t: book.t, a: book.a, cover, light: PRESENT_BOOKS[cover - 1][3] === true };
+}
+// A cover in the house style: the colour, a thin gold frame, the title, the author, an ornament, the imprint
+function coverEl(book) {
+  const b = presentBook(book);
+  const el = presentEl('div', `present-cover${b.light ? ' is-light' : ''}`);
+  el.style.setProperty('--cover', `var(--cover-${b.cover})`);
+  const frame = presentEl('div', 'present-cover__frame');
+  frame.append(
+    presentEl('span', 'present-cover__title', b.t || 'untitled'),
+    presentEl('span', 'present-cover__orn', '❦'),
+    presentEl('span', 'present-cover__author', b.a),
+    presentEl('span', 'present-cover__imprint', 'Librairie de Noël · Éditions'),
+  );
+  frame.lastChild.setAttribute('aria-hidden', 'true');
+  frame.children[1].setAttribute('aria-hidden', 'true');
+  el.append(frame);
+  return el;
+}
+// A parcel: the paper (in two halves, so it can tear), the ribbon, the bow and a tag
+function parcelEl({ wrap, to }, { envelope = null } = {}) {
+  const el = presentEl('div', 'present-parcel');
+  el.dataset.wrap = wrap;
+  el.append(presentEl('span', 'present-parcel__paper present-parcel__paper--l'), presentEl('span', 'present-parcel__paper present-parcel__paper--r'));
+  if (envelope) el.append(envelope);
+  el.append(presentEl('span', 'present-parcel__ribbon present-parcel__ribbon--v'), presentEl('span', 'present-parcel__ribbon present-parcel__ribbon--h'));
+  const bow = presentEl('span', 'present-parcel__bow');
+  bow.append(presentEl('i'), presentEl('i'), presentEl('b'));
+  el.append(bow);
+  const tag = presentEl('span', 'present-tag');
+  tag.append(presentEl('span', 'present-tag__for', 'for '), presentEl('span', 'present-tag__name', to || '___'));
+  el.append(tag);
+  return el;
+}
+// An envelope: inside, a letter slot, the pocket, the flap (it turns in 3D) and the wax seal
+function envelopeEl({ seal }, { sealTag = 'span' } = {}) {
+  const el = presentEl('div', 'present-envelope');
+  el.dataset.seal = seal;
+  el.append(presentEl('span', 'present-envelope__back'), presentEl('div', 'present-envelope__slot'), presentEl('span', 'present-envelope__front'));
+  const flap = presentEl('span', 'present-envelope__flap');
+  el.append(flap);
+  const wax = presentEl(sealTag, 'present-seal');
+  wax.append(presentEl('i', 'present-seal__half present-seal__half--l'), presentEl('i', 'present-seal__half present-seal__half--r'), presentEl('b', 'present-seal__mark', 'N'));
+  el.append(wax);
+  return el;
+}
+function letterEl({ to, msg, from, paper }) {
+  const el = presentEl('div', 'present-letter');
+  el.dataset.paper = paper;
+  el.append(
+    presentEl('p', 'present-letter__dear', `Dear ${to || '…'},`),
+    presentEl('p', 'present-letter__msg', msg),
+    presentEl('p', 'present-letter__love', 'love,'),
+    presentEl('p', 'present-letter__from', from),
+  );
+  return el;
+}
+
+/* --- Sounds: paper and wax --- */
+function presentNoise(seconds, shape, type, freq, q, peak, delay = 0) {
+  const out = soundOut();
+  if (!out) return;
+  const ctx = sound.ctx;
+  const b = ctx.createBuffer(1, Math.max(1, Math.round(ctx.sampleRate * seconds)), ctx.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * shape(i / d.length);
+  const src = ctx.createBufferSource();
+  src.buffer = b;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.value = peak;
+  src.connect(f).connect(g).connect(out);
+  src.start(ctx.currentTime + delay);
+}
+function presentThump(peak, from = 140, to = 60, delay = 0) {
+  const out = soundOut();
+  if (!out) return;
+  const ctx = sound.ctx, t = ctx.currentTime + 0.01 + delay;
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + 0.12);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+  osc.connect(g).connect(out);
+  osc.start(t);
+  osc.stop(t + 0.2);
+}
+// Wrapping paper ripping: a rough, uneven noise that runs a little higher as it goes
+function ripSound() {
+  for (let i = 0; i < 7; i++) {
+    presentNoise(0.05 + Math.random() * 0.04, x => Math.sin(Math.PI * x) * (0.4 + 0.6 * Math.random()), 'bandpass', 1400 + i * 260, 1.6, 0.18, i * 0.045);
+  }
+}
+const pressSound = () => { presentThump(0.08, 120, 50); presentNoise(0.05, x => (1 - x) ** 3, 'lowpass', 900, 0.7, 0.06); };
+const crackSound = () => { presentNoise(0.025, x => (1 - x) ** 4, 'highpass', 2200, 0.8, 0.4); presentThump(0.06, 300, 120, 0.01); presentNoise(0.015, x => (1 - x) ** 3, 'highpass', 4000, 0.8, 0.2, 0.06); };
+
+/* --- Sending: the card in five steps --- */
+let openPresentCard = () => {};
+
+function setupPresentSender(currentDay) {
+  const $ = id => document.getElementById(id);
+  const card = $('presentCard');
+  if (!card) return;
+  const tab = $('presentTab');
+  const status = $('presentStatus');
+  const steps = [...card.querySelectorAll('.present-step')];
+  const titles = { book: 'Choose a book', wrap: 'Wrap it', letter: 'Write a letter', seal: 'Seal it', send: 'Send it' };
+  const back = $('presentBack'), next = $('presentNext');
+
+  if (currentDay >= 15) {
+    tab.hidden = false;
+    // The same one-time cue as the receipt strip, once the note is folded away
+    const noteTab = $('noteTab');
+    const cue = () => { if (!reduceMotion) tab.classList.add('is-cued'); };
+    requestAnimationFrame(() => {
+      if (!noteTab.hidden) return cue();
+      const watch = new MutationObserver(() => {
+        if (noteTab.hidden) return;
+        watch.disconnect();
+        cue();
+      });
+      watch.observe(noteTab, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  }
+
+  const gift = { to: '', from: '', msg: '', book: { i: 0 }, wrap: 'kraft', paper: 'cream', seal: 'bordeaux' };
+  const custom = { t: '', a: '', c: 0 };
+  let step = 0, from = null, sealRun = 0;
+
+  // 1. The books: twelve covers and a thirteenth to write in
+  const grid = $('presentBooks');
+  const tiles = PRESENT_BOOKS.map(([t, a], i) => {
+    const b = presentEl('button', 'present-book');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(i === 0));
+    b.setAttribute('aria-label', `${t}, by ${a}`);
+    b.append(coverEl({ i }));
+    b.addEventListener('click', () => chooseBook({ i }));
+    return b;
+  });
+  const own = presentEl('button', 'present-book present-book--own');
+  own.type = 'button';
+  own.setAttribute('aria-pressed', 'false');
+  own.setAttribute('aria-label', 'Write any title');
+  const ownBlank = presentEl('span', 'present-book__blank', 'write any title');
+  own.append(ownBlank);
+  own.addEventListener('click', () => chooseBook(custom));
+  grid.append(...tiles, own);
+  const customBox = $('presentCustom');
+  const titleField = $('presentTitle'), authorField = $('presentAuthor');
+  const colours = $('presentColours');
+  PRESENT_CUSTOM_COVERS.forEach((cover, c) => {
+    const s = presentEl('button', 'present-swatch');
+    s.type = 'button';
+    s.style.setProperty('--swatch', `var(--cover-${cover})`);
+    s.setAttribute('aria-label', PRESENT_COVER_LABELS[c]);
+    s.setAttribute('aria-pressed', String(c === 0));
+    s.addEventListener('click', () => { custom.c = c; drawOwn(); });
+    colours.append(s);
+  });
+  function drawOwn() {
+    [...colours.children].forEach((s, c) => s.setAttribute('aria-pressed', String(c === custom.c)));
+    own.replaceChildren(custom.t ? coverEl(custom) : ownBlank);
+    if (gift.book === custom) refreshNext();
+  }
+  titleField.addEventListener('input', () => { custom.t = titleField.value.trim(); drawOwn(); });
+  authorField.addEventListener('input', () => { custom.a = authorField.value.trim(); drawOwn(); });
+  function chooseBook(book) {
+    gift.book = book;
+    tiles.forEach((b, i) => b.setAttribute('aria-pressed', String(book.i === i)));
+    own.setAttribute('aria-pressed', String(book === custom));
+    customBox.hidden = book !== custom;
+    if (book === custom && !custom.t) titleField.focus({ preventScroll: false });
+    refreshNext();
+  }
+
+  // 2. The wrapping: on a parcel, with its tag
+  const wrapScene = $('presentWrapScene');
+  const drawParcel = () => wrapScene.replaceChildren(parcelEl(gift));
+  const chips = (holder, list, key, after) => {
+    Object.entries(list).forEach(([value, label]) => {
+      const c = presentEl('button', 'receipt-card__chip present-chip', label);
+      c.type = 'button';
+      c.dataset.value = value;
+      c.setAttribute('aria-pressed', String(gift[key] === value));
+      c.addEventListener('click', () => {
+        gift[key] = value;
+        [...holder.children].forEach(x => x.setAttribute('aria-pressed', String(x === c)));
+        after();
+      });
+      holder.append(c);
+    });
+  };
+  chips($('presentWraps'), PRESENT_WRAPS, 'wrap', drawParcel);
+
+  // 3. The letter: written straight onto the paper
+  const letter = $('presentLetter');
+  const toField = $('presentTo'), msgField = $('presentMsg'), fromField = $('presentFrom'), counter = $('presentCounter');
+  const sealDot = $('presentSealDot');
+  chips($('presentPapers'), PRESENT_PAPERS, 'paper', () => { letter.dataset.paper = gift.paper; });
+  chips($('presentSeals'), PRESENT_SEALS, 'seal', () => { sealDot.dataset.seal = gift.seal; });
+  const grow = () => { msgField.style.height = 'auto'; msgField.style.height = `${msgField.scrollHeight}px`; };
+  toField.addEventListener('input', () => { gift.to = toField.value.trim(); });
+  fromField.addEventListener('input', () => { gift.from = fromField.value.trim(); });
+  msgField.addEventListener('input', () => {
+    gift.msg = msgField.value.trim();
+    counter.textContent = `${msgField.value.length} / ${PRESENT_LIMITS.msg}`;
+    grow();
+  });
+
+  // 4. Sealing: the letter folds into its envelope, the wax goes on, it is tucked under the ribbon
+  const sealing = $('presentSealing');
+  function seal() {
+    const run = ++sealRun;
+    const env = envelopeEl(gift);
+    const tucked = envelopeEl(gift);
+    tucked.classList.add('is-tucked');
+    const parcel = parcelEl(gift, { envelope: tucked });
+    const big = presentEl('div', 'present-sealing__envelope');
+    const paper = letterEl(gift);
+    paper.classList.add('is-mini');
+    env.querySelector('.present-envelope__slot').append(paper);
+    big.append(env);
+    sealing.replaceChildren(parcel, big);
+    const flap = env.querySelector('.present-envelope__flap');
+    const wax = env.querySelector('.present-seal');
+    const after = (ms, fn) => setTimeout(() => { if (run === sealRun && !card.hidden) fn(); }, ms);
+    if (reduceMotion) {
+      env.classList.add('is-closed');
+      after(300, () => {
+        big.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+        tucked.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'forwards' });
+        pressSound();
+        status.textContent = 'Sealed and tucked under the ribbon.';
+      });
+      return;
+    }
+    env.classList.add('is-open');
+    after(250, () => {
+      paper.animate([
+        { transform: 'translateY(-62%) scaleY(1)' },
+        { transform: 'translateY(-30%) scaleY(0.66)', offset: 0.5 },
+        { transform: 'translateY(4%) scaleY(0.34)' },
+      ], { duration: 560, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' });
+    });
+    after(730, () => {
+      env.classList.replace('is-open', 'is-sealing');      // the flap comes over the letter now
+      flap.animate([{ transform: 'rotateX(180deg)' }, { transform: 'rotateX(0deg)' }],
+        { duration: 420, easing: 'cubic-bezier(0.45, 0, 0.2, 1)', fill: 'forwards' });
+    });
+    after(1150, () => {
+      wax.animate([
+        { transform: 'translate(-50%, -50%) translateY(-24px) scale(1.8)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) scale(0.92)', opacity: 1, offset: 0.8 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+      ], { duration: 320, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'forwards' });
+    });
+    after(1400, pressSound);
+    after(1900, () => {
+      // fly to the tucked one (same shape, smaller, turned), then swap
+      const a = env.getBoundingClientRect(), b = tucked.getBoundingClientRect();
+      const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+      const s = b.width / a.width;
+      big.animate([
+        { transform: 'none' },
+        { transform: `translate(${dx}px, ${dy}px) rotate(-8deg) scale(${s})` },
+      ], { duration: 700, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }).onfinish = () => {
+        if (run !== sealRun) return;
+        tucked.style.opacity = '1';
+        big.style.visibility = 'hidden';
+        const note = presentEl('p', 'present-sealing__done', 'sealed, and tucked under the ribbon.');
+        sealing.append(note);
+        note.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'ease-out' });
+        presentNoise(0.06, x => Math.sin(Math.PI * x), 'bandpass', 1800, 1.2, 0.08);
+        status.textContent = 'Sealed and tucked under the ribbon.';
+      };
+    });
+  }
+
+  // 5. The link
+  const linkField = $('presentLink');
+  let link = '';
+  async function makeLink() {
+    linkField.value = 'wrapping…';
+    const payload = {
+      v: 1, to: gift.to, from: gift.from, msg: gift.msg,
+      book: gift.book === custom ? { t: custom.t, a: custom.a, c: custom.c } : { i: gift.book.i },
+      wrap: gift.wrap, paper: gift.paper, seal: gift.seal,
+      tree: getOrnaments(), star: true,
+    };
+    link = presentLink(await encodePresent(payload));
+    linkField.value = link;
+  }
+  $('presentShare').addEventListener('click', async () => {
+    if (!link) return;
+    if (navigator.share) {
+      try { await navigator.share({ text: PRESENT_SHARE_TEXT, url: link }); status.textContent = 'Shared.'; return; }
+      catch (err) { if (err.name === 'AbortError') return; }
+    }
+    copyLink();
+  });
+  const copyButton = $('presentCopy');
+  let copied = 0;
+  function copyLink() {
+    if (!link) return;
+    const done = () => {
+      copyButton.textContent = 'copied ✓';
+      status.textContent = 'Link copied.';
+      clearTimeout(copied);
+      copied = setTimeout(() => { copyButton.textContent = 'copy link'; }, 2000);
+    };
+    const fallback = () => {
+      // older iOS: select the field itself, then copy
+      linkField.focus();
+      linkField.setSelectionRange(0, link.length);
+      try { if (document.execCommand('copy')) return done(); } catch { /* below */ }
+      status.textContent = 'Select the link and copy it.';
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(link).then(done, fallback);
+    else fallback();
+  }
+  copyButton.addEventListener('click', copyLink);
+  linkField.addEventListener('focus', () => linkField.select());
+
+  // --- Moving between steps ---
+  const valid = () => (gift.book === custom ? !!custom.t : true);
+  function refreshNext() { next.disabled = !valid(); }
+  function show(n, focusTitle = true) {
+    step = n;
+    const name = steps[n].dataset.step;
+    steps.forEach((s, i) => { s.hidden = i !== n; });
+    $('presentCount').textContent = `${n + 1} of ${steps.length}`;
+    $('presentProgress').style.width = `${(n + 1) / steps.length * 100}%`;
+    $('presentStepTitle').textContent = titles[name];
+    back.hidden = n === 0;
+    next.hidden = name === 'send';
+    next.textContent = name === 'seal' ? 'get the link' : name === 'letter' ? 'seal it' : 'next';
+    refreshNext();
+    if (name === 'wrap') drawParcel();
+    if (name === 'letter') { letter.dataset.paper = gift.paper; sealDot.dataset.seal = gift.seal; requestAnimationFrame(grow); }
+    if (name === 'seal') seal();
+    else sealRun++;
+    if (name === 'send') makeLink();
+    card.scrollTop = 0;
+    if (focusTitle) $('presentStepTitle').focus({ preventScroll: true });
+  }
+  next.addEventListener('click', () => { if (valid() && step < steps.length - 1) show(step + 1); });
+  back.addEventListener('click', () => { if (step > 0) show(step - 1); });
+
+  function open({ to = null } = {}) {
+    from = document.activeElement;
+    card.hidden = false;
+    tab.setAttribute('aria-expanded', 'true');
+    if (to !== null) { gift.to = to.slice(0, PRESENT_LIMITS.name); toField.value = gift.to; }
+    show(0);
+  }
+  function close() {
+    if (card.hidden) return;
+    sealRun++;
+    card.hidden = true;
+    tab.setAttribute('aria-expanded', 'false');
+    if (card.contains(document.activeElement) || document.activeElement === document.body) (from && from.isConnected && !from.closest('[hidden]') ? from : tab).focus({ preventScroll: true });
+  }
+  openPresentCard = open;
+  tab.addEventListener('click', () => (card.hidden ? open() : close()));
+  $('presentClose').addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+}
+
+/* --- Receiving: the sender's tree, a glowing parcel, the card --- */
+async function setupPresentReceiver(currentDay) {
+  if (!presentView.pending) return;
+  const $ = id => document.getElementById(id);
+  const param = new URLSearchParams(location.search).get('gift');
+  const gift = await decodePresent(param);
+  const root = document.documentElement;
+  const dropParam = () => {
+    const url = new URL(location.href);
+    url.searchParams.delete('gift');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  };
+  presentView.pending = false;
+  if (!gift) {                                          // a broken or cut link: just the shop
+    root.classList.remove('is-present-loading');
+    dropParam();
+    return;
+  }
+  presentView.gift = gift;
+  document.body.classList.add('is-present-view');
+  refreshOrnaments();
+  root.classList.remove('is-present-loading');
+
+  // The parcel, glowing in front of the presents
+  const inner = document.querySelector('.scene__inner');
+  const spot = presentEl('button', 'present-spot');
+  spot.type = 'button';
+  spot.setAttribute('aria-haspopup', 'dialog');
+  spot.setAttribute('aria-label', gift.from ? `Open the gift from ${gift.from}` : 'Open the gift under the tree');
+  placeInScene(spot, PRESENT_SPOT);
+  spot.append(presentEl('span', 'present-spot__glow'), parcelEl(gift));
+  const presents = document.getElementById('layer-cracker') || document.getElementById('layer-gifts');
+  if (presents) presents.after(spot); else inner.append(spot);
+  // phones: open the room with the parcel in view, a little right of centre (clear of the calendar)
+  presentView.focus = (PRESENT_SPOT.x + PRESENT_SPOT.w / 2) / 100;
+
+  const banner = $('presentBanner');
+  $('presentBannerText').textContent = `${gift.from || 'someone'} left you something under the tree 🎁`;
+  banner.hidden = false;
+
+  // --- The card ---
+  const card = $('presentOpen');
+  const stage = $('presentOpenStage');
+  const status = $('presentOpenStatus');
+  let from = null, opened = false, run = 0;
+  const later = (ms, fn) => { const r = run; setTimeout(() => { if (r === run && !card.hidden) fn(); }, ms); };
+  const cover = coverEl(gift.book);
+  const book = presentEl('div', 'present-open__book');
+  const sparkles = presentEl('span', 'present-open__sparkles');
+  for (let i = 0; i < 5; i++) sparkles.append(presentEl('i'));
+  sparkles.setAttribute('aria-hidden', 'true');
+  const b = presentBook(gift.book);
+  book.setAttribute('role', 'img');
+  book.setAttribute('aria-label', `${b.t}${b.a ? `, by ${b.a}` : ''}`);
+  book.append(cover, sparkles);
+  const wrapped = parcelEl(gift);
+  wrapped.classList.add('is-big');
+  const envelope = envelopeEl(gift, { sealTag: 'button' });
+  const waxButton = envelope.querySelector('.present-seal');
+  waxButton.type = 'button';
+  waxButton.setAttribute('aria-label', 'Break the seal');
+  const envBox = presentEl('div', 'present-open__envelope');
+  envBox.append(envelope, presentEl('p', 'present-open__hint', 'break the seal'));
+  const letter = letterEl(gift);
+  letter.classList.add('present-open__letter');
+  const after = $('presentOpenAfter');
+
+  function reset() {
+    run++;
+    envBox.remove();
+    letter.remove();
+    stage.replaceChildren(book, wrapped);
+    [book, wrapped, envBox, letter, ...wrapped.children].forEach(el => { el.getAnimations().forEach(a => a.cancel()); el.style.cssText = ''; });
+    cover.getAnimations().forEach(a => a.cancel());       // (its colour lives in its style: keep it)
+    cover.classList.remove('is-lifted');
+    envelope.className = 'present-envelope';
+    envelope.querySelector('.present-envelope__slot').replaceChildren();
+    waxButton.disabled = false;
+    waxButton.classList.remove('is-cracked');
+    after.hidden = true;
+  }
+  function unwrap() {
+    ripSound();
+    const [l, r, ...rest] = wrapped.children;
+    l.style.clipPath = tornClip('right', 10, 7);
+    r.style.clipPath = tornClip('left', 10, 7);
+    const fly = (el, x, deg) => el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${x}%, 18%) rotate(${deg}deg)`, opacity: 0 }],
+      { duration: reduceMotion ? 250 : 650, easing: 'cubic-bezier(0.3, 0, 0.6, 1)', fill: 'forwards' });
+    if (reduceMotion) wrapped.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+    else {
+      fly(l, -70, -14);
+      fly(r, 70, 14);
+      rest.forEach(el => el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(40%)' }], { duration: 400, easing: 'ease-in', fill: 'forwards' }));
+    }
+    later(reduceMotion ? 300 : 520, () => {
+      wrapped.style.visibility = 'hidden';
+      if (!reduceMotion) {
+        cover.animate([{ transform: 'none' }, { transform: 'translateY(-8px)' }], { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+        cover.classList.add('is-lifted');
+        [...sparkles.children].forEach((s, i) => s.animate([
+          { opacity: 0, transform: 'scale(0.3)' }, { opacity: 1, transform: 'scale(1)', offset: 0.4 }, { opacity: 0, transform: 'scale(0.6) translateY(-10px)' },
+        ], { duration: 900, delay: 80 + i * 90, easing: 'ease-out', fill: 'backwards' }));
+        presentNoise(0.3, x => (1 - x) ** 2 * 0.5, 'highpass', 6000, 0.7, 0.05);
+      }
+      status.textContent = `${b.t}${b.a ? `, by ${b.a}` : ''}. And an envelope, sealed.`;
+    });
+    later(reduceMotion ? 400 : 1100, () => {
+      stage.after(envBox);
+      envBox.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
+        { duration: reduceMotion ? 200 : 450, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    });
+  }
+  function openLetter() {
+    if (waxButton.disabled) return;
+    waxButton.disabled = true;
+    crackSound();
+    waxButton.classList.add('is-cracked');
+    const inside = letterEl(gift);
+    inside.classList.add('is-mini');
+    envelope.querySelector('.present-envelope__slot').append(inside);
+    if (reduceMotion) {
+      envelope.classList.add('is-open');
+      envBox.replaceWith(letter);
+      letter.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+      return done();
+    }
+    envelope.classList.add('is-opening');
+    envelope.querySelector('.present-envelope__flap').animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(180deg)' }],
+      { duration: 450, delay: 150, easing: 'cubic-bezier(0.45, 0, 0.2, 1)', fill: 'both' })
+      .onfinish = () => envelope.classList.add('is-open');  // now behind the letter, which slides out
+    inside.animate([{ transform: 'translateY(4%) scaleY(0.34)' }, { transform: 'translateY(-70%) scaleY(0.34)' }],
+      { duration: 500, delay: 550, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+    later(1150, () => {
+      envBox.replaceWith(letter);
+      // it unfolds from the top, a third at a time
+      letter.animate([
+        { transform: 'scaleY(0.34)', opacity: 0.6 },
+        { transform: 'scaleY(0.67)', opacity: 1, offset: 0.45 },
+        { transform: 'scaleY(1)', opacity: 1 },
+      ], { duration: 650, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
+      presentNoise(0.18, x => Math.sin(Math.PI * x) * 0.7, 'bandpass', 2400, 1.4, 0.08);
+      done();
+    });
+  }
+  function done() {
+    opened = true;
+    after.hidden = false;
+    status.textContent = `A letter${gift.from ? ` from ${gift.from}` : ''}.`;
+  }
+  waxButton.addEventListener('click', openLetter);
+
+  function openCard() {
+    from = document.activeElement;
+    card.hidden = false;
+    spot.setAttribute('aria-expanded', 'true');
+    reset();
+    if (opened) {                                       // already unwrapped: as it was left
+      wrapped.style.visibility = 'hidden';
+      cover.classList.add('is-lifted');
+      stage.after(letter);
+      after.hidden = false;
+    } else later(reduceMotion ? 150 : 650, unwrap);
+    $('presentOpenTitle').focus({ preventScroll: true });
+  }
+  function closeCard() {
+    if (card.hidden) return;
+    run++;
+    card.hidden = true;
+    spot.setAttribute('aria-expanded', 'false');
+    if (card.contains(document.activeElement) || document.activeElement === document.body) (from && from.isConnected ? from : spot).focus({ preventScroll: true });
+  }
+  presentView.open = openCard;
+  spot.addEventListener('click', e => { e.stopPropagation(); openCard(); });
+  banner.addEventListener('click', openCard);
+  $('presentOpenClose').addEventListener('click', closeCard);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+
+  $('presentBackOne').addEventListener('click', () => {
+    closeCard();
+    openPresentCard({ to: gift.from });
+  });
+  $('presentExplore').addEventListener('click', () => {
+    closeCard();
+    dropParam();
+    presentView.gift = null;
+    presentView.open = null;
+    document.body.classList.remove('is-present-view');
+    refreshOrnaments();                                 // their own tree again
+    spot.remove();
+    banner.hidden = true;
+    $('presentTab').focus({ preventScroll: true });
+  });
+}
+
 /* ---------- 11. Start ---------- */
 
 const { day: currentDay, isPreview } = getCurrentDay();
+if (presentView.pending) document.documentElement.classList.add('is-present-loading');   // no flash of the visitor's own tree
 
 // Light every lamp; keep the two sconces' lights so their switches can reach them
 const sconceLights = {};
@@ -7643,6 +8347,8 @@ setupPhone(currentDay);            // the telephone: not ringing yet (day 12+)
 setupNowShowing(currentDay);       // now showing: guess the book behind the film (day 12+)
 setupLightsOut(currentDay);        // lights out: a flashlight escape room (day 13+)
 setupCracker(currentDay);          // a Christmas cracker to pull (day 14+)
+setupPresentSender(currentDay);    // send a gift: a book and a letter, by link (day 15+)
+setupPresentReceiver(currentDay);  // …and opening one (?gift=…, any day)
 setupSoundToggle();
 buildCalendar(currentDay);
 setupNote(currentDay);

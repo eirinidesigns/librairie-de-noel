@@ -6,9 +6,18 @@
   <title>Librairie de Noël · A Christmas countdown</title>
   <meta name="description" content="A little Parisian bookshop at night. From 5 to 25 December, one new thing finds its way inside every evening.">
   <meta name="theme-color" content="#1a1220">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://librairiedenoel.netlify.app/">
   <meta property="og:title" content="Librairie de Noël">
-  <meta property="og:description" content="A Christmas countdown in a Parisian bookshop at night, 5–25 December.">
-  <meta property="og:image" content="assets/room-full.webp?v=21">
+  <meta property="og:description" content="A little bookshop in Paris at night. Someone may have left you a gift under the tree 🎁">
+  <!-- Link previews (WhatsApp, iMessage…) need an absolute JPEG/PNG url, 1200×630 -->
+  <meta property="og:image" content="https://librairiedenoel.netlify.app/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Librairie de Noël">
+  <meta name="twitter:description" content="A little bookshop in Paris at night. Someone may have left you a gift under the tree 🎁">
+  <meta name="twitter:image" content="https://librairiedenoel.netlify.app/assets/og-image.jpg">
 
   <!-- A tiny star as the favicon, written inline so there is no extra file -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23f4ead8' d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E">
@@ -23,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=57">
-  <script src="script.js?v=61" defer></script>
+  <link rel="stylesheet" href="style.css?v=64">
+  <script src="script.js?v=66" defer></script>
 </head>
 <body>
 
@@ -98,6 +107,9 @@
   <canvas class="dark" id="dark" tabindex="0" role="application" aria-label="The shop in the dark. Move the flashlight with the mouse, a finger or the arrow keys." hidden></canvas>
 
   <!-- ============ INTERFACE ============ -->
+  <!-- Opened from a gift link (?gift=…): who left something under the tree -->
+  <button class="present-banner" id="presentBanner" type="button" aria-haspopup="dialog" hidden><span id="presentBannerText"></span></button>
+
   <header class="hud hud--top">
     <h1 class="brand">Librairie de Noël</h1>
     <div class="hud__right">
@@ -155,6 +167,10 @@
     <!-- From day 11: a little till receipt strip under the note tab, opens the reading receipt -->
     <button class="receipt-tab" id="receiptTab" type="button" aria-haspopup="dialog" aria-expanded="false" hidden>
       <span class="receipt-tab__paper">your receipt<span class="receipt-tab__bars" aria-hidden="true"></span></span>
+    </button>
+    <!-- From day 15: a kraft gift tag, opens "send a gift" (a book and a letter, by link) -->
+    <button class="present-tab" id="presentTab" type="button" aria-haspopup="dialog" aria-expanded="false" hidden>
+      <span class="present-tab__paper">send a gift 🎁</span>
     </button>
   </footer>
 
@@ -544,6 +560,84 @@
       </div>
     </div>
     <p class="visually-hidden" id="crackerStatus" role="status"></p>
+  </aside>
+
+  <!-- ============ SEND A GIFT (day 15+) ============
+       A book, its wrapping, a letter and a seal, then a link that carries it all. Filled in by script.js (10u). -->
+  <aside class="note receipt-card present-card" id="presentCard" role="dialog" aria-labelledby="presentStepTitle" tabindex="-1" hidden>
+    <button class="note__close" id="presentClose" type="button" aria-label="Close">✕</button>
+    <div class="receipt-card__progress" aria-hidden="true"><span id="presentProgress"></span></div>
+    <p class="receipt-card__count" id="presentCount">1 of 5</p>
+    <h2 class="note__title receipt-card__q" id="presentStepTitle" tabindex="-1">Choose a book</h2>
+
+    <section class="present-step" data-step="book">
+      <div class="present-books" id="presentBooks" role="group" aria-label="Books"></div>
+      <div class="present-custom" id="presentCustom" hidden>
+        <label class="present-field"><span class="present-field__label">title</span>
+          <input class="receipt-card__input" id="presentTitle" type="text" maxlength="40" autocomplete="off" placeholder="the book’s title"></label>
+        <label class="present-field"><span class="present-field__label">author</span>
+          <input class="receipt-card__input" id="presentAuthor" type="text" maxlength="40" autocomplete="off" placeholder="who wrote it"></label>
+        <div class="present-swatches" id="presentColours" role="group" aria-label="Cover colour"></div>
+      </div>
+    </section>
+
+    <section class="present-step" data-step="wrap" hidden>
+      <div class="present-wrap-scene" id="presentWrapScene" aria-hidden="true"></div>
+      <div class="receipt-card__chips present-chips" id="presentWraps" role="group" aria-label="Wrapping"></div>
+    </section>
+
+    <section class="present-step" data-step="letter" hidden>
+      <div class="present-letter present-letter--write" id="presentLetter" data-paper="cream">
+        <p class="present-letter__dear"><label for="presentTo">Dear</label>
+          <input class="present-letter__input" id="presentTo" type="text" maxlength="20" autocomplete="off" placeholder="their name">,</p>
+        <label class="visually-hidden" for="presentMsg">Your letter</label>
+        <textarea class="present-letter__msg present-letter__area" id="presentMsg" maxlength="400" rows="4" placeholder="write a few lines…" aria-describedby="presentCounter"></textarea>
+        <p class="present-letter__love">love,</p>
+        <p class="present-letter__from"><label class="visually-hidden" for="presentFrom">From</label>
+          <input class="present-letter__input" id="presentFrom" type="text" maxlength="20" autocomplete="off" placeholder="your name"></p>
+        <span class="present-letter__seal" id="presentSealDot" data-seal="bordeaux" aria-hidden="true"></span>
+      </div>
+      <p class="present-counter" id="presentCounter">0 / 400</p>
+      <p class="present-field__label" id="presentPaperLabel">paper</p>
+      <div class="receipt-card__chips present-chips" id="presentPapers" role="group" aria-labelledby="presentPaperLabel"></div>
+      <p class="present-field__label" id="presentSealLabel">seal</p>
+      <div class="receipt-card__chips present-chips" id="presentSeals" role="group" aria-labelledby="presentSealLabel"></div>
+    </section>
+
+    <section class="present-step" data-step="seal" hidden>
+      <div class="present-sealing" id="presentSealing" aria-hidden="true"></div>
+    </section>
+
+    <section class="present-step" data-step="send" hidden>
+      <p class="present-send__lead">It’s wrapped and waiting. Send them this link:</p>
+      <label class="visually-hidden" for="presentLink">Your gift’s link</label>
+      <input class="present-link" id="presentLink" type="text" readonly>
+      <div class="show-card__actions">
+        <button class="receipt-card__save" id="presentShare" type="button">share</button>
+        <button class="receipt-card__again" id="presentCopy" type="button">copy link</button>
+      </div>
+      <p class="present-send__fine">anyone with the link can open it.</p>
+    </section>
+
+    <div class="receipt-card__nav">
+      <button class="receipt-card__back" id="presentBack" type="button">back</button>
+      <button class="receipt-card__next" id="presentNext" type="button">next</button>
+    </div>
+    <p class="visually-hidden" id="presentStatus" role="status"></p>
+  </aside>
+
+  <!-- Opening a gift: the paper tears, the book, then the sealed letter -->
+  <aside class="note receipt-card present-open" id="presentOpen" role="dialog" aria-labelledby="presentOpenTitle" tabindex="-1" hidden>
+    <button class="note__close" id="presentOpenClose" type="button" aria-label="Close">✕</button>
+    <h2 class="visually-hidden" id="presentOpenTitle" tabindex="-1">A gift under the tree</h2>
+    <div class="present-open__stage" id="presentOpenStage"></div>
+    <div class="present-open__after" id="presentOpenAfter" hidden>
+      <div class="show-card__actions">
+        <button class="receipt-card__save" id="presentBackOne" type="button">send one back 🎁</button>
+        <button class="receipt-card__again" id="presentExplore" type="button">explore the bookshop</button>
+      </div>
+    </div>
+    <p class="visually-hidden" id="presentOpenStatus" role="status"></p>
   </aside>
 
   <!-- Says "Postcard saved" to screen readers after the stamp is used -->

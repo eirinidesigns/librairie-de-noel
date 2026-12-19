@@ -107,6 +107,17 @@
   --crown-blush: #d8a7a0;
   --crown-cream: #efe4cf;
   --cracker-inside: #f6efe2;             /* the paper inside a torn cracker */
+  /* Send a gift (day 15): the Éditions covers, the wrapping papers, the letter and its envelope */
+  --cover-1: #7a2e3a;  --cover-2: #2e3f5c;  --cover-3: #1f3a2e;  --cover-4: #4a3b52;
+  --cover-5: #b5835a;  --cover-6: #6c8a4f;  --cover-7: #3d5a3a;  --cover-8: #5a6b7a;
+  --cover-9: #4b4f5c;  --cover-10: #2b2230; --cover-11: #8b2c3a; --cover-12: #7f9c8a;
+  --wrap-kraft: #b08a5e;                 /* like the parcels under the tree */
+  --twine: #ecdcb6;
+  --wrap-fir: #26443a;
+  --ribbon-red: #a8323c;
+  --paper-blush: #f2ddd6;
+  --envelope: #ece1c9;
+  --envelope-inside: #c9b690;
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -1596,7 +1607,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
   grid-template-areas:
     "above above"
     "pad   tab"
-    "pad   receipt";
+    "pad   receipt"
+    "pad   gift";
   align-items: start;
   column-gap: 14px;
   row-gap: 4px;
@@ -3500,4 +3512,549 @@ body.is-lights-out .note:not(.escape-card) { visibility: hidden; }
   #layer-cracker.is-hover { translate: none; }
   .cracker-toy.is-springing .cracker-toy__half,
   .cracker-toy.is-open .cracker-toy__half { transition: opacity 0.2s; }
+}
+
+
+/* ---------- Send a gift (day 15+) ----------
+   The tab is a kraft gift tag under the receipt strip. The card borrows the receipt card's
+   paper, progress line, chips and buttons; the covers, the parcel, the envelope and the
+   letter are drawn here in CSS (script.js 10u builds them). */
+.present-tab {
+  grid-area: gift;
+  position: relative;
+  justify-self: start;
+  margin-top: 10px;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  rotate: 1.5deg;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 8px var(--paper-shadow));
+  transition: translate 0.25s var(--ease);
+}
+.present-tab[hidden] { display: none; }
+.present-tab:hover { translate: 0 -3px; }
+.present-tab:active { translate: 0 0; }
+.present-tab:focus-visible { outline: 1px solid var(--cream); outline-offset: 4px; }
+.present-tab__paper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 14px 6px 24px;
+  background: var(--wrap-kraft);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);   /* a gift tag, pointing left */
+}
+/* its eyelet */
+.present-tab__paper::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--plum);
+  box-shadow: 0 0 0 1.5px var(--twine);
+}
+.present-tab.is-cued { animation: present-tab-in 0.9s var(--ease) 0.25s backwards; }
+@keyframes present-tab-in {
+  0%   { translate: -6px 0; rotate: -4deg; opacity: 0; }
+  40%  { opacity: 1; }
+  70%  { rotate: 3deg; }
+  100% { translate: 0 0; rotate: 1.5deg; }
+}
+
+/* Who left something: a strip of paper under the header */
+.present-banner {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  top: calc(var(--edge-top) + var(--brand-size) + 48px);
+  translate: -50% 0;
+  max-width: calc(100vw - 32px);
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  text-align: center;
+  rotate: -1deg;
+  cursor: pointer;
+  box-shadow: 0 1px 1px var(--paper-shadow), 0 10px 20px -8px var(--paper-shadow);
+  animation: fade-in 0.6s var(--ease) 0.8s backwards;
+}
+.present-banner[hidden] { display: none; }
+.present-banner:hover { translate: -50% -2px; }
+.present-banner:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 4px; }
+/* wider screens: on the right, under the sound switch (the calendar has the left, the parcel the bottom) */
+@media (min-width: 768px) {
+  .present-banner { left: auto; right: max(var(--edge), env(safe-area-inset-right)); translate: none; max-width: min(380px, calc(100vw - 320px)); }
+  .present-banner:hover { translate: 0 -2px; }
+}
+
+/* --- A book cover in the house style --- */
+.present-cover {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 2 / 3;
+  background: var(--cover);
+  color: var(--cream);
+  box-shadow:
+    inset 5px 0 0 -2px rgb(0 0 0 / 0.18),       /* the spine's hinge */
+    0 1px 1px var(--paper-shadow),
+    0 8px 14px -8px var(--paper-shadow);
+}
+.present-cover.is-light { color: var(--ink); }
+.present-cover__frame {
+  position: absolute;
+  inset: 6%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16cqi 7cqi 6cqi;
+  border: 1px solid var(--crown-gold);
+  text-align: center;
+}
+.present-cover__title {
+  font-family: var(--font-sign);
+  font-size: 13cqi;
+  line-height: 1.08;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.present-cover__orn { margin-top: 5cqi; font-size: 11cqi; line-height: 1; opacity: 0.75; }
+.present-cover__author {
+  margin-top: 4cqi;
+  font-family: var(--font-serif);
+  font-variant: all-small-caps;
+  font-size: 10cqi;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-wrap: balance;
+}
+.present-cover__imprint {
+  margin-top: auto;
+  font-family: var(--font-serif);
+  font-size: 4.4cqi;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+/* --- The card --- */
+.note.present-card { width: min(520px, calc(100vw - 24px)); }
+.present-step { margin-top: 14px; }
+/* back / next stay in reach while the books or a long letter scroll */
+.present-card .receipt-card__nav {
+  position: sticky;
+  bottom: -20px;
+  z-index: 2;
+  margin-inline: -24px;
+  padding: 12px 24px 14px;
+  background: var(--paper);
+}
+.present-step[hidden] { display: none; }
+.present-books {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 14px 10px;
+}
+.present-book {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: translate 0.2s var(--ease);
+}
+.present-book:hover { translate: 0 -3px; }
+.present-book[aria-pressed="true"] { translate: 0 -4px; outline: 1.5px solid var(--ink); outline-offset: 3px; }
+.present-book:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; }
+.present-book__blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 2 / 3;
+  padding: 8px;
+  border: 1px dashed var(--ink-70);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  color: var(--ink-70);
+}
+.present-custom { margin-top: 16px; display: grid; gap: 6px; }
+.present-custom[hidden] { display: none; }
+.present-field { display: block; }
+.present-field__label { display: block; margin-top: 10px; font-style: italic; font-size: 0.9375rem; color: var(--ink-70); }
+.present-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.present-swatch {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+}
+.present-swatch[aria-pressed="true"] { outline: 1.5px solid var(--ink); outline-offset: 3px; }
+.present-swatch:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; }
+.present-chips { margin-top: 8px; }
+.present-wrap-scene { width: 52%; margin: 26px auto 18px; }
+
+/* --- The parcel --- */
+.present-parcel {
+  --wrap: var(--wrap-kraft);
+  --ribbon: var(--twine);
+  --ribbon-w: 4cqi;
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 1 / 0.95;
+}
+.present-parcel[data-wrap="bordeaux"] { --wrap: var(--crown-bordeaux); --ribbon: var(--crown-gold); --ribbon-w: 11cqi; }
+.present-parcel[data-wrap="fir"] { --wrap: var(--wrap-fir); --ribbon: var(--ribbon-red); --ribbon-w: 11cqi; }
+.present-parcel > * { position: absolute; }
+.present-parcel__paper {
+  top: 20%;
+  bottom: 0;
+  width: 50.5%;
+  background: var(--wrap);
+  box-shadow: inset 0 -6cqi 0 -3cqi rgb(0 0 0 / 0.12);
+}
+.present-parcel__paper--l { left: 0; box-shadow: inset 0 -6cqi 0 -3cqi rgb(0 0 0 / 0.12), inset 2cqi 0 0 rgb(255 255 255 / 0.06); }
+.present-parcel__paper--r { right: 0; box-shadow: inset 0 -6cqi 0 -3cqi rgb(0 0 0 / 0.12), inset -3cqi 0 0 rgb(0 0 0 / 0.1); }
+/* the lid: a darker band along the top of the paper */
+.present-parcel__paper::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 18%;
+  border-bottom: 1px solid rgb(0 0 0 / 0.18);
+  background: rgb(255 255 255 / 0.05);
+}
+.present-parcel__ribbon { background: var(--ribbon); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12); }
+.present-parcel__ribbon--v { left: 50%; top: 20%; bottom: 0; width: var(--ribbon-w); translate: -50% 0; }
+.present-parcel__ribbon--h { left: 0; right: 0; top: 54%; height: var(--ribbon-w); translate: 0 -50%; }
+.present-parcel__bow { left: 50%; top: 4%; width: 46%; height: 22%; translate: -50% 0; }
+.present-parcel__bow i {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  border: calc(var(--ribbon-w) * 0.45 + 1px) solid var(--ribbon);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+}
+.present-parcel__bow i:first-child { left: 2%; rotate: -18deg; }
+.present-parcel__bow i:nth-child(2) { right: 2%; rotate: 18deg; }
+.present-parcel__bow b {
+  position: absolute;
+  left: 50%;
+  bottom: -14%;
+  width: calc(var(--ribbon-w) * 2 + 4cqi);
+  height: 46%;
+  translate: -50% 0;
+  border-radius: 30%;
+  background: var(--ribbon);
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.15);
+}
+/* the tag hangs off the bow, on a thread */
+.present-tag {
+  left: 60%;
+  top: 30%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+  max-width: 96cqi;
+  padding: 3cqi 6cqi 3cqi 9cqi;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: max(9px, 11cqi);
+  line-height: 1.1;
+  white-space: nowrap;
+  rotate: 9deg;
+  transform-origin: 0 50%;
+  clip-path: polygon(6cqi 0, 100% 0, 100% 100%, 6cqi 100%, 0 50%);
+  filter: drop-shadow(0 1px 1px var(--paper-shadow));
+}
+.present-tag__for { opacity: 0.7; }
+.present-tag__name { overflow: hidden; text-overflow: ellipsis; }
+.present-parcel[data-wrap="kraft"] .present-tag { background: var(--receipt-paper); }
+
+/* --- The envelope (its flap turns in 3D) --- */
+.present-envelope {
+  --seal: var(--crown-bordeaux);
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 3 / 2;
+  perspective: 700px;
+}
+.present-envelope[data-seal="gold"] { --seal: var(--crown-gold); }
+.present-envelope[data-seal="green"] { --seal: var(--crown-emerald); }
+.present-envelope > * { position: absolute; }
+.present-envelope__back { inset: 0; background: var(--envelope-inside); box-shadow: 0 1px 1px var(--paper-shadow), 0 10px 18px -10px var(--paper-shadow); }
+.present-envelope__slot { inset: 0 5%; z-index: 1; }
+.present-envelope__front {
+  inset: 0;
+  z-index: 2;
+  background: var(--envelope);
+  clip-path: polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%);
+}
+.present-envelope__flap {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 58%;
+  z-index: 3;
+  background: color-mix(in srgb, var(--envelope) 88%, var(--ink));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: 50% 0;
+  backface-visibility: visible;
+}
+.present-envelope.is-open .present-envelope__flap { z-index: 0; transform: rotateX(180deg); }
+.present-envelope.is-tucked { opacity: 0; }
+.present-seal {
+  left: 50%;
+  top: 56%;
+  z-index: 4;
+  width: 22cqi;
+  min-width: 44px;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: color-mix(in srgb, var(--seal) 70%, var(--ink));
+}
+.present-seal__half {
+  position: absolute;
+  inset: 0;
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;   /* wax is never quite round */
+  background: var(--seal);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--seal) 80%, var(--ink)), 0 2px 3px rgb(0 0 0 / 0.25);
+  transition: translate 0.4s var(--ease), rotate 0.4s var(--ease), opacity 0.4s var(--ease) 0.2s;
+}
+.present-seal__half--l { clip-path: polygon(0 0, 54% 0, 44% 38%, 56% 62%, 46% 100%, 0 100%); }
+.present-seal__half--r { clip-path: polygon(54% 0, 100% 0, 100% 100%, 46% 100%, 56% 62%, 44% 38%); }
+.present-seal__mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-sign);
+  font-weight: 400;
+  font-size: 11cqi;
+  line-height: 1;
+  transition: opacity 0.2s var(--ease);
+}
+.present-envelope.is-open .present-seal,
+.present-envelope.is-sealing .present-seal { opacity: 0; }
+.present-seal.is-cracked .present-seal__half--l { translate: -30% 30%; rotate: -24deg; opacity: 0; }
+.present-seal.is-cracked .present-seal__half--r { translate: 30% 40%; rotate: 20deg; opacity: 0; }
+.present-seal.is-cracked .present-seal__mark { opacity: 0; }
+button.present-seal { cursor: pointer; }
+button.present-seal:not(:disabled):hover { scale: 1.05; }
+button.present-seal:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 4px; border-radius: 50%; }
+
+/* --- The letter --- */
+.present-letter {
+  position: relative;
+  padding: 22px 24px 20px;
+  background: var(--receipt-paper);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  line-height: 1.45;
+  box-shadow: 0 1px 1px var(--paper-shadow), 0 12px 22px -12px var(--paper-shadow);
+}
+.present-letter[data-paper="aged"] { background: var(--letter-paper); }
+.present-letter[data-paper="blush"] { background: var(--paper-blush); }
+.present-letter p { margin: 0; }
+.present-letter__msg { margin-top: 10px !important; font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
+.present-letter__love { margin-top: 14px !important; }
+.present-letter__from { overflow-wrap: anywhere; }
+/* inside the envelope: the same letter, small, the size of the pocket */
+.present-letter.is-mini {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4%;
+  height: 92%;
+  padding: 7% 8%;
+  overflow: hidden;
+  font-size: 5cqi;
+  transform-origin: 50% 0;
+  transform: translateY(4%) scaleY(0.34);
+}
+.present-envelope.is-open .present-letter.is-mini { transform: translateY(-62%); }
+/* writing straight onto it */
+.present-letter--write { margin-top: 4px; }
+.present-letter__input,
+.present-letter__area {
+  min-height: 40px;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px dotted var(--ink-70);
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+.present-letter__input { width: 11ch; }
+.present-letter__from .present-letter__input { width: 100%; }
+.present-letter__area {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  resize: none;
+  overflow: hidden;
+  font-style: italic;
+}
+.present-letter__input::placeholder,
+.present-letter__area::placeholder { color: var(--ink-70); }
+.present-letter__input:focus-visible,
+.present-letter__area:focus-visible { outline: none; border-bottom: 1px solid var(--ink); }
+.present-letter__seal {
+  --seal: var(--crown-bordeaux);
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  width: 30px;
+  height: 30px;
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  background: var(--seal);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--seal) 80%, var(--ink));
+}
+.present-letter__seal[data-seal="gold"] { --seal: var(--crown-gold); }
+.present-letter__seal[data-seal="green"] { --seal: var(--crown-emerald); }
+.present-counter { margin: 6px 0 0; text-align: right; font-size: 0.875rem; font-style: italic; color: var(--ink-70); }
+
+/* --- Sealing --- */
+.present-sealing { position: relative; height: 330px; margin-top: 8px; }
+.present-sealing > .present-parcel { position: absolute; left: 50%; top: 0; width: 46%; translate: -50% 0; }
+.present-sealing .present-envelope.is-tucked { left: 36%; top: 30%; width: 50%; rotate: -8deg; }
+.present-sealing__done { position: absolute; left: 0; right: 0; bottom: 22%; margin: 0; text-align: center; font-style: italic; font-size: 1.0625rem; color: var(--ink-70); }
+.present-sealing__envelope { position: absolute; left: 50%; bottom: 0; width: 62%; margin-left: -31%; transform-origin: 50% 50%; }
+
+/* --- Sending --- */
+.present-send__lead { margin: 0; font-size: 1.125rem; }
+.present-link {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--ink-30);
+  background: var(--receipt-paper);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+.present-link:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.present-send__fine { margin: 10px 0 0; font-style: italic; font-size: 0.9375rem; color: var(--ink-70); }
+
+/* --- In the room: the parcel, glowing in front of the presents --- */
+.present-spot {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: translate 0.25s var(--ease);
+}
+.present-spot:hover { translate: 0 -3px; }
+.present-spot:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 6px; }
+.present-spot__glow {
+  position: absolute;
+  inset: -45% -55%;
+  background: radial-gradient(closest-side, var(--lamp-mid), transparent);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: present-glow 2.6s ease-in-out infinite;
+}
+.present-spot .present-parcel { filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.45)); }
+@keyframes present-glow {
+  0%, 100% { opacity: 0.4; scale: 0.94; }
+  50%      { opacity: 0.75; scale: 1.04; }
+}
+/* the sender's tree is waiting: the visitor's own ornaments don't flash first */
+.is-present-loading .ornaments { visibility: hidden; }
+body.is-present-view .ornament { pointer-events: none; }
+body.is-lights-out .present-banner,
+body.is-lights-out .present-spot { visibility: hidden; }
+
+/* --- Opening one --- */
+.note.present-open { width: min(420px, calc(100vw - 24px)); }
+.present-open__stage { position: relative; width: 46%; margin: 64px auto 6px; }
+.present-open__book { position: relative; }
+.present-open__book .present-cover { transition: box-shadow 0.5s var(--ease); }
+.present-open__book .present-cover.is-lifted {
+  box-shadow: inset 5px 0 0 -2px rgb(0 0 0 / 0.18), 0 2px 2px var(--paper-shadow), 0 18px 26px -10px var(--paper-shadow);
+}
+.present-open__sparkles { position: absolute; inset: -12%; pointer-events: none; }
+.present-open__sparkles i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: var(--crown-gold);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  opacity: 0;
+}
+.present-open__sparkles i:nth-child(1) { left: 0; top: 6%; }
+.present-open__sparkles i:nth-child(2) { right: 0; top: 0; width: 10px; height: 10px; }
+.present-open__sparkles i:nth-child(3) { right: -4%; top: 46%; }
+.present-open__sparkles i:nth-child(4) { left: -6%; bottom: 20%; width: 10px; height: 10px; }
+.present-open__sparkles i:nth-child(5) { left: 46%; top: -6%; width: 9px; height: 9px; }
+.present-parcel.is-big { position: absolute; inset: -32% -14% -4%; aspect-ratio: auto; }   /* the paper starts above the book */
+.present-open__envelope { width: 76%; margin: 22px auto 0; text-align: center; }
+.present-open__hint { margin: 10px 0 0; font-style: italic; font-size: 0.9375rem; color: var(--ink-70); }
+.present-open__letter { margin-top: 22px; transform-origin: 50% 0; }
+.present-open__after[hidden] { display: none; }
+.present-open__after .show-card__actions { margin-top: 18px; }
+
+@media (max-width: 899px) {
+  .note.present-card,
+  .note.present-open {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    translate: -50% 0;
+    max-height: calc(100svh - 72px - env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 639px) {
+  /* the tag sits right of the receipt strip, above the pad (clear of the badge) */
+  .present-tab {
+    position: absolute;
+    left: var(--receipt-w, 128px);
+    bottom: calc(100% + 6px);
+    margin: 0;
+  }
+  .present-tab__paper { min-height: 40px; font-size: 1rem; }
+  .present-books { grid-template-columns: repeat(4, 1fr); gap: 12px 8px; }
+  .present-sealing { height: 280px; }
+  .present-letter { padding: 18px 18px 16px; font-size: 1.0625rem; }
+  .present-card .receipt-card__nav { bottom: -18px; margin-inline: -18px; padding-inline: 18px; }
+  .present-open__stage { width: 36%; margin-top: 48px; }
+  .present-open__letter { margin-top: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .present-spot__glow { animation: none; }
+  .present-seal__half { transition: opacity 0.2s; }
+  .present-tab.is-cued { animation: none; }
 }
