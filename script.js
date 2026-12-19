@@ -6823,6 +6823,8 @@ function setupLightsOut(currentDay) {
 const CRACKER_LEFT = { x: 38.335, y: 77.990, w: 4.387, h: 4.172 };    // the two halves, % of the scene
 const CRACKER_RIGHT = { x: 42.352, y: 77.225, w: 3.824, h: 3.894 };
 const CRACKER_ALPHA = 0.3;
+// The close-up (card and story): 1201 x 334, the left half 559 wide, the right 642, side by side
+const CRACKER_CLOSEUP_SPLIT = 559 / 1201;
 const CRACKER_SNAP = 0.35;                                // pulled this far apart (share of its width): bang
 const CRACKER_KEY = 'librairie-de-noel:cracker';
 const CROWN_COLOURS = ['bordeaux', 'gold', 'emerald', 'midnight', 'blush', 'cream'];
@@ -7023,9 +7025,9 @@ function paintCrackerStory(ground, res, halves, bg, k = 1) {
     o.drawImage(img, -w / 2, -h / 2, w, h);
     o.restore();
   };
-  const halfW = 440;
-  drawHalf(left, 352, halvesY, 24 * Math.PI / 180, halfW);
-  drawHalf(right, 728, halvesY + 6, -24 * Math.PI / 180, halfW * right.width / left.width);
+  const halfW = 420;                                    // the close-up's halves: the right one is the longer (642 vs 559)
+  drawHalf(left, 330, halvesY, 24 * Math.PI / 180, halfW);
+  drawHalf(right, 762, halvesY + 6, -24 * Math.PI / 180, halfW * right.width / left.width);
   noShadow();
 
   // 2. the crown, lying open below them
@@ -7207,19 +7209,7 @@ function setupCracker(currentDay) {
   const stage = $('crackerStage'), body = $('crackerToy');
   const halfL = $('crackerLeft'), halfR = $('crackerRight');
   const tip = $('crackerTip'), status = $('crackerStatus');
-  // the halves keep their offsets from the room: one box around both, each placed inside it
-  const box = {
-    x: CRACKER_LEFT.x, y: Math.min(CRACKER_LEFT.y, CRACKER_RIGHT.y),
-    r: CRACKER_RIGHT.x + CRACKER_RIGHT.w, b: Math.max(CRACKER_LEFT.y + CRACKER_LEFT.h, CRACKER_RIGHT.y + CRACKER_RIGHT.h),
-  };
-  const bw = box.r - box.x, bh = box.b - box.y;
-  body.style.aspectRatio = `${bw * SCENE.width} / ${bh * SCENE.height}`;
-  [[halfL, CRACKER_LEFT], [halfR, CRACKER_RIGHT]].forEach(([el, p]) => {
-    el.style.left = `${(p.x - box.x) / bw * 100}%`;
-    el.style.top = `${(p.y - box.y) / bh * 100}%`;
-    el.style.width = `${p.w / bw * 100}%`;
-    el.style.height = `${p.h / bh * 100}%`;
-  });
+  // the card shows the hi-res close-up: its two halves meet at CRACKER_CLOSEUP_SPLIT (style.css lays them out)
 
   let result = getCracker(currentDay), from = null;
   function open() {
@@ -7251,6 +7241,7 @@ function setupCracker(currentDay) {
   const pointers = new Map();
   let startSpread = 0;
   const width = () => body.getBoundingClientRect().width;
+  const restSpread = w => (w < 400 ? 0.035 : 0.14);        // phones: the close-up is 92% of the card, so the halves stay inside it
   function place(g, tremble = 0) {
     const ratio = g / width();
     const s = 1 + Math.min(ratio, CRACKER_SNAP) * 0.14;       // a slight stretch
@@ -7360,7 +7351,7 @@ function setupCracker(currentDay) {
     halfR.style.clipPath = tornClip('left');
     body.classList.remove('is-springing');
     body.classList.add('is-open');
-    const apart = w * 0.14;                               // the same resting spread however hard it was pulled
+    const apart = w * restSpread(w);                      // the same resting spread however hard it was pulled
     halfL.style.transform = `translate(${-apart}px, 4px) rotate(-12deg)`;
     halfR.style.transform = `translate(${apart}px, 4px) rotate(12deg)`;
   }
@@ -7374,7 +7365,7 @@ function setupCracker(currentDay) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     confettiCanvas.width = Math.round(r.width * dpr);
     confettiCanvas.height = Math.round(r.height * dpr);
-    const ox = b.left - r.left + b.width * ((CRACKER_RIGHT.x - box.x) / bw), oy = b.top - r.top + b.height / 2;
+    const ox = b.left - r.left + b.width * CRACKER_CLOSEUP_SPLIT, oy = b.top - r.top + b.height / 2;
     const colours = ['--crown-bordeaux', '--crown-gold', '--crown-cream', '--crown-emerald'].map(token);
     const bits = Array.from({ length: 70 }, (_, i) => {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.3;
@@ -7455,8 +7446,8 @@ function setupCracker(currentDay) {
       halfR.style.clipPath = tornClip('left');
       body.classList.add('is-open');
       const w = width() || 240;
-      halfL.style.transform = `translate(${-w * 0.14}px, 4px) rotate(-12deg)`;
-      halfR.style.transform = `translate(${w * 0.14}px, 4px) rotate(12deg)`;
+      halfL.style.transform = `translate(${-w * restSpread(w)}px, 4px) rotate(-12deg)`;
+      halfR.style.transform = `translate(${w * restSpread(w)}px, 4px) rotate(12deg)`;
       banged = true;
     }
     const items = buildItems();

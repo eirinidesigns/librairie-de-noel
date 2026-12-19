@@ -3408,16 +3408,34 @@ body.is-lights-out .note:not(.escape-card) { visibility: hidden; }
 }
 .cracker-stage:active { cursor: grabbing; }
 .cracker-stage:focus-visible { outline: 1.5px solid var(--ink); outline-offset: -4px; }
-.cracker-toy { position: relative; width: 70%; }
+/* The close-up cracker: never wider than half its pixels (1201 / 2), so it stays crisp on retina */
+.cracker-toy { position: relative; width: min(560px, 80%); aspect-ratio: 1201 / 334; }
+/* it has no shadow of its own: a soft blurred ellipse under it */
+.cracker-toy::before {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -7%;
+  height: 14%;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.25;
+  filter: blur(8px);
+  transition: opacity 0.3s var(--ease);
+}
+.cracker-toy.is-open::before { opacity: 0; }   /* pulled in two: no single shadow left in the gap */
 .cracker-toy__half {
   position: absolute;
+  top: 0;
+  height: 100%;
   display: block;
   pointer-events: none;
-  filter: drop-shadow(0 6px 6px var(--paper-shadow));
 }
 .cracker-toy__half img { display: block; width: 100%; height: 100%; -webkit-user-drag: none; }
-.cracker-toy__half--left { transform-origin: 100% 50%; }
-.cracker-toy__half--right { transform-origin: 0 50%; }
+/* they join exactly: the left ends at 559 / 1201, where the gold band begins */
+.cracker-toy__half--left { left: 0; width: 46.545%; transform-origin: 100% 50%; }
+.cracker-toy__half--right { left: 46.545%; width: 53.455%; transform-origin: 0 50%; }
 /* the paper inside, showing at the torn end once it has gone bang */
 .cracker-toy__inside {
   position: absolute;
@@ -3440,7 +3458,7 @@ body.is-lights-out .note:not(.escape-card) { visibility: hidden; }
   pointer-events: none;
 }
 .cracker-card__tip { margin: 4px 0 0; font-style: italic; color: var(--ink-70); }
-.cracker-card__result .cracker-stage { cursor: default; margin-top: 8px; padding: 14px 0 10px; }
+.cracker-card__result .cracker-stage { cursor: default; margin-top: 8px; padding: 14px 0 34px; }   /* room for the tilted halves above the crown */
 
 /* What fell out: the crown and the joke side by side, the fortune below (the hero) */
 .cracker-items {
@@ -3495,6 +3513,10 @@ body.is-lights-out .note:not(.escape-card) { visibility: hidden; }
 .cracker-card__tomorrow[hidden] { display: none; }
 .cracker-card__result .show-card__actions { margin-top: 14px; }
 
+/* wide enough on desktop for the close-up to be pulled apart inside the card */
+@media (min-width: 900px) {
+  .note.cracker-card { width: min(680px, calc(100vw - 48px)); }
+}
 @media (max-width: 899px) {
   .note.cracker-card {
     top: auto;
@@ -3505,6 +3527,7 @@ body.is-lights-out .note:not(.escape-card) { visibility: hidden; }
 }
 @media (max-width: 639px) {
   .cracker-fortune__text { font-size: 1.25rem; }
+  .cracker-toy { width: min(560px, 92%); }
 }
 @media (prefers-reduced-motion: reduce) {
   #layer-cracker.is-hover { translate: none; }
