@@ -8366,6 +8366,87 @@ function setupPresentSender(currentDay) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 }
 
+/* --- The parcel invites a click: it drops onto the rug, then now and then wiggles as if
+   something inside wants out (a little hop, from its bottom centre). After the second wiggle
+   a handwritten "open me ♡" points at it. Hover/focus: the wiggle waits and the box lifts.
+   A click stops it all for good. Less motion: no drop, no wiggle, a soft glow pulse instead. */
+function inviteClick(spot, box) {
+  const shadow = presentEl('span', 'present-spot__shadow');
+  box.before(shadow);
+  let stopped = false, hovering = false, wiggles = 0, timer = 0;
+  const hint = presentEl('p', 'gift-hint present-hint');
+  hint.setAttribute('aria-hidden', 'true');
+  hint.innerHTML = 'open me ♡<svg class="present-hint__arrow" viewBox="0 0 40 34" aria-hidden="true" focusable="false"><path d="M30 3 C 34 14, 26 24, 10 29 M10 29 l 8 -6 M10 29 l 9 2"/></svg>';
+  placeInScene(hint, { x: PRESENT_SPOT.x + PRESENT_SPOT.w * 0.95, y: PRESENT_SPOT.y - 1.4 });   // up and to the right; the arrow curls down-left to the bow
+  const showHint = () => {
+    if (stopped || hint.isConnected) return;
+    spot.after(hint);
+    keepHintOnScreen(hint);
+  };
+  const later = (ms, fn) => { clearTimeout(timer); timer = setTimeout(() => { if (!stopped) fn(); }, ms); };
+
+  if (reduceMotion) {
+    spot.classList.add('is-calling');                     // the glow breathes, nothing moves
+    later(3000, showHint);
+    return { stop, hover() {} };
+  }
+
+  const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+  function drop() {
+    box.animate([
+      { translate: '0 -6%', scale: '1 1', opacity: 0, offset: 0 },
+      { translate: '0 0', scale: '1 1', opacity: 1, offset: 0.55, easing: 'ease-out' },
+      { scale: '1.03 0.94', offset: 0.72 },
+      { translate: '0 0', scale: '1 1', opacity: 1, offset: 1 },
+    ], { duration: 600, easing: 'ease-in' });
+    shadow.animate([
+      { scale: '0.6', opacity: 0, offset: 0 },
+      { scale: '1', opacity: 1, offset: 0.55 },
+      { scale: '1.06 1', offset: 0.72 },
+      { scale: '1', opacity: 1, offset: 1 },
+    ], { duration: 600, easing: 'ease-in' });
+    presentThump(0.05, 110, 48, 0.32);                    // a tiny thud as it lands
+    later(600 + 1200, wiggle);
+  }
+  function wiggle() {
+    if (hovering) return later(3500, wiggle);
+    wiggles++;
+    box.animate([
+      { rotate: '0deg', translate: '0 0' },
+      { rotate: '-4deg', translate: '0 -1.5%', offset: 0.15 },
+      { rotate: '4deg', translate: '0 -3%', offset: 0.35 },
+      { rotate: '-3deg', translate: '0 -1%', offset: 0.55 },
+      { rotate: '2deg', translate: '0 0', offset: 0.75 },
+      { rotate: '0deg', translate: '0 0' },
+    ], { duration: 700, easing: 'ease-in-out', id: 'wiggle' });
+    shadow.animate([
+      { scale: '1' }, { scale: '0.9 0.85', offset: 0.35 }, { scale: '1', offset: 0.75 }, { scale: '1' },
+    ], { duration: 700, easing: 'ease-in-out', id: 'wiggle' });
+    if (wiggles === 1) {                                  // a soft rustle of paper, the first time only
+      for (let i = 0; i < 4; i++) presentNoise(0.06 + Math.random() * 0.04, x => Math.sin(Math.PI * x) * (0.4 + 0.6 * Math.random()), 'bandpass', 2600 + i * 300, 1.2, 0.05, i * 0.1);
+    }
+    if (wiggles === 2) setTimeout(showHint, 800);
+    later(3500, wiggle);
+  }
+  later(800, drop);
+
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(timer);
+    [box, shadow].forEach(el => el.getAnimations().forEach(an => an.cancel()));
+    spot.classList.remove('is-calling');
+    if (hint.isConnected) { hint.classList.add('is-gone'); setTimeout(() => hint.remove(), 700); }
+  }
+  return {
+    stop,
+    hover(on) {                                           // the wiggle waits while the box is pointed at
+      hovering = on;
+      if (on) [box, shadow].forEach(el => el.getAnimations().forEach(an => { if (an.id === 'wiggle') an.cancel(); }));
+    },
+  };
+}
+
 /* --- Receiving: the sender's tree, a glowing parcel, the card --- */
 async function setupPresentReceiver(currentDay) {
   if (!presentView.pending) return;
@@ -8523,6 +8604,7 @@ async function setupPresentReceiver(currentDay) {
   waxButton.addEventListener('click', openLetter);
 
   function openCard() {
+    invite.stop();
     from = document.activeElement;
     card.hidden = false;
     spot.setAttribute('aria-expanded', 'true');
@@ -8544,6 +8626,9 @@ async function setupPresentReceiver(currentDay) {
     if (card.contains(document.activeElement) || document.activeElement === document.body) (from && from.isConnected ? from : spot).focus({ preventScroll: true });
   }
   presentView.open = openCard;
+  const invite = inviteClick(spot, box);
+  spot.addEventListener('focus', () => { if (spot.matches(':focus-visible')) { spot.classList.add('is-hover'); invite.hover(true); } });
+  spot.addEventListener('blur', () => { spot.classList.remove('is-hover'); invite.hover(false); });
   spot.addEventListener('click', e => { e.stopPropagation(); openCard(); });   // keyboard (the pointer goes through the picture)
   // The pointer: only the box's own pixels count (alpha hit-test), like the cracker
   let hitBox = () => false;
@@ -8551,7 +8636,7 @@ async function setupPresentReceiver(currentDay) {
   boxImg.decode().then(() => { if (spot.isConnected) hitBox = pixelReader(boxImg, 0, PRESENT_BOX_ALPHA); }).catch(() => {});
   onPresentBox = (x, y) => spot.isConnected && hitBox(x, y);
   const overBox = e => !e.target.closest('.note, .tree-star, .ornament, .present-banner') && onPresentBox(e.clientX, e.clientY);
-  const hoverBox = on => { spot.classList.toggle('is-hover', on); inner.classList.toggle('is-over-present', on); };
+  const hoverBox = on => { spot.classList.toggle('is-hover', on); inner.classList.toggle('is-over-present', on); invite.hover(on); };
   inner.addEventListener('pointerdown', e => { if (overBox(e)) e.stopPropagation(); }, true);
   inner.addEventListener('pointermove', e => hoverBox(overBox(e)));
   inner.addEventListener('pointerleave', () => hoverBox(false));
@@ -8571,6 +8656,7 @@ async function setupPresentReceiver(currentDay) {
     presentView.open = null;
     document.body.classList.remove('is-present-view');
     refreshOrnaments();                                 // their own tree again
+    invite.stop();
     spot.remove();
     hoverBox(false);
     banner.hidden = true;

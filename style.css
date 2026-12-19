@@ -3999,6 +3999,35 @@ button.present-seal:focus-visible { outline: 1.5px solid var(--ink); outline-off
   transition: translate 0.25s var(--ease);
 }
 .present-spot.is-hover { translate: 0 -3px; }
+.present-spot .present-box { transform-origin: 50% 100%; }   /* it wiggles and squashes from its bottom centre */
+/* a soft contact shadow on the rug: it squashes when the box hops */
+.present-spot__shadow {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 1%;
+  height: 9%;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.45;
+  filter: blur(4px);
+  pointer-events: none;
+}
+/* "open me ♡", with a little hand-drawn arrow down to the box */
+.present-hint { max-width: none; white-space: nowrap; }
+.present-hint__arrow {
+  position: absolute;
+  left: -1.5em;
+  top: 70%;
+  width: 2.3em;
+  height: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 6px var(--shade));
+}
 .scene__inner.is-over-present,
 .scene__inner.is-over-present .fog { cursor: pointer; }
 .present-spot:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 6px; }
@@ -4080,6 +4109,7 @@ body.is-lights-out .present-spot { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .present-spot__glow { animation: none; }
+  .present-spot.is-calling .present-spot__glow { animation: present-glow-calm 2.8s ease-in-out infinite; }
   .present-seal__half { transition: opacity 0.2s; }
   .present-tab.is-cued { animation: none; }
 }
@@ -4286,4 +4316,9 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .present-tree { width: min(240px, 100%); margin-inline: auto; }
   .present-tree__tools { order: -1; display: grid; justify-items: center; text-align: center; }   /* choose first, then the tree to tap */
   .present-tree__actions { justify-content: center; }
+}
+
+@keyframes present-glow-calm {                          /* less motion: only the light breathes */
+  0%, 100% { opacity: 0.2; }
+  50%      { opacity: 0.45; }
 }
