@@ -32,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=67">
-  <script src="script.js?v=67" defer></script>
+  <link rel="stylesheet" href="style.css?v=69">
+  <script src="script.js?v=68" defer></script>
 </head>
 <body>
 
@@ -106,6 +106,18 @@
   <!-- Lights out (day 13+): the dark over the room, with the flashlight's beam cut out of it -->
   <canvas class="dark" id="dark" tabindex="0" role="application" aria-label="The shop in the dark. Move the flashlight with the mouse, a finger or the arrow keys." hidden></canvas>
 
+  <!-- Our own icons, drawn once and reused with <use> (they take the text colour: stroke = currentColor) -->
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <!-- a ribbon bow, pen-drawn: two loops, two tails and a knot (each line wobbles a little on purpose) -->
+    <symbol id="icon-bow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M11.1 10.8C9.3 8.9 6.2 5.6 3.9 6.1C2.2 6.5 2.1 9.4 3.1 10.9C4.4 12.7 8.2 12.5 10.9 11.9"/>
+      <path d="M12.9 10.7C14.6 8.7 17.9 5.4 20.2 5.9C21.9 6.3 21.9 9.5 20.9 11C19.6 12.8 15.8 12.6 13.1 12"/>
+      <path d="M11.2 10.3C11.7 9.9 12.5 9.9 12.9 10.4C13.3 11 13.1 12.3 12.5 12.6C11.9 12.9 11 12.5 10.9 11.8C10.8 11.2 10.9 10.6 11.2 10.3Z"/>
+      <path d="M11.4 12.7C10.8 15 9.4 18 7.6 20.6L9.3 20.9"/>
+      <path d="M12.7 12.6C13.3 15.1 14.5 17.8 16.4 20.4L14.7 20.8"/>
+    </symbol>
+  </svg>
+
   <!-- ============ INTERFACE ============ -->
   <!-- Opened from a gift link (?gift=…): who left something under the tree -->
   <button class="present-banner" id="presentBanner" type="button" aria-haspopup="dialog" hidden><span id="presentBannerText"></span></button>
@@ -170,7 +182,7 @@
     </button>
     <!-- From day 15: a kraft gift tag, opens "send a gift" (a book and a letter, by link) -->
     <button class="present-tab" id="presentTab" type="button" aria-haspopup="dialog" aria-expanded="false" hidden>
-      <span class="present-tab__paper">send a gift 🎁</span>
+      <span class="present-tab__paper"><span>send a gift <svg class="bow-icon" aria-hidden="true" focusable="false"><use href="#icon-bow"/></svg></span></span>
     </button>
   </footer>
 
@@ -633,7 +645,7 @@
     <div class="present-open__stage" id="presentOpenStage"></div>
     <div class="present-open__after" id="presentOpenAfter" hidden>
       <div class="show-card__actions">
-        <button class="receipt-card__save" id="presentBackOne" type="button">send one back 🎁</button>
+        <button class="receipt-card__save" id="presentBackOne" type="button">send one back <svg class="bow-icon" aria-hidden="true" focusable="false"><use href="#icon-bow"/></svg></button>
         <button class="receipt-card__again" id="presentExplore" type="button">explore the bookshop</button>
       </div>
     </div>

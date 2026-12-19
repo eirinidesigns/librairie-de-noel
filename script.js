@@ -7625,7 +7625,7 @@ function setupCracker(currentDay) {
 
 
 /* ---------- 10u. Send a gift (from day 15) ----------
-   A paper tab, "send a gift 🎁": pick a book, wrap it, write a letter, seal it, and get a
+   A paper tab, "send a gift" (with our bow icon): pick a book, wrap it, write a letter, seal it, and get a
    link. There is no server: everything travels inside the link itself (?gift=…), as a small
    JSON, deflated when the browser can, then base64url. Whoever opens the link sees the
    sender's tree (their ornaments, the star on top) and a glowing parcel under it. Their own
@@ -7664,6 +7664,18 @@ const PRESENT_BOX_ALPHA = 0.3;
 
 // What the open link holds (null: no gift, or not yet read)
 const presentView = { gift: null, pending: new URLSearchParams(location.search).has('gift'), focus: null };
+// Our bow icon (index.html, #icon-bow) for text that is written by the script; the emoji stays only in what is shared
+function bowIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'bow-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '#icon-bow');
+  svg.append(use);
+  return svg;
+}
 // The tree shows the sender's ornaments while a gift is open; the visitor's own stay saved
 function shownOrnaments() { return presentView.gift ? presentView.gift.tree : getOrnaments(); }
 let refreshOrnaments = () => {};                        // set by the tree (10q) once it is up
@@ -8177,7 +8189,8 @@ async function setupPresentReceiver(currentDay) {
   presentView.focus = (PRESENT_SPOT.x + PRESENT_SPOT.w / 2) / 100;
 
   const banner = $('presentBanner');
-  $('presentBannerText').textContent = `${gift.from || 'someone'} left you something under the tree 🎁`;
+  $('presentBannerText').textContent = `${gift.from || 'someone'} left you something under the tree `;
+  $('presentBannerText').append(bowIcon());
   banner.hidden = false;
 
   // --- The card ---
