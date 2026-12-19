@@ -113,8 +113,6 @@
   --cover-9: #4b4f5c;  --cover-10: #2b2230; --cover-11: #8b2c3a; --cover-12: #7f9c8a;
   --wrap-kraft: #b08a5e;                 /* like the parcels under the tree */
   --twine: #ecdcb6;
-  --wrap-fir: #26443a;
-  --ribbon-red: #a8323c;
   --paper-blush: #f2ddd6;
   --envelope: #ece1c9;
   --envelope-inside: #c9b690;
@@ -3716,87 +3714,45 @@ body.is-lights-out .note:not(.escape-card) { visibility: hidden; }
 .present-chips { margin-top: 8px; }
 .present-wrap-scene { width: 52%; margin: 26px auto 18px; }
 
-/* --- The parcel --- */
-.present-parcel {
-  --wrap: var(--wrap-kraft);
-  --ribbon: var(--twine);
-  --ribbon-w: 4cqi;
+/* --- The gift box: one picture per wrapping, split in two halves so the paper can tear --- */
+.present-box {
   position: relative;
   container-type: inline-size;
-  aspect-ratio: 1 / 0.95;
+  aspect-ratio: 358 / 359;
 }
-.present-parcel[data-wrap="bordeaux"] { --wrap: var(--crown-bordeaux); --ribbon: var(--crown-gold); --ribbon-w: 11cqi; }
-.present-parcel[data-wrap="fir"] { --wrap: var(--wrap-fir); --ribbon: var(--ribbon-red); --ribbon-w: 11cqi; }
-.present-parcel > * { position: absolute; }
-.present-parcel__paper {
-  top: 20%;
-  bottom: 0;
-  width: 50.5%;
-  background: var(--wrap);
-  box-shadow: inset 0 -6cqi 0 -3cqi rgb(0 0 0 / 0.12);
+.present-box > * { position: absolute; }
+.present-box__half { top: 0; bottom: 0; width: 50%; overflow: hidden; }
+.present-box__half--l { left: 0; }
+.present-box__half--r { right: 0; }
+.present-box__img { display: block; width: 200%; max-width: none; height: 100%; user-select: none; -webkit-user-drag: none; }
+.present-box__half--r .present-box__img { margin-left: -100%; }
+/* the kraft tag on the right side: its centre at 76.8% / 47%, hanging along a ~62deg axis.
+   The handwriting runs along it, clipped to the tag's shape. */
+.present-box__tag {
+  left: 76.8%;
+  top: 47%;
+  width: 27cqi;
+  height: 9.5cqi;
+  translate: -50% -50%;
+  rotate: 62deg;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  clip-path: polygon(14% 0, 100% 6%, 100% 94%, 14% 100%, 0 50%);
+  pointer-events: none;
 }
-.present-parcel__paper--l { left: 0; box-shadow: inset 0 -6cqi 0 -3cqi rgb(0 0 0 / 0.12), inset 2cqi 0 0 rgb(255 255 255 / 0.06); }
-.present-parcel__paper--r { right: 0; box-shadow: inset 0 -6cqi 0 -3cqi rgb(0 0 0 / 0.12), inset -3cqi 0 0 rgb(0 0 0 / 0.1); }
-/* the lid: a darker band along the top of the paper */
-.present-parcel__paper::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 18%;
-  border-bottom: 1px solid rgb(0 0 0 / 0.18);
-  background: rgb(255 255 255 / 0.05);
-}
-.present-parcel__ribbon { background: var(--ribbon); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12); }
-.present-parcel__ribbon--v { left: 50%; top: 20%; bottom: 0; width: var(--ribbon-w); translate: -50% 0; }
-.present-parcel__ribbon--h { left: 0; right: 0; top: 54%; height: var(--ribbon-w); translate: 0 -50%; }
-.present-parcel__bow { left: 50%; top: 4%; width: 46%; height: 22%; translate: -50% 0; }
-.present-parcel__bow i {
-  position: absolute;
-  top: 0;
-  width: 50%;
-  height: 100%;
-  border: calc(var(--ribbon-w) * 0.45 + 1px) solid var(--ribbon);
-  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-}
-.present-parcel__bow i:first-child { left: 2%; rotate: -18deg; }
-.present-parcel__bow i:nth-child(2) { right: 2%; rotate: 18deg; }
-.present-parcel__bow b {
-  position: absolute;
-  left: 50%;
-  bottom: -14%;
-  width: calc(var(--ribbon-w) * 2 + 4cqi);
-  height: 46%;
-  translate: -50% 0;
-  border-radius: 30%;
-  background: var(--ribbon);
-  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.15);
-}
-/* the tag hangs off the bow, on a thread */
-.present-tag {
-  left: 60%;
-  top: 30%;
-  display: flex;
-  align-items: baseline;
-  gap: 0.25em;
-  max-width: 96cqi;
-  padding: 3cqi 6cqi 3cqi 9cqi;
-  background: var(--paper);
+.present-box__tag-text {
+  max-width: 100%;
+  padding-left: 12%;
+  font-family: var(--font-hand);
+  font-size: max(4px, 4.1cqi);
+  line-height: 1;
   color: var(--ink);
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: max(9px, 11cqi);
-  line-height: 1.1;
   white-space: nowrap;
-  rotate: 9deg;
-  transform-origin: 0 50%;
-  clip-path: polygon(6cqi 0, 100% 0, 100% 100%, 6cqi 100%, 0 50%);
-  filter: drop-shadow(0 1px 1px var(--paper-shadow));
+  overflow: hidden;
+  text-overflow: clip;
+  opacity: 0.85;
 }
-.present-tag__for { opacity: 0.7; }
-.present-tag__name { overflow: hidden; text-overflow: ellipsis; }
-.present-parcel[data-wrap="kraft"] .present-tag { background: var(--receipt-paper); }
 
 /* --- The envelope (its flap turns in 3D) --- */
 .present-envelope {
@@ -3947,8 +3903,9 @@ button.present-seal:focus-visible { outline: 1.5px solid var(--ink); outline-off
 
 /* --- Sealing --- */
 .present-sealing { position: relative; height: 330px; margin-top: 8px; }
-.present-sealing > .present-parcel { position: absolute; left: 50%; top: 0; width: 46%; translate: -50% 0; }
-.present-sealing .present-envelope.is-tucked { left: 36%; top: 30%; width: 50%; rotate: -8deg; }
+.present-sealing > .present-box { position: absolute; left: 50%; top: -4%; width: 50%; translate: -50% 0; }
+/* tucked against the front of the box, left of the ribbon */
+.present-sealing .present-envelope.is-tucked { left: 15%; top: 50%; width: 27%; rotate: -5deg; z-index: 1; }
 .present-sealing__done { position: absolute; left: 0; right: 0; bottom: 22%; margin: 0; text-align: center; font-style: italic; font-size: 1.0625rem; color: var(--ink-70); }
 .present-sealing__envelope { position: absolute; left: 50%; bottom: 0; width: 62%; margin-left: -31%; transform-origin: 50% 50%; }
 
@@ -3975,23 +3932,24 @@ button.present-seal:focus-visible { outline: 1.5px solid var(--ink); outline-off
   padding: 0;
   border: 0;
   background: none;
-  cursor: pointer;
+  pointer-events: none;                                /* the pointer is tested on the box's own pixels (script.js) */
   transition: translate 0.25s var(--ease);
 }
-.present-spot:hover { translate: 0 -3px; }
+.present-spot.is-hover { translate: 0 -3px; }
+.scene__inner.is-over-present,
+.scene__inner.is-over-present .fog { cursor: pointer; }
 .present-spot:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 6px; }
 .present-spot__glow {
   position: absolute;
-  inset: -45% -55%;
+  inset: 8% 0 4%;                                       /* behind the box: shows only around its sides */
   background: radial-gradient(closest-side, var(--lamp-mid), transparent);
-  opacity: 0.55;
+  opacity: 0.3;
   pointer-events: none;
   animation: present-glow 2.6s ease-in-out infinite;
 }
-.present-spot .present-parcel { filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.45)); }
 @keyframes present-glow {
-  0%, 100% { opacity: 0.4; scale: 0.94; }
-  50%      { opacity: 0.75; scale: 1.04; }
+  0%, 100% { opacity: 0.18; scale: 1.05; }
+  50%      { opacity: 0.38; scale: 1.25; }
 }
 /* the sender's tree is waiting: the visitor's own ornaments don't flash first */
 .is-present-loading .ornaments { visibility: hidden; }
@@ -4021,7 +3979,8 @@ body.is-lights-out .present-spot { visibility: hidden; }
 .present-open__sparkles i:nth-child(3) { right: -4%; top: 46%; }
 .present-open__sparkles i:nth-child(4) { left: -6%; bottom: 20%; width: 10px; height: 10px; }
 .present-open__sparkles i:nth-child(5) { left: 46%; top: -6%; width: 9px; height: 9px; }
-.present-parcel.is-big { position: absolute; inset: -32% -14% -4%; aspect-ratio: auto; }   /* the paper starts above the book */
+.present-box.is-big { position: absolute; left: 50%; bottom: -4%; width: 135%; translate: -50% 0; }   /* the same box, bigger; the book waits inside */
+.present-open__stage.is-wrapped .present-open__book { opacity: 0; }
 .present-open__envelope { width: 76%; margin: 22px auto 0; text-align: center; }
 .present-open__hint { margin: 10px 0 0; font-style: italic; font-size: 0.9375rem; color: var(--ink-70); }
 .present-open__letter { margin-top: 22px; transform-origin: 50% 0; }

@@ -3214,6 +3214,7 @@ try { localStorage.removeItem('librairie-de-noel:star-placed'); } catch { /* the
 const GIFTS_ALPHA = 0.3;
 let onTree = () => false;                                      // the record player and the bulbs behind ask this
 let onCracker = () => false;                                   // the parcels under it ask this (day 14+)
+let onPresentBox = () => false;                                // the gift from a link sits in front of the cracker (day 15+)
 
 // A handwritten hint in the room, centred on something. On phones the panorama shows
 // only part of the room: the hint slides sideways (--nudge) to stay on screen.
@@ -3470,7 +3471,7 @@ function setupTree(currentDay) {
 
   // --- The parcels: day 9 a shake, a jingle and a slip (not yet); from day 10 they open (10o) ---
   if (!gifts) return;
-  const over = e => !e.target.closest('button, a, .note, .tree-star, .ornament') && !onPhone(e.clientX, e.clientY) && !onCracker(e.clientX, e.clientY) && hitGifts(e.clientX, e.clientY);
+  const over = e => !e.target.closest('button, a, .note, .tree-star, .ornament') && !onPhone(e.clientX, e.clientY) && !onCracker(e.clientX, e.clientY) && !onPresentBox(e.clientX, e.clientY) && hitGifts(e.clientX, e.clientY);
   inner.addEventListener('pointermove', e => inner.classList.toggle('is-over-gifts', over(e)));
   inner.addEventListener('click', e => { if (over(e)) tryGifts(); });
 
@@ -7124,7 +7125,7 @@ function setupCracker(currentDay) {
   let hit = () => false;
   toy.decode().then(() => { hit = pixelReader(toy, 0, CRACKER_ALPHA); }).catch(() => {});
   onCracker = (x, y) => hit(x, y);
-  const over = e => !e.target.closest('.note, .tree-star, .ornament') && hit(e.clientX, e.clientY);
+  const over = e => !e.target.closest('.note, .tree-star, .ornament') && !onPresentBox(e.clientX, e.clientY) && hit(e.clientX, e.clientY);
   const pick = document.createElement('button');
   pick.type = 'button';
   pick.className = 'visually-hidden cracker-pick';
@@ -7651,7 +7652,15 @@ const PRESENT_PAPERS = { cream: 'cream', aged: 'aged', blush: 'blush' };
 const PRESENT_SEALS = { bordeaux: 'bordeaux', gold: 'gold', green: 'green' };
 const PRESENT_LIMITS = { name: 20, msg: 400, title: 40 };
 const PRESENT_SHARE_TEXT = 'I left you a gift under the tree in a little Paris bookshop 🎁';
-const PRESENT_SPOT = { x: 39.3, y: 83.4, w: 5 };       // the parcel in the room: in front of the presents, below the cracker
+const PRESENT_SPOT = { x: 44.274, y: 82.510, w: 6.949, h: 12.483 };   // the gift box on the rug, between the parcels and the book stack
+// The wrapping decides the picture (all three are the same box, drawn the same size)
+const PRESENT_BOX_SRC = {
+  kraft: 'assets/objects/giftbox-kraft.webp',
+  bordeaux: 'assets/objects/giftbox-bordeaux.webp',
+  fir: 'assets/objects/giftbox-green.webp',
+};
+const PRESENT_TAG_NAME_MAX = 8;                         // longer names: the tag says "for you" (the banner has the full name)
+const PRESENT_BOX_ALPHA = 0.3;
 
 // What the open link holds (null: no gift, or not yet read)
 const presentView = { gift: null, pending: new URLSearchParams(location.search).has('gift'), focus: null };
@@ -7767,18 +7776,27 @@ function coverEl(book) {
   el.append(frame);
   return el;
 }
-// A parcel: the paper (in two halves, so it can tear), the ribbon, the bow and a tag
-function parcelEl({ wrap, to }, { envelope = null } = {}) {
-  const el = presentEl('div', 'present-parcel');
+// The gift box: the same picture in two halves (so the paper can tear down the middle), and
+// the tag's handwriting, written along the kraft tag that hangs on its right side
+function boxEl({ wrap, to }, { envelope = null } = {}) {
+  const el = presentEl('div', 'present-box');
   el.dataset.wrap = wrap;
-  el.append(presentEl('span', 'present-parcel__paper present-parcel__paper--l'), presentEl('span', 'present-parcel__paper present-parcel__paper--r'));
+  const src = PRESENT_BOX_SRC[wrap] || PRESENT_BOX_SRC.kraft;
+  ['l', 'r'].forEach(side => {
+    const half = presentEl('span', `present-box__half present-box__half--${side}`);
+    const img = presentEl('img', 'present-box__img');
+    img.src = src;
+    img.alt = '';
+    img.width = 358;
+    img.height = 359;
+    img.draggable = false;
+    half.append(img);
+    el.append(half);
+  });
   if (envelope) el.append(envelope);
-  el.append(presentEl('span', 'present-parcel__ribbon present-parcel__ribbon--v'), presentEl('span', 'present-parcel__ribbon present-parcel__ribbon--h'));
-  const bow = presentEl('span', 'present-parcel__bow');
-  bow.append(presentEl('i'), presentEl('i'), presentEl('b'));
-  el.append(bow);
-  const tag = presentEl('span', 'present-tag');
-  tag.append(presentEl('span', 'present-tag__for', 'for '), presentEl('span', 'present-tag__name', to || '___'));
+  const tag = presentEl('span', 'present-box__tag');
+  const short = to && [...to].length <= PRESENT_TAG_NAME_MAX;
+  tag.append(presentEl('span', 'present-box__tag-text', to ? `for ${short ? to : 'you'}` : 'for ___'));
   el.append(tag);
   return el;
 }
@@ -7930,7 +7948,7 @@ function setupPresentSender(currentDay) {
 
   // 2. The wrapping: on a parcel, with its tag
   const wrapScene = $('presentWrapScene');
-  const drawParcel = () => wrapScene.replaceChildren(parcelEl(gift));
+  const drawParcel = () => wrapScene.replaceChildren(boxEl(gift));
   const chips = (holder, list, key, after) => {
     Object.entries(list).forEach(([value, label]) => {
       const c = presentEl('button', 'receipt-card__chip present-chip', label);
@@ -7969,7 +7987,7 @@ function setupPresentSender(currentDay) {
     const env = envelopeEl(gift);
     const tucked = envelopeEl(gift);
     tucked.classList.add('is-tucked');
-    const parcel = parcelEl(gift, { envelope: tucked });
+    const parcel = boxEl(gift, { envelope: tucked });
     const big = presentEl('div', 'present-sealing__envelope');
     const paper = letterEl(gift);
     paper.classList.add('is-mini');
@@ -8151,7 +8169,8 @@ async function setupPresentReceiver(currentDay) {
   spot.setAttribute('aria-haspopup', 'dialog');
   spot.setAttribute('aria-label', gift.from ? `Open the gift from ${gift.from}` : 'Open the gift under the tree');
   placeInScene(spot, PRESENT_SPOT);
-  spot.append(presentEl('span', 'present-spot__glow'), parcelEl(gift));
+  const box = boxEl(gift);
+  spot.append(presentEl('span', 'present-spot__glow'), box);
   const presents = document.getElementById('layer-cracker') || document.getElementById('layer-gifts');
   if (presents) presents.after(spot); else inner.append(spot);
   // phones: open the room with the parcel in view, a little right of centre (clear of the calendar)
@@ -8176,7 +8195,7 @@ async function setupPresentReceiver(currentDay) {
   book.setAttribute('role', 'img');
   book.setAttribute('aria-label', `${b.t}${b.a ? `, by ${b.a}` : ''}`);
   book.append(cover, sparkles);
-  const wrapped = parcelEl(gift);
+  const wrapped = boxEl(gift);
   wrapped.classList.add('is-big');
   const envelope = envelopeEl(gift, { sealTag: 'button' });
   const waxButton = envelope.querySelector('.present-seal');
@@ -8193,6 +8212,7 @@ async function setupPresentReceiver(currentDay) {
     envBox.remove();
     letter.remove();
     stage.replaceChildren(book, wrapped);
+    stage.classList.add('is-wrapped');                  // the book waits inside the box
     [book, wrapped, envBox, letter, ...wrapped.children].forEach(el => { el.getAnimations().forEach(a => a.cancel()); el.style.cssText = ''; });
     cover.getAnimations().forEach(a => a.cancel());       // (its colour lives in its style: keep it)
     cover.classList.remove('is-lifted');
@@ -8217,6 +8237,8 @@ async function setupPresentReceiver(currentDay) {
     }
     later(reduceMotion ? 300 : 520, () => {
       wrapped.style.visibility = 'hidden';
+      stage.classList.remove('is-wrapped');
+      book.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduceMotion ? 200 : 300, easing: 'ease-out' });
       if (!reduceMotion) {
         cover.animate([{ transform: 'none' }, { transform: 'translateY(-8px)' }], { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
         cover.classList.add('is-lifted');
@@ -8279,6 +8301,7 @@ async function setupPresentReceiver(currentDay) {
     reset();
     if (opened) {                                       // already unwrapped: as it was left
       wrapped.style.visibility = 'hidden';
+      stage.classList.remove('is-wrapped');
       cover.classList.add('is-lifted');
       stage.after(letter);
       after.hidden = false;
@@ -8293,7 +8316,18 @@ async function setupPresentReceiver(currentDay) {
     if (card.contains(document.activeElement) || document.activeElement === document.body) (from && from.isConnected ? from : spot).focus({ preventScroll: true });
   }
   presentView.open = openCard;
-  spot.addEventListener('click', e => { e.stopPropagation(); openCard(); });
+  spot.addEventListener('click', e => { e.stopPropagation(); openCard(); });   // keyboard (the pointer goes through the picture)
+  // The pointer: only the box's own pixels count (alpha hit-test), like the cracker
+  let hitBox = () => false;
+  const boxImg = box.querySelector('img');
+  boxImg.decode().then(() => { if (spot.isConnected) hitBox = pixelReader(boxImg, 0, PRESENT_BOX_ALPHA); }).catch(() => {});
+  onPresentBox = (x, y) => spot.isConnected && hitBox(x, y);
+  const overBox = e => !e.target.closest('.note, .tree-star, .ornament, .present-banner') && onPresentBox(e.clientX, e.clientY);
+  const hoverBox = on => { spot.classList.toggle('is-hover', on); inner.classList.toggle('is-over-present', on); };
+  inner.addEventListener('pointerdown', e => { if (overBox(e)) e.stopPropagation(); }, true);
+  inner.addEventListener('pointermove', e => hoverBox(overBox(e)));
+  inner.addEventListener('pointerleave', () => hoverBox(false));
+  inner.addEventListener('click', e => { if (overBox(e)) { e.stopPropagation(); e.preventDefault(); hoverBox(false); openCard(); } }, true);
   banner.addEventListener('click', openCard);
   $('presentOpenClose').addEventListener('click', closeCard);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
@@ -8310,6 +8344,7 @@ async function setupPresentReceiver(currentDay) {
     document.body.classList.remove('is-present-view');
     refreshOrnaments();                                 // their own tree again
     spot.remove();
+    hoverBox(false);
     banner.hidden = true;
     $('presentTab').focus({ preventScroll: true });
   });
