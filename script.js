@@ -3630,6 +3630,7 @@ function setupTree(currentDay) {
 const ORNAMENT_KEY = 'librairie-de-noel:ornaments';
 const ORNAMENT_W = 1.7;                                   // % of the scene width
 const ORNAMENT_SNAP = 5;                                  // % of the scene width: close enough to a hook
+let ornamentClink = () => {};                             // the hang sound, shared with the gift's tree (set in setupOrnaments)
 const ORNAMENT_FLOAT = { x: 48.4, y: 75.5 };              // where a new one waits: on the floor, right of the presents (clear of the cracker)
 const ORNAMENT_HOOKS = [                                  // where each loop hangs (% of the scene)
   [31.54, 33.47], [27.90, 39.55], [34.70, 40.42], [30.33, 46.94], [25.72, 53.03], [36.88, 52.16], [32.27, 57.37],
@@ -3796,6 +3797,7 @@ function setupOrnaments(currentDay, { gifts, lights, star }) {
   hookGlow.setAttribute('aria-hidden', 'true');
   layer.append(hookGlow);
 
+  ornamentClink = clinkSound;
   const hung = [];                                        // { el, hook, shape, colour, pattern }
   let floating = null;                                    // the new one, waiting by the presents
   const save = () => { if (!presentView.gift) setOrnaments(hung); };   // a gift's tree is never saved over the visitor's own
@@ -7961,7 +7963,7 @@ function setupPresentSender(currentDay) {
   const tab = $('presentTab');
   const status = $('presentStatus');
   const steps = [...card.querySelectorAll('.present-step')];
-  const titles = { book: 'Choose a book', wrap: 'Wrap it', letter: 'Write a letter', seal: 'Seal it', send: 'Send it' };
+  const titles = { book: 'Choose a book', wrap: 'Wrap it', tree: 'Decorate their tree', letter: 'Write a letter', seal: 'Seal it', send: 'Send it' };
   const back = $('presentBack'), next = $('presentNext');
 
   if (currentDay >= 15) {
@@ -7980,7 +7982,7 @@ function setupPresentSender(currentDay) {
     });
   }
 
-  const gift = { to: '', from: '', msg: '', book: { i: 0 }, wrap: 'kraft', paper: 'cream', seal: 'bordeaux' };
+  const gift = { to: '', from: '', msg: '', book: { i: 0 }, wrap: 'kraft', paper: 'cream', seal: 'bordeaux', tree: [] };
   const custom = { t: '', a: '', c: 0 };
   let step = 0, from = null, sealRun = 0;
 
@@ -8138,6 +8140,136 @@ function setupPresentSender(currentDay) {
     });
   }
 
+  // 2b. Their tree (optional): a crop of the tree with its 14 hooks. Choose an ornament,
+  // tap a hook to hang it, tap it again to take it off. This set lives in the gift only:
+  // it never touches the sender's own ornaments (localStorage).
+  const treeBox = $('presentTree');
+  const CROP = { x: 21.5, y: 14, w: 20, h: 70 };               // the part of the scene shown (%): the star, the hooks, the lowest ornaments
+  const inCrop = (x, y) => [(x - CROP.x) / CROP.w * 100, (y - CROP.y) / CROP.h * 100];
+  const placeInCrop = (el, box) => {
+    const [l, t] = inCrop(box.x, box.y);
+    el.style.left = `${l}%`;
+    el.style.top = `${t}%`;
+    el.style.width = `${box.w / CROP.w * 100}%`;
+    if (box.h !== undefined) el.style.height = `${box.h / CROP.h * 100}%`;
+  };
+  treeBox.style.aspectRatio = `${CROP.w * SCENE.width} / ${CROP.h * SCENE.height}`;
+  ['tree-base', 'tree-glow-a', 'tree-glow-b', 'tree-glow-c'].forEach(name => {
+    const img = presentEl('img', 'present-tree__layer');
+    img.src = `assets/objects/${name}.webp?v=${LAYERS[name].v}`;
+    img.alt = '';
+    img.decoding = 'async';
+    placeInCrop(img, TREE);
+    treeBox.append(img);
+  });
+  const treeStar = presentEl('img', 'present-tree__layer');
+  treeStar.src = `assets/objects/star.webp?v=${STAR.v}`;
+  treeStar.alt = '';
+  placeInCrop(treeStar, STAR);
+  treeBox.append(treeStar);
+
+  const ornChoice = { shape: 'ball', colour: 'red', pattern: 'plain' };
+  const ornName = o => `${ORNAMENT_COLOURS[o.colour].label} ${SHAPE_LABELS[o.shape] || o.shape}`;
+  const hookEls = ORNAMENT_HOOKS.map(([x, y], i) => {
+    const b = presentEl('button', 'present-tree__hook');
+    b.type = 'button';
+    const [l, t] = inCrop(x, y);
+    b.style.left = `${l}%`;
+    b.style.top = `${t}%`;
+    b.addEventListener('click', () => (gift.tree.some(o => o.hook === i) ? unhangGift(i) : hangGift(i)));
+    treeBox.append(b);
+    return b;
+  });
+  function labelHook(i) {
+    const o = gift.tree.find(t => t.hook === i);
+    hookEls[i].setAttribute('aria-label', o ? `Take the ${ornName(o)} off hook ${i + 1}` : `Hang the ${ornName(ornChoice)} on hook ${i + 1}`);
+  }
+  function ornOn(i, o, arriving) {
+    const b = hookEls[i];
+    b.querySelectorAll('.present-tree__orn').forEach(el => el.remove());
+    const el = presentEl('span', 'present-tree__orn');
+    el.innerHTML = ornamentSVG(o);
+    el.classList.toggle('is-warm-left', ORNAMENT_HOOKS[i][0] > 31);
+    b.append(el);
+    b.classList.add('is-hung');
+    if (!arriving || reduceMotion) return;
+    // the same little drop and swing as on the room's tree
+    el.animate([{ translate: '-50% -30%', opacity: 0 }, { translate: '-50% 0', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    el.animate([
+      { rotate: '0deg' }, { rotate: '9deg' }, { rotate: '-5.6deg' }, { rotate: '3.2deg' }, { rotate: '-1.6deg' }, { rotate: '0.6deg' }, { rotate: '0deg' },
+    ], { duration: 1500, delay: 120, easing: 'ease-in-out' });
+  }
+  function hangGift(i) {
+    const o = { hook: i, ...ornChoice };
+    gift.tree.push(o);
+    ornOn(i, o, true);
+    ornamentClink();
+    labelHook(i);
+    treeChanged(`${ornName(o)} hung on the tree.`);
+  }
+  function unhangGift(i) {
+    const o = gift.tree.find(t => t.hook === i);
+    gift.tree = gift.tree.filter(t => t !== o);
+    const b = hookEls[i];
+    b.classList.remove('is-hung');
+    b.querySelectorAll('.present-tree__orn').forEach(el => {
+      if (reduceMotion) return el.remove();
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' }).onfinish = () => el.remove();
+    });
+    labelHook(i);
+    treeChanged(`${ornName(o)} taken off.`);
+  }
+  function setGiftTree(list) {
+    gift.tree = list.map(({ hook, shape, colour, pattern }) => ({ hook, shape, colour, pattern }));
+    hookEls.forEach((b, i) => {
+      b.classList.remove('is-hung');
+      b.querySelectorAll('.present-tree__orn').forEach(el => el.remove());
+      const o = gift.tree.find(t => t.hook === i);
+      if (o) ornOn(i, o, false);
+      labelHook(i);
+    });
+  }
+  function treeChanged(message) {
+    if (message) status.textContent = message;
+    $('presentTreeClear').disabled = !gift.tree.length;
+    if (steps[step].dataset.step === 'tree') next.textContent = gift.tree.length ? 'next' : 'skip';
+  }
+  $('presentTreeCopy').addEventListener('click', () => {
+    setGiftTree(getOrnaments());
+    treeChanged(`Your tree, copied: ${gift.tree.length} ornament${gift.tree.length === 1 ? '' : 's'}.`);
+  });
+  $('presentTreeClear').addEventListener('click', () => { setGiftTree([]); treeChanged('The tree is bare again, with its star.'); });
+
+  // the ornament workshop's own controls: shape, colour, pattern
+  const ornGroups = {
+    shape:   { el: $('presentShapes'),     values: ORNAMENT_SHAPES },
+    colour:  { el: $('presentOrnColours'), values: Object.keys(ORNAMENT_COLOURS) },
+    pattern: { el: $('presentPatterns'),   values: ORNAMENT_PATTERNS },
+  };
+  Object.entries(ornGroups).forEach(([kind, g]) => {
+    g.buttons = g.values.map(value => {
+      const b = presentEl('button', kind === 'colour' ? `swatch swatch--${value}` : 'workshop__pick');
+      b.type = 'button';
+      b.setAttribute('aria-label', kind === 'colour' ? ORNAMENT_COLOURS[value].label : kind === 'pattern' ? PATTERN_LABELS[value] : SHAPE_LABELS[value] || value);
+      b.addEventListener('click', () => { ornChoice[kind] = value; renderOrnPicks(); });
+      g.el.append(b);
+      return b;
+    });
+  });
+  function renderOrnPicks() {
+    Object.entries(ornGroups).forEach(([kind, g]) => g.buttons.forEach((b, i) => {
+      b.setAttribute('aria-pressed', String(ornChoice[kind] === g.values[i]));
+      if (kind === 'shape') b.innerHTML = ornamentSVG({ ...ornChoice, shape: g.values[i], pattern: 'plain' }, { body: true });
+      if (kind === 'pattern') {
+        b.innerHTML = ornamentSVG({ ...ornChoice, shape: 'ball', pattern: g.values[i] }, { body: true });
+        b.disabled = ornChoice.shape === 'eiffel';           // the tower has no pattern
+      }
+    }));
+    hookEls.forEach((_, i) => labelHook(i));
+  }
+  renderOrnPicks();
+  setGiftTree([]);
+
   // 5. The link
   const linkField = $('presentLink');
   let link = '';
@@ -8147,7 +8279,7 @@ function setupPresentSender(currentDay) {
       v: 1, to: gift.to, from: gift.from, msg: gift.msg,
       book: gift.book === custom ? { t: custom.t, a: custom.a, c: custom.c } : { i: gift.book.i },
       wrap: gift.wrap, paper: gift.paper, seal: gift.seal,
-      tree: getOrnaments(), star: true,
+      tree: gift.tree.map(({ hook, shape, colour, pattern }) => ({ hook, shape, colour, pattern })), star: true,
     };
     link = presentLink(await encodePresent(payload));
     linkField.value = link;
@@ -8195,7 +8327,8 @@ function setupPresentSender(currentDay) {
     $('presentStepTitle').textContent = titles[name];
     back.hidden = n === 0;
     next.hidden = name === 'send';
-    next.textContent = name === 'seal' ? 'get the link' : name === 'letter' ? 'seal it' : 'next';
+    next.textContent = name === 'seal' ? 'get the link' : name === 'letter' ? 'seal it' : name === 'tree' && !gift.tree.length ? 'skip' : 'next';
+    if (name === 'tree') { $('presentTreeCopy').disabled = !getOrnaments().length; $('presentTreeClear').disabled = !gift.tree.length; }
     refreshNext();
     if (name === 'wrap') drawParcel();
     if (name === 'letter') { letter.dataset.paper = gift.paper; sealDot.dataset.seal = gift.seal; requestAnimationFrame(grow); }

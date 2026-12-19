@@ -2223,6 +2223,7 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 /* Painted, not stuck on: a little less saturated, warmer, softer, with a soft shadow on the branches.
    The workshop's preview gets the same look, so what you make is what you get. */
 .ornament svg,
+.present-tree__orn svg,
 .workshop__preview svg,
 .workshop__pick svg {
   filter: saturate(0.82) brightness(0.9) sepia(0.12) contrast(0.95) blur(0.3px)
@@ -2329,9 +2330,13 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .workshop__pick:disabled { opacity: 0.35; cursor: default; background: none; }
 .workshop__pick[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .workshop__pick:focus-visible { outline: 1.5px solid var(--ink-70); outline-offset: -1px; }
+.present-tree__tools .swatch--red,
 .workshop .swatch--red   { --swatch: var(--ornament-red); }
+.present-tree__tools .swatch--cream,
 .workshop .swatch--cream { --swatch: var(--ornament-cream); }
+.present-tree__tools .swatch--plum,
 .workshop .swatch--plum  { --swatch: var(--ornament-plum); }
+.present-tree__tools .swatch--gold,
 .workshop .swatch--gold  { --swatch: var(--ornament-gold); }
 .workshop__hang {
   grid-column: 1 / -1;
@@ -4198,4 +4203,87 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .calendar.is-fanned .tab-stack > .note-tab,
   .calendar.is-fanned .tab-stack > .receipt-tab,
   .calendar.is-fanned .tab-stack > .present-tab { transition-delay: 0s; }
+}
+
+/* ---------- Send a gift: "Decorate their tree" (optional step) ----------
+   A crop of the room's tree (base, lit bulbs, the star) with its 14 hooks as soft dots.
+   Tap a hook: the chosen ornament hangs there; tap it again: it comes off. */
+.present-tree__lead { margin: -8px 0 14px; font-style: italic; font-size: 0.9375rem; color: var(--ink-70); }
+.present-tree-step {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.present-tree {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  container-type: inline-size;        /* the ornaments are sized in cqi, like in the room */
+  background:
+    radial-gradient(60% 45% at 50% 42%, var(--star-glow-soft), transparent 75%),
+    var(--plum);
+  box-shadow: 0 1px 3px var(--paper-shadow);
+}
+.present-tree__layer {
+  position: absolute;
+  display: block;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+.present-tree__hook {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.present-tree__hook::before {             /* the free hook: a small soft light */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--cream);       /* a ring, so it never reads as one of the bulbs */
+  background: color-mix(in srgb, var(--plum) 55%, transparent);
+  opacity: 0.85;
+  box-shadow: 0 0 6px var(--star-glow);
+  transition: opacity 0.2s var(--ease), scale 0.2s var(--ease);
+}
+.present-tree__hook:hover::before { opacity: 1; scale: 1.2; }
+.present-tree__hook:active::before { scale: 0.9; }
+.present-tree__hook.is-hung::before { opacity: 0; }
+.present-tree__hook:focus-visible { outline: 1.5px solid var(--cream); outline-offset: -8px; }
+.present-tree__orn {
+  position: absolute;
+  left: 50%;
+  top: 50%;                               /* its loop on the hook */
+  width: calc(1.7 / 20 * 100cqi);         /* ORNAMENT_W over the crop width (script.js CROP) */
+  translate: -50% 0;
+  transform-origin: 50% 0;
+  pointer-events: none;
+}
+.present-tree__orn svg { display: block; width: 100%; height: auto; overflow: visible; }
+.present-tree__orn.is-warm-left .ornament__warm { transform: scaleX(-1); transform-origin: 20px 0; }
+.present-tree__tools .workshop__row { margin-inline: -6px; }
+.present-tree__shapes { display: grid; grid-template-columns: repeat(4, 44px); }
+.present-tree__hint { margin-top: 10px; font-style: italic; font-size: 0.875rem; color: var(--ink-70); }
+.present-tree__actions { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; }
+.present-tree__actions button:disabled { opacity: 0.4; cursor: default; }
+
+@media (max-width: 639px) {
+  .present-tree-step { grid-template-columns: 1fr; gap: 14px; }
+  .present-tree { width: min(240px, 100%); margin-inline: auto; }
+  .present-tree__tools { order: -1; display: grid; justify-items: center; text-align: center; }   /* choose first, then the tree to tap */
+  .present-tree__actions { justify-content: center; }
 }

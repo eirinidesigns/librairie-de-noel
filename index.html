@@ -32,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=74">
-  <script src="script.js?v=74" defer></script>
+  <link rel="stylesheet" href="style.css?v=79">
+  <script src="script.js?v=76" defer></script>
 </head>
 <body>
 
@@ -588,7 +588,7 @@
   <aside class="note receipt-card present-card" id="presentCard" role="dialog" aria-labelledby="presentStepTitle" tabindex="-1" hidden>
     <button class="note__close" id="presentClose" type="button" aria-label="Close">✕</button>
     <div class="receipt-card__progress" aria-hidden="true"><span id="presentProgress"></span></div>
-    <p class="receipt-card__count" id="presentCount">1 of 5</p>
+    <p class="receipt-card__count" id="presentCount">1 of 6</p>
     <h2 class="note__title receipt-card__q" id="presentStepTitle" tabindex="-1">Choose a book</h2>
 
     <section class="present-step" data-step="book">
@@ -605,6 +605,26 @@
     <section class="present-step" data-step="wrap" hidden>
       <div class="present-wrap-scene" id="presentWrapScene" aria-hidden="true"></div>
       <div class="receipt-card__chips present-chips" id="presentWraps" role="group" aria-label="Wrapping"></div>
+    </section>
+
+    <section class="present-step" data-step="tree" hidden>
+      <p class="present-tree__lead" id="presentTreeLead">optional, they’ll see it just like this</p>
+      <div class="present-tree-step">
+        <div class="present-tree" id="presentTree" role="group" aria-labelledby="presentTreeLead"></div>
+        <div class="present-tree__tools">
+          <p class="workshop__label" id="presentShapeLabel">shape</p>
+          <div class="workshop__row present-tree__shapes" id="presentShapes" role="group" aria-labelledby="presentShapeLabel"></div>
+          <p class="workshop__label" id="presentColourLabel">colour</p>
+          <div class="workshop__row" id="presentOrnColours" role="group" aria-labelledby="presentColourLabel"></div>
+          <p class="workshop__label" id="presentPatternLabel">pattern</p>
+          <div class="workshop__row" id="presentPatterns" role="group" aria-labelledby="presentPatternLabel"></div>
+          <p class="present-tree__hint">then tap a hook to hang it</p>
+          <div class="present-tree__actions">
+            <button class="receipt-card__again" id="presentTreeCopy" type="button">copy my tree</button>
+            <button class="receipt-card__again" id="presentTreeClear" type="button">clear</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="present-step" data-step="letter" hidden>
