@@ -32,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=73">
-  <script src="script.js?v=73" defer></script>
+  <link rel="stylesheet" href="style.css?v=74">
+  <script src="script.js?v=74" defer></script>
 </head>
 <body>
 
@@ -173,6 +173,14 @@
       <span class="pad__binding"></span>
     </div>
 
+    <!-- Phones only: one "today" tab; tapped, the paper slips below fan out above it -->
+    <button class="today-tab" id="todayTab" type="button" aria-expanded="false" aria-controls="tabStack">
+      <span class="today-tab__paper"><span class="today-tab__label">today</span> <span class="today-tab__mark" aria-hidden="true">✦</span><span class="today-tab__dot" id="todayDot" hidden></span></span>
+    </button>
+
+    <!-- The paper slips. Desktop and tablet: each in its own place by the calendar (this wrapper
+         is display: contents there). Phones: a small stack that fans out from the "today" tab. -->
+    <div class="tab-stack" id="tabStack">
     <!-- The folded note waits right next to the calendar (bottom-left), keeping the
          bottom-right corner free for the Netlify badge -->
     <button class="note-tab" id="noteTab" type="button" hidden><span class="note-tab__paper">today’s note</span></button>
@@ -184,6 +192,7 @@
     <button class="present-tab" id="presentTab" type="button" aria-haspopup="dialog" aria-expanded="false" hidden>
       <span class="present-tab__paper"><span>send a gift <svg class="bow-icon" aria-hidden="true" focusable="false"><use href="#icon-bow"/></svg></span></span>
     </button>
+    </div>
   </footer>
 
   <!-- ============ TODAY'S NOTE FROM THE BOOKSELLER ============

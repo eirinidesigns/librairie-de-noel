@@ -4090,3 +4090,112 @@ body.is-lights-out .present-spot { visibility: hidden; }
   overflow: visible;
   color: inherit;
 }
+
+/* ---------- Phones: one "today ✦" tab, the paper slips fan out above it ----------
+   Desktop and tablet: no "today" tab, and the wrapper is invisible to the layout, so the
+   note tab, the receipt strip and the gift tag keep their own grid places. */
+.today-tab { display: none; }
+.tab-stack { display: contents; }
+
+@media (max-width: 639px) {
+  /* above the date pad, on the left: clear of "X more nights…" (right of the pad) and the badge */
+  .today-tab {
+    display: block;
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 6px);
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: auto;
+    rotate: -2deg;
+    cursor: pointer;
+    filter: drop-shadow(0 6px 8px var(--paper-shadow));
+    transition: translate 0.25s var(--ease);
+  }
+  .today-tab[hidden] { display: none; }
+  .today-tab:active { translate: 0 1px; }
+  .today-tab:focus-visible { outline: 1px solid var(--cream); outline-offset: 4px; }
+  .today-tab__paper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+    min-height: 44px;
+    padding: 6px 20px 6px 12px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 1rem;
+    line-height: 1;
+    white-space: nowrap;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);   /* the note's folded corner */
+  }
+  .today-tab__mark { font-style: normal; font-size: 0.8125rem; color: var(--ink-70); }
+  .today-tab::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 12px;
+    height: 12px;
+    background: var(--paper-ear);
+    clip-path: polygon(0 0, 100% 100%, 0 100%);
+  }
+  /* something new today, not looked at yet */
+  .today-tab__dot {
+    position: absolute;
+    top: 7px;
+    right: 15px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--crown-bordeaux);
+  }
+  .today-tab__dot[hidden] { display: none; }
+
+  /* The stack: bottom to top the note, the receipt, the gift (so it reads gift · receipt · note) */
+  .tab-stack {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 6px + 44px + 10px);   /* above the "today" tab */
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    visibility: hidden;
+    transition: visibility 0s linear 0.3s;
+  }
+  .calendar.is-fanned .tab-stack { visibility: visible; transition-delay: 0s; }
+  .tab-stack > .note-tab,
+  .tab-stack > .receipt-tab,
+  .tab-stack > .present-tab {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    margin: 0;
+    animation: none;
+    opacity: 0;
+    translate: 0 10px;
+    transition: opacity 0.18s var(--ease), translate 0.3s var(--ease);
+  }
+  /* out one after another, from the bottom, 60ms apart */
+  .calendar.is-fanned .tab-stack > .note-tab,
+  .calendar.is-fanned .tab-stack > .receipt-tab,
+  .calendar.is-fanned .tab-stack > .present-tab {
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: calc(var(--i, 0) * 60ms);
+  }
+  .tab-stack .receipt-tab__paper { font-size: 0.75rem; }
+}
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  .tab-stack > .note-tab,
+  .tab-stack > .receipt-tab,
+  .tab-stack > .present-tab { translate: none; }
+  .calendar.is-fanned .tab-stack > .note-tab,
+  .calendar.is-fanned .tab-stack > .receipt-tab,
+  .calendar.is-fanned .tab-stack > .present-tab { transition-delay: 0s; }
+}

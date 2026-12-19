@@ -397,6 +397,75 @@ function setupNote(currentDay) {
   });
 }
 
+/* ---------- 7b. Phones: one "today ✦" tab ----------
+   On phones the paper slips (today's note, your receipt, send a gift…) wait folded under one
+   tab by the calendar. A tap fans them out above it, one after another; a slip opens its card
+   as before. Tap outside, Esc, or the tab again folds them back. Desktop and tablet don't show
+   this tab: there the slips keep their own places (style.css). */
+const TODAY_SEEN_KEY = 'librairie-de-noel:today-seen';   // the day whose slips were last looked at
+
+function setupTodayTab(currentDay) {
+  const tab = document.getElementById('todayTab');
+  const stack = document.getElementById('tabStack');
+  const dot = document.getElementById('todayDot');
+  const calendar = document.querySelector('.calendar');
+  const mark = tab.querySelector('.today-tab__mark');
+  const slips = [...stack.children].filter(el => el.matches('button'));
+  let open = false;
+
+  // a dot until today's slips have been looked at once (kept per day)
+  let seen = null;
+  try { seen = Number(localStorage.getItem(TODAY_SEEN_KEY)); } catch { /* private mode */ }
+  dot.hidden = seen === currentDay;
+
+  // the slips that are out today, bottom to top: the note, the receipt, the gift
+  const shown = () => slips.filter(el => !el.hidden);
+  const restack = () => shown().forEach((el, i) => el.style.setProperty('--i', i));
+  const fitTab = () => {
+    tab.hidden = shown().length === 0;
+    if (tab.hidden && open) fold();
+  };
+  const watch = new MutationObserver(() => { restack(); fitTab(); });
+  slips.forEach(el => watch.observe(el, { attributes: true, attributeFilter: ['hidden'] }));
+  restack();
+  fitTab();
+
+  function paperSound() {
+    presentNoise(0.16, x => Math.sin(Math.PI * x) * (1 - x) * 0.8, 'bandpass', 3200, 0.9, 0.05);
+  }
+  function fan() {
+    if (open) return;
+    open = true;
+    restack();
+    calendar.classList.add('is-fanned');
+    tab.setAttribute('aria-expanded', 'true');
+    tab.setAttribute('aria-label', 'Fold today\u2019s papers away');
+    mark.textContent = '✕';
+    paperSound();
+    if (!dot.hidden) {
+      dot.hidden = true;
+      try { localStorage.setItem(TODAY_SEEN_KEY, String(currentDay)); } catch { /* private mode */ }
+    }
+  }
+  function fold() {
+    if (!open) return;
+    open = false;
+    calendar.classList.remove('is-fanned');
+    tab.setAttribute('aria-expanded', 'false');
+    tab.removeAttribute('aria-label');
+    mark.textContent = '✦';
+  }
+  tab.addEventListener('click', () => (open ? fold() : fan()));
+  // a slip opens its card (its own handler), and the stack folds back behind it
+  stack.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(fold, 0); });
+  document.addEventListener('pointerdown', e => {
+    if (open && !tab.contains(e.target) && !stack.contains(e.target)) fold();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && open) { fold(); tab.focus({ preventScroll: true }); }
+  });
+}
+
 // Small text helpers for the note: "The snow has started" → "The snow has started."
 function withFullStop(text) {
   return /[.!?]$/.test(text) ? text : text + '.';
@@ -8413,6 +8482,7 @@ setupPresentReceiver(currentDay);  // …and opening one (?gift=…, any day)
 setupSoundToggle();
 buildCalendar(currentDay);
 setupNote(currentDay);
+setupTodayTab(currentDay);         // phones: the slips fold under one "today" tab
 setupSconces(sconceLights);
 setupPanorama();
 
