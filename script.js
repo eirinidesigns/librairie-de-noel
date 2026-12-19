@@ -7659,6 +7659,13 @@ const PRESENT_BOX_SRC = {
   bordeaux: 'assets/objects/giftbox-bordeaux.webp',
   fir: 'assets/objects/giftbox-green.webp',
 };
+// In the cards the box is shown large: the hi-res close-ups (the scene pictures stay on the rug)
+const PRESENT_BOX_CLOSEUP = {
+  kraft: 'assets/objects/giftbox-closeup-kraft.webp',
+  bordeaux: 'assets/objects/giftbox-closeup-bordeaux.webp',
+  fir: 'assets/objects/giftbox-closeup-green.webp',
+};
+const PRESENT_BOX_CLOSEUP_SIZE = [745, 793];
 const PRESENT_TAG_NAME_MAX = 8;                         // longer names: the tag says "for you" (the banner has the full name)
 const PRESENT_BOX_ALPHA = 0.3;
 
@@ -7790,27 +7797,33 @@ function coverEl(book) {
 }
 // The gift box: the same picture in two halves (so the paper can tear down the middle), and
 // the tag's handwriting, written along the kraft tag that hangs on its right side
-function boxEl({ wrap, to }, { envelope = null } = {}) {
-  const el = presentEl('div', 'present-box');
+function boxEl({ wrap, to }, { envelope = null, closeup = false } = {}) {
+  const el = presentEl('div', closeup ? 'present-box present-box--closeup' : 'present-box');
   el.dataset.wrap = wrap;
-  const src = PRESENT_BOX_SRC[wrap] || PRESENT_BOX_SRC.kraft;
+  const set = closeup ? PRESENT_BOX_CLOSEUP : PRESENT_BOX_SRC;
+  const [w, h] = closeup ? PRESENT_BOX_CLOSEUP_SIZE : [358, 359];
   ['l', 'r'].forEach(side => {
     const half = presentEl('span', `present-box__half present-box__half--${side}`);
     const img = presentEl('img', 'present-box__img');
-    img.src = src;
+    img.src = set[wrap] || set.kraft;
     img.alt = '';
-    img.width = 358;
-    img.height = 359;
+    img.width = w;
+    img.height = h;
     img.draggable = false;
     half.append(img);
     el.append(half);
   });
   if (envelope) el.append(envelope);
   const tag = presentEl('span', 'present-box__tag');
-  const short = to && [...to].length <= PRESENT_TAG_NAME_MAX;
-  tag.append(presentEl('span', 'present-box__tag-text', to ? `for ${short ? to : 'you'}` : 'for ___'));
+  tag.append(presentEl('span', 'present-box__tag-text'));
   el.append(tag);
+  setBoxTag(el, to);
   return el;
+}
+// "for <name>" on the tag; a long name becomes "for you" (the banner has it in full), none yet: "for ___"
+function setBoxTag(box, to) {
+  const short = to && [...to].length <= PRESENT_TAG_NAME_MAX;
+  box.querySelector('.present-box__tag-text').textContent = to ? `for ${short ? to : 'you'}` : 'for ___';
 }
 // An envelope: inside, a letter slot, the pocket, the flap (it turns in 3D) and the wax seal
 function envelopeEl({ seal }, { sealTag = 'span' } = {}) {
@@ -7960,7 +7973,7 @@ function setupPresentSender(currentDay) {
 
   // 2. The wrapping: on a parcel, with its tag
   const wrapScene = $('presentWrapScene');
-  const drawParcel = () => wrapScene.replaceChildren(boxEl(gift));
+  const drawParcel = () => wrapScene.replaceChildren(boxEl(gift, { closeup: true }));
   const chips = (holder, list, key, after) => {
     Object.entries(list).forEach(([value, label]) => {
       const c = presentEl('button', 'receipt-card__chip present-chip', label);
@@ -7984,7 +7997,11 @@ function setupPresentSender(currentDay) {
   chips($('presentPapers'), PRESENT_PAPERS, 'paper', () => { letter.dataset.paper = gift.paper; });
   chips($('presentSeals'), PRESENT_SEALS, 'seal', () => { sealDot.dataset.seal = gift.seal; });
   const grow = () => { msgField.style.height = 'auto'; msgField.style.height = `${msgField.scrollHeight}px`; };
-  toField.addEventListener('input', () => { gift.to = toField.value.trim(); });
+  toField.addEventListener('input', () => {
+    gift.to = toField.value.trim();
+    const shown = wrapScene.querySelector('.present-box');   // the "Wrap it" box, if they go back to it
+    if (shown) setBoxTag(shown, gift.to);
+  });
   fromField.addEventListener('input', () => { gift.from = fromField.value.trim(); });
   msgField.addEventListener('input', () => {
     gift.msg = msgField.value.trim();
@@ -7999,7 +8016,7 @@ function setupPresentSender(currentDay) {
     const env = envelopeEl(gift);
     const tucked = envelopeEl(gift);
     tucked.classList.add('is-tucked');
-    const parcel = boxEl(gift, { envelope: tucked });
+    const parcel = boxEl(gift, { envelope: tucked, closeup: true });
     const big = presentEl('div', 'present-sealing__envelope');
     const paper = letterEl(gift);
     paper.classList.add('is-mini');
@@ -8135,7 +8152,12 @@ function setupPresentSender(currentDay) {
     from = document.activeElement;
     card.hidden = false;
     tab.setAttribute('aria-expanded', 'true');
-    if (to !== null) { gift.to = to.slice(0, PRESENT_LIMITS.name); toField.value = gift.to; }
+    if (to !== null) {
+      gift.to = to.slice(0, PRESENT_LIMITS.name);
+      toField.value = gift.to;
+      const shown = wrapScene.querySelector('.present-box');
+      if (shown) setBoxTag(shown, gift.to);
+    }
     show(0);
   }
   function close() {
@@ -8208,7 +8230,7 @@ async function setupPresentReceiver(currentDay) {
   book.setAttribute('role', 'img');
   book.setAttribute('aria-label', `${b.t}${b.a ? `, by ${b.a}` : ''}`);
   book.append(cover, sparkles);
-  const wrapped = boxEl(gift);
+  const wrapped = boxEl(gift, { closeup: true });
   wrapped.classList.add('is-big');
   const envelope = envelopeEl(gift, { sealTag: 'button' });
   const waxButton = envelope.querySelector('.present-seal');
