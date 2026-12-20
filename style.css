@@ -108,6 +108,13 @@
   --crown-cream: #efe4cf;
   --cracker-inside: #f6efe2;             /* the paper inside a torn cracker */
   /* Send a gift (day 15): the Éditions covers, the wrapping papers, the letter and its envelope */
+  /* Book spine poetry (day 16): the cloths of the thirty spines, their gold, and the story's table */
+  --spine-bordeaux: #6b2a35;  --spine-fir: #2b4536;   --spine-midnight: #243052; --spine-mustard: #b48a3a;
+  --spine-plum: #4e2a48;      --spine-cream: #e6dcc5; --spine-kraft: #a9845a;    --spine-ink: #2b2230;
+  --spine-gold: #dcbf86;
+  --spine-shelf: #4a3022;
+  --table-wood: #2e1d15;
+  --table-top: #4a3022;
   --cover-1: #7a2e3a;  --cover-2: #2e3f5c;  --cover-3: #1f3a2e;  --cover-4: #4a3b52;
   --cover-5: #b5835a;  --cover-6: #6c8a4f;  --cover-7: #3d5a3a;  --cover-8: #5a6b7a;
   --cover-9: #4b4f5c;  --cover-10: #2b2230; --cover-11: #8b2c3a; --cover-12: #7f9c8a;
@@ -4321,4 +4328,207 @@ body.is-lights-out .present-spot { visibility: hidden; }
 @keyframes present-glow-calm {                          /* less motion: only the light breathes */
   0%, 100% { opacity: 0.2; }
   50%      { opacity: 0.45; }
+}
+
+/* ---------- Book spine poetry (day 16+) ---------- */
+.spine-spot::before { inset: -20% -10%; }
+.note.spine-card { width: min(600px, calc(100vw - 24px)); }
+.spine-card__title { margin-top: 2px; }
+.spine-card__lead { margin: 4px 0 14px; font-style: italic; color: var(--ink-70); }
+
+/* the shelf: spines standing upright on a plank, a row that scrolls sideways */
+.spine-shelf {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  height: 236px;
+  margin-inline: -24px;
+  padding: 10px 24px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  border-bottom: 12px solid var(--spine-shelf);
+  box-shadow: 0 6px 8px -6px var(--paper-shadow);
+  overscroll-behavior-x: contain;
+}
+.spine {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--thick);
+  height: var(--len);
+  padding: 0;
+  border: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--cloth);
+  color: var(--type);
+  cursor: pointer;
+  touch-action: pan-x;                    /* sideways: the shelf scrolls; down: the book comes with you */
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: inset 2px 0 2px color-mix(in srgb, var(--ink) 35%, transparent), inset -1px 0 0 color-mix(in srgb, var(--cream) 12%, transparent);
+  transition: translate 0.2s var(--ease), opacity 0.25s var(--ease), width 0.3s var(--ease);
+}
+/* cloth and paper grain, very faint */
+.spine::after,
+.stack-book::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='80' height='80' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.35;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.spine__title {
+  white-space: nowrap;
+  line-height: 1;
+  pointer-events: none;
+}
+.spine .spine__title {                  /* turned a quarter, top to bottom, like a real spine */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  rotate: 90deg;
+}
+.spine--gloock { font-family: var(--font-sign); font-size: 11.5px; }
+.spine--serif  { font-family: var(--font-serif); font-style: italic; font-size: 15px; }
+.spine--mono   { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.02em; }
+/* trims: two thin gold bands near each end, or a small diamond */
+.spine[data-trim="bands"]::before {
+  content: "";
+  position: absolute;
+  inset: 12px 4px;
+  border-block: 4px double var(--type);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.spine[data-trim="ornament"]::before {
+  content: "◆";
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  translate: -50% 0;
+  font-size: 7px;
+  color: var(--type);
+  pointer-events: none;
+}
+@media (hover: hover) { .spine:not(:disabled):hover { translate: 0 -6px; } }
+.spine:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; z-index: 1; }
+.spine.is-out { width: 0; opacity: 0; pointer-events: none; }   /* the shelf closes up behind it */
+.spine[aria-disabled="true"] { cursor: default; }
+.spine.is-lifting { opacity: 0.3; }
+.spine--ghost {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  pointer-events: none;
+  rotate: -6deg;
+  box-shadow: 0 12px 20px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+/* the stack: books lying flat, spine out, the newest on top; slightly uneven, like a real pile */
+.spine-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 236px;
+  margin-top: 16px;
+  padding: 8px 0 6px;
+  border-bottom: 1px solid var(--ink-30);
+  transition: background-color 0.2s var(--ease);
+}
+.spine-stack.is-target { background: color-mix(in srgb, var(--lamp-mid) 60%, transparent); }
+.spine-stack__empty {
+  position: absolute;
+  inset: auto 0 40%;
+  margin: 0;
+  text-align: center;
+  font-style: italic;
+  color: var(--ink-70);
+  pointer-events: none;
+}
+.stack-book {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: min(var(--w), 100%);
+  height: calc(var(--thick) * 0.85);
+  margin-top: -1px;
+  padding: 0 34px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--cloth);
+  color: var(--type);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  translate: var(--dx) 0;
+  rotate: var(--tilt);
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--cream) 14%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, var(--ink) 24%, transparent),
+    0 3px 4px -1px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.stack-book .spine__title { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.stack-book.spine--serif { font-size: 17px; }
+.stack-book.spine--gloock, .stack-book.spine--mono { font-size: 13px; }
+.stack-book[data-trim="bands"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px 16px;
+  border-inline: 4px double var(--type);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.spine__orn {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  rotate: 45deg;
+  background: var(--type);
+  pointer-events: none;
+}
+.spine__orn--end { left: auto; right: 14px; }
+.stack-book.is-dragging { z-index: 2; cursor: grabbing; box-shadow: 0 10px 18px color-mix(in srgb, var(--ink) 40%, transparent); }
+.stack-book:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; z-index: 1; }
+
+/* the poem, easy to read */
+.spine-pile { display: grid; grid-template-columns: 1.35fr 1fr; gap: 22px; align-items: end; }
+.spine-poem { min-height: 1.5em; padding-bottom: 8px; }
+@media (max-width: 639px) {
+  .spine-pile { grid-template-columns: 1fr; gap: 0; }
+  .spine-poem { margin-top: 14px; padding-bottom: 0; text-align: center; }
+}
+.spine-poem__line { margin: 0; font-family: var(--font-serif); font-style: italic; font-size: 1.375rem; line-height: 1.3; color: var(--ink); }
+.spine-card__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 20px; margin-top: 18px; }
+.spine-card__actions button:disabled { opacity: 0.4; cursor: default; }
+
+@media (max-width: 639px) {
+  .spine-shelf { height: 226px; margin-inline: -18px; padding-inline: 18px; }
+  .spine-stack { min-height: 226px; }
+  .stack-book { padding: 0 26px; }
+  .spine-poem__line { font-size: 1.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spine, .spine-stack { transition: none; }
+}
+/* phones and narrow tablets: the tall card ends 64px above the bottom, clear of the Netlify badge (it scrolls inside) */
+@media (max-width: 899px) {
+  .note.spine-card {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    translate: -50% 0;
+    max-height: calc(100svh - 72px - env(safe-area-inset-bottom));
+  }
 }

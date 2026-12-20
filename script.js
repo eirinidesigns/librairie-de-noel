@@ -148,26 +148,27 @@ const DAYS = [
     title: 'A Christmas cracker',
     text: 'Someone left a Christmas cracker on the parcels. In Britain you pull one with a friend at the table: a bang, a paper crown, a terrible joke, and a little fortune for the new year.' },
 
-  // Days 16–21 are interactions we'll build later. For now: title and text only.
+  // Days 17–21 are interactions we'll build later. For now: title and text only.
+  // teaser: what the day before says about it ("Tomorrow: …"), when its title shouldn't give it away
   { day: 15, layer: null, interaction: 'send-gift',
     title: 'Send a gift',
     text: 'Tonight the bookseller is wrapping presents. Pick a book, write a letter, and send it to someone you love. It will be waiting under their tree.' },
-  { day: 16, layer: null, interaction: 'decorate-tree',
-    title: 'Decorate the tree',
-    text: 'A box of glass baubles waits by the tree. Hang them wherever you like.' },
-  { day: 17, layer: null, interaction: 'letter',
+  { day: 16, layer: null, interaction: 'spine-poetry', teaser: 'a poem hidden in the shelves',
+    title: 'Book spine poetry',
+    text: 'A bookseller’s game for slow Sundays: stack a few books so their spines read like a poem. Every stack tells a different story.' },
+  { day: 17, layer: null, interaction: 'letter', teaser: 'something new in the shop',
     title: 'A letter to Paris',
     text: 'Someone left paper and an envelope on the windowsill. Who would you write to in Paris tonight?' },
-  { day: 18, layer: null, interaction: 'snowstorm',
+  { day: 18, layer: null, interaction: 'snowstorm', teaser: 'one more surprise in the shop',
     title: 'A snowstorm',
     text: 'The wind picks up and the snow comes down hard. A good night to stay inside.' },
-  { day: 19, layer: null, interaction: 'carols',
+  { day: 19, layer: null, interaction: 'carols', teaser: 'a little more magic before Christmas',
     title: 'Carols on the record player',
     text: 'Lower the needle onto the old record, and the shop fills with carols.' },
-  { day: 20, layer: null, interaction: 'santa-calls',
+  { day: 20, layer: null, interaction: 'santa-calls', teaser: 'Christmas Eve in the shop',
     title: 'Santa calls',
     text: 'The telephone is ringing. Who would call a bookshop this late on a winter night?' },
-  { day: 21, layer: null, interaction: 'reader',
+  { day: 21, layer: null, interaction: 'reader', teaser: 'Christmas Day in the shop',
     title: 'Someone is reading in the armchair',
     text: 'Curled up by the lamp, turning the pages slowly. Merry Christmas from the Librairie de Noël.' },
 ];
@@ -356,7 +357,7 @@ function setupNote(currentDay) {
   // From day 2, a whispered hint about the bookmarks at the end of the note
   document.getElementById('notePsst').hidden = currentDay < 2;
   document.getElementById('noteNext').textContent = next
-    ? `Tomorrow: ${lowerFirst(next.title)}.`
+    ? `Tomorrow: ${next.teaser || lowerFirst(next.title)}.`
     : '';
 
   // byHand = the visitor folded it. Only then do we move focus and remember it;
@@ -7686,6 +7687,603 @@ function setupCracker(currentDay) {
 }
 
 
+/* ---------- 10v. Book spine poetry (from day 16) ----------
+   A row of books on the left shelf, by the lamp, opens a card: a shelf of thirty spines.
+   Tap or drag one down and it lies on your stack, spine out. Three to six books, read top
+   to bottom, make a poem. The stack is kept for the next visit; the story shows it on a table. */
+
+const SPINE_SPOT = { x: 16.6, y: 50.4, w: 4.8, h: 5.8 };   // the books lying by the lamp, lower left shelf (% of the scene; the row above has a bookmark)
+const SPINE_KEY = 'librairie-de-noel:spine-poem';
+const SPINE_MIN = 3, SPINE_MAX = 6;
+const SPINE_TITLES = [
+  'under the snow', 'a door left open', 'somewhere in Paris', 'someone waiting for you', 'the last letter',
+  'before the lights go out', 'all the quiet hours', 'a winter like this', 'the stranger’s coat', 'notes in the margin',
+  'the second chance', 'if you stay', 'a map of small things', 'after midnight', 'the house on the corner',
+  'what the river knew', 'hot chocolate & other cures', 'one more chapter', 'the bells at nine', 'a room full of books',
+  'where the snow falls softly', 'the night train', 'everything we kept', 'not yet goodbye', 'a little light',
+  'the bookseller’s secret', 'dear stranger', 'home is a feeling', 'the year we found', 'and then it snowed',
+];
+// cloth colours (style.css tokens) and whether the type on them is ink (light cloth) or gold
+const SPINE_COLOURS = [
+  ['bordeaux', false], ['fir', false], ['midnight', false], ['mustard', true],
+  ['plum', false], ['cream', true], ['kraft', true], ['ink', false],
+];
+const SPINE_FONTS = {                                     // [css family, card size px, canvas size, char width in em]
+  gloock: ['var(--font-sign)', 11.5, 40, 0.58],
+  serif:  ['var(--font-serif)', 15, 50, 0.43],
+  mono:   ['var(--font-mono)', 11.5, 38, 0.6],
+};
+const SPINE_FONT_CANVAS = { gloock: 'Gloock', serif: '"Instrument Serif"', mono: '"Courier Prime"' };
+// Each book, made once with a fixed seed: its cloth, type, length (fits its title), thickness and trim
+const SPINES = (() => {
+  const random = seededRandom(1620);
+  const fonts = Object.keys(SPINE_FONTS);
+  return SPINE_TITLES.map((title, i) => {
+    const font = fonts[(i + Math.floor(i / 3)) % 3];
+    const [, size, , em] = SPINE_FONTS[font];
+    const [colour, light] = SPINE_COLOURS[(i * 3 + Math.floor(i / 8)) % SPINE_COLOURS.length];
+    const length = Math.round(title.length * size * em + 48 + random() * 22);   // px on the card's shelf
+    return {
+      i, title, font, colour, light, length,
+      thick: Math.round(30 + random() * 14),
+      trim: i % 3 === 0 ? 'bands' : i % 5 === 1 ? 'ornament' : 'none',
+      dx: Math.round((random() * 2 - 1) * 8),               // how it lies on a pile: ±8px, ±1.5°
+      tilt: +((random() * 2 - 1) * 1.5).toFixed(2),
+    };
+  });
+})();
+const SPINE_LONGEST = Math.max(...SPINES.map(b => b.length));
+const SPINE_SHORTEST = Math.min(...SPINES.map(b => b.length));
+
+function getSpinePoem() {
+  try {
+    const list = JSON.parse(localStorage.getItem(SPINE_KEY) || '[]');
+    return Array.isArray(list) ? [...new Set(list.filter(i => Number.isInteger(i) && i >= 0 && i < SPINES.length))].slice(0, SPINE_MAX) : [];
+  } catch { return []; }
+}
+function setSpinePoem(list) {
+  try { localStorage.setItem(SPINE_KEY, JSON.stringify(list)); } catch { /* private mode: just this visit */ }
+}
+const spineLines = list => list.map(i => SPINES[i].title);
+
+/* --- The story: the stack on a dark wooden table, a warm light from the left --- */
+function paintSpineStory(ground, list, bg, k = 1) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const light = bg === 'cream';
+  const c = sizedCanvas(Math.round(STORY_W * k), Math.round(STORY_H * k));
+  const o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(ground, 0, 0, c.width, c.height);
+  o.scale(k, k);
+
+  // the table: its top edge, then its front, with a little grain
+  const TABLE = 1480, EDGE = 26;
+  o.fillStyle = token('--table-top');
+  o.fillRect(0, TABLE, STORY_W, EDGE);
+  o.fillStyle = token('--table-wood');
+  o.fillRect(0, TABLE + EDGE, STORY_W, STORY_H - TABLE - EDGE);
+  const grain = seededRandom(1616);
+  o.strokeStyle = token('--table-top');
+  o.lineWidth = 2;
+  for (let i = 0; i < 26; i++) {
+    const y = TABLE + EDGE + 14 + grain() * (STORY_H - TABLE - EDGE - 20);
+    o.globalAlpha = 0.12 + grain() * 0.18;
+    o.beginPath();
+    o.moveTo(0, y);
+    o.bezierCurveTo(STORY_W * 0.3, y + (grain() - 0.5) * 14, STORY_W * 0.7, y + (grain() - 0.5) * 14, STORY_W, y + (grain() - 0.5) * 10);
+    o.stroke();
+  }
+  o.globalAlpha = 1;
+  o.fillStyle = 'rgb(255 236 200 / 0.16)';                 // the lit lip of the table
+  o.fillRect(0, TABLE, STORY_W, 3);
+
+  // the books, from the bottom up, each one shading the one under it
+  const books = list.map(i => SPINES[i]);
+  const thick = b => 108 + (b.thick - 30) * 2.4;
+  const wide = b => 700 + (b.length - SPINE_SHORTEST) / Math.max(1, SPINE_LONGEST - SPINE_SHORTEST) * 150;   // ~780 on average
+  let y = TABLE;
+  const placed = [];
+  for (let n = books.length - 1; n >= 0; n--) {
+    const b = books[n], h = thick(b);
+    placed[n] = { b, w: wide(b), h, cy: y - h / 2 };
+    y -= h - 2;
+  }
+  const top = y;
+  for (let n = books.length - 1; n >= 0; n--) {
+    const { b, w, h, cy } = placed[n];
+    o.save();
+    o.translate(STORY_W / 2 + b.dx * 3, cy);
+    o.rotate(b.tilt * 0.6 * Math.PI / 180);
+    const x = -w / 2, yy = -h / 2;
+    o.shadowColor = light ? 'rgb(43 34 48 / 0.35)' : 'rgb(0 0 0 / 0.5)';
+    o.shadowBlur = 22 * k;
+    o.shadowOffsetY = 10 * k;
+    o.shadowOffsetX = 8 * k;
+    o.fillStyle = token(`--spine-${b.colour}`);
+    o.beginPath();
+    o.roundRect(x, yy, w, h, 6);
+    o.fill();
+    o.shadowColor = 'transparent';
+    // cloth: a lit top edge, a shaded bottom one
+    o.fillStyle = 'rgb(255 240 215 / 0.14)';
+    o.fillRect(x + 4, yy + 3, w - 8, 3);
+    o.fillStyle = 'rgb(0 0 0 / 0.22)';
+    o.fillRect(x + 4, yy + h - 7, w - 8, 5);
+    const ink = token(b.light ? '--ink' : '--spine-gold');
+    if (b.trim === 'bands') {
+      o.fillStyle = ink;
+      [x + 44, x + 54, x + w - 54, x + w - 44].forEach(bx => o.fillRect(bx, yy + 8, 3, h - 16));
+    } else if (b.trim === 'ornament') {
+      o.fillStyle = ink;
+      [x + 50, x + w - 50].forEach(ox => {
+        o.beginPath();
+        o.moveTo(ox, -11); o.lineTo(ox + 8, 0); o.lineTo(ox, 11); o.lineTo(ox - 8, 0);
+        o.closePath();
+        o.fill();
+      });
+    }
+    // the title, left to right, as large as fits between the trims
+    const [, , size] = SPINE_FONTS[b.font];
+    let fs = size * 1.15;
+    const family = SPINE_FONT_CANVAS[b.font];
+    const style = b.font === 'serif' ? 'italic ' : '';
+    o.font = `${style}${fs}px ${family}`;
+    const room = w - 160;
+    while (o.measureText(b.title).width > room && fs > 24) { fs -= 1; o.font = `${style}${fs}px ${family}`; }
+    o.fillStyle = ink;
+    o.textAlign = 'center';
+    o.textBaseline = 'middle';
+    o.fillText(b.title, 0, b.font === 'serif' ? 2 : 1);
+    o.restore();
+  }
+  // a soft warm light from the left over the stack
+  const lamp = o.createRadialGradient(80, top + (TABLE - top) * 0.45, 40, 80, top + (TABLE - top) * 0.45, 900);
+  lamp.addColorStop(0, 'rgb(255 190 120 / 0.2)');
+  lamp.addColorStop(1, 'rgb(255 190 120 / 0)');
+  o.fillStyle = lamp;
+  o.fillRect(0, 0, STORY_W, TABLE + EDGE);
+
+  const tracked = (text, size, yy, tr, col) => {
+    o.font = `${size}px "Courier Prime"`;
+    o.fillStyle = col;
+    o.textAlign = 'left';
+    o.textBaseline = 'alphabetic';
+    const w = [...text].reduce((sum, ch) => sum + o.measureText(ch).width + tr, -tr);
+    let x = STORY_W / 2 - w / 2;
+    [...text].forEach(ch => { o.fillText(ch, x, yy); x += o.measureText(ch).width + tr; });
+  };
+  const text = token(light ? '--ink' : '--cream');
+  tracked('A BOOK SPINE POEM · LIBRAIRIE DE NOËL', 24, Math.max(230, top - 70), 5, text);
+  // under the stack, on the table's front (light type on the dark wood, whatever the ground)
+  o.textAlign = 'center';
+  o.font = '30px "Courier Prime"';
+  o.fillStyle = token('--cream');
+  o.fillText('stack yours → librairiedenoel.netlify.app', STORY_W / 2, TABLE + EDGE + 86);
+  o.globalAlpha = 0.6;
+  tracked('DESIGNED BY @EIRINIDESIGNS', 16, TABLE + EDGE + 132, 3, token('--cream'));
+  o.globalAlpha = 1;
+  return c;
+}
+
+function setupSpinePoetry(currentDay) {
+  if (currentDay < 16) return;
+  const $ = id => document.getElementById(id);
+  const inner = document.querySelector('.scene__inner');
+  const card = $('spineCard');
+  if (!card) return;
+  const status = $('spineStatus');
+
+  // --- In the room: a soft warm light on the books by the lamp ---
+  const spot = document.createElement('button');
+  spot.type = 'button';
+  spot.className = 'show-spot spine-spot';
+  spot.setAttribute('aria-label', 'Book spine poetry: stack books so their titles make a poem');
+  spot.setAttribute('aria-haspopup', 'dialog');
+  spot.setAttribute('aria-expanded', 'false');
+  placeInScene(spot, SPINE_SPOT);
+  inner.append(spot);
+  let hint = null;
+  if (currentDay === 16) {
+    hint = document.createElement('p');
+    hint.className = 'show-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.textContent = 'a poem in the shelves?';
+    placeInScene(hint, { x: SPINE_SPOT.x + SPINE_SPOT.w / 2, y: SPINE_SPOT.y - 0.6 });
+    spot.after(hint);                                     // it stays by the books, even off screen on phones
+    const lift = on => () => hint.classList.toggle('is-lifted', on);
+    spot.addEventListener('pointerenter', lift(true));
+    spot.addEventListener('pointerleave', lift(false));
+    spot.addEventListener('focus', lift(true));
+    spot.addEventListener('blur', lift(false));
+  }
+
+  // --- Sounds: a book laid on the pile, a slide back onto the shelf ---
+  const thump = () => {
+    presentThump(0.09, 110, 46);
+    presentNoise(0.05, x => (1 - x) ** 3, 'lowpass', 700, 0.7, 0.1);
+  };
+  const slide = () => presentNoise(0.12, x => Math.sin(Math.PI * x) * 0.8, 'bandpass', 2200, 0.8, 0.05);
+
+  // --- The shelf ---
+  const shelf = $('spineShelf'), stackEl = $('spineStack'), poem = $('spinePoem'), empty = $('spineEmpty');
+  const spineEls = SPINES.map(b => {
+    const el = presentEl('button', `spine spine--${b.font}`);
+    el.type = 'button';
+    el.dataset.i = b.i;
+    el.style.setProperty('--cloth', `var(--spine-${b.colour})`);
+    el.style.setProperty('--type', b.light ? 'var(--ink)' : 'var(--spine-gold)');
+    el.style.setProperty('--len', `${b.length}px`);
+    el.style.setProperty('--thick', `${b.thick}px`);
+    el.dataset.trim = b.trim;
+    el.append(presentEl('span', 'spine__title', b.title));
+    el.setAttribute('aria-label', `Add “${b.title}” to the stack`);
+    shelf.append(el);
+    return el;
+  });
+
+  let stack = getSpinePoem();
+  const bookEls = new Map();                              // index → the book lying on the pile
+  function bookEl(i) {
+    if (bookEls.has(i)) return bookEls.get(i);
+    const b = SPINES[i];
+    const el = presentEl('button', `stack-book spine--${b.font}`);
+    el.type = 'button';
+    el.setAttribute('role', 'listitem');
+    el.dataset.i = i;
+    el.dataset.trim = b.trim;
+    el.style.setProperty('--cloth', `var(--spine-${b.colour})`);
+    el.style.setProperty('--type', b.light ? 'var(--ink)' : 'var(--spine-gold)');
+    el.style.setProperty('--w', `${62 + (b.length - SPINE_SHORTEST) / Math.max(1, SPINE_LONGEST - SPINE_SHORTEST) * 34}%`);
+    el.style.setProperty('--thick', `${b.thick}px`);
+    el.style.setProperty('--dx', `${b.dx}px`);
+    el.style.setProperty('--tilt', `${b.tilt}deg`);
+    el.append(presentEl('span', 'spine__title', b.title));
+    if (b.trim === 'ornament') el.append(presentEl('i', 'spine__orn'), presentEl('i', 'spine__orn spine__orn--end'));
+    attachStackDrag(el, i);
+    bookEls.set(i, el);
+    return el;
+  }
+
+  // draw everything from `stack`; books already on the pile glide to their new places (FLIP)
+  function render({ flip = true, focus = null } = {}) {
+    const before = new Map([...bookEls].map(([i, el]) => [i, el.isConnected ? el.getBoundingClientRect() : null]));
+    [...bookEls.keys()].forEach(i => { if (!stack.includes(i)) { bookEls.get(i).remove(); bookEls.delete(i); } });
+    // put them in order without moving a book that's in the hand (moving it would drop the pointer)
+    const want = stack.map(bookEl);
+    const have = [...stackEl.querySelectorAll('.stack-book')];
+    if (want.length !== have.length || want.some((el, n) => el !== have[n])) {
+      const held = want.find(el => el.classList.contains('is-dragging') && el.isConnected);
+      if (!held) want.forEach(el => stackEl.append(el));
+      else {
+        const d = want.indexOf(held);
+        want.slice(0, d).forEach(el => stackEl.insertBefore(el, held));
+        let ref = held;
+        want.slice(d + 1).forEach(el => { ref.after(el); ref = el; });
+      }
+    }
+    empty.hidden = stack.length > 0;
+    stack.forEach((i, n) => {
+      const el = bookEls.get(i);
+      el.setAttribute('aria-label', `“${SPINES[i].title}”, line ${n + 1} of ${stack.length}. Arrow keys move it, Enter puts it back on the shelf`);
+      const was = before.get(i);
+      if (!flip || reduceMotion || !was || el.classList.contains('is-dragging')) return;
+      const now = el.getBoundingClientRect();
+      const dy = was.top - now.top;
+      if (Math.abs(dy) > 1) el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    });
+    const full = stack.length >= SPINE_MAX;
+    spineEls.forEach((el, i) => {
+      const out = stack.includes(i);
+      el.classList.toggle('is-out', out);
+      el.disabled = out;
+      el.setAttribute('aria-disabled', String(full && !out));
+    });
+    poem.replaceChildren(...spineLines(stack).map(t => presentEl('p', 'spine-poem__line', t)));
+    $('spineSave').disabled = stack.length < SPINE_MIN;
+    $('spineCopy').disabled = stack.length < 1;
+    setSpinePoem(stack);
+    if (focus !== null && bookEls.has(focus)) bookEls.get(focus).focus({ preventScroll: true });
+  }
+
+  // a spine onto the top of the pile: it turns and slides in from where it stood
+  function add(i, from = null) {
+    if (stack.includes(i)) return;
+    if (stack.length >= SPINE_MAX) { status.textContent = 'Six books at most: tap one on the stack to put it back.'; nudgeFull(); return; }
+    const src = (from || spineEls[i]).getBoundingClientRect();
+    stack = [i, ...stack];
+    render();
+    const el = bookEls.get(i);
+    thump();
+    status.textContent = `“${SPINES[i].title}” is on top of your stack.`;
+    if (reduceMotion) return;
+    const dst = el.getBoundingClientRect();
+    el.animate([
+      { translate: `${src.left + src.width / 2 - (dst.left + dst.width / 2)}px ${src.top + src.height / 2 - (dst.top + dst.height / 2)}px`, rotate: '-90deg', scale: '0.7', opacity: 0.6 },
+      { translate: '0 -6px', rotate: 'var(--tilt)', scale: '1', opacity: 1, offset: 0.8 },
+      { translate: '0 0', rotate: 'var(--tilt)', scale: '1', opacity: 1 },
+    ], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', composite: 'replace' });
+  }
+  function back(i) {
+    stack = stack.filter(n => n !== i);
+    render();
+    slide();
+    status.textContent = `“${SPINES[i].title}” is back on the shelf.`;
+    if (!reduceMotion) spineEls[i].animate([{ translate: '0 -14px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, easing: 'ease-out' });
+  }
+  function nudgeFull() {
+    if (reduceMotion) return;
+    stackEl.animate([{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: 260 });
+  }
+
+  // shelf: a tap adds it; a drag downwards carries it to the stack (sideways swipes scroll the shelf)
+  spineEls.forEach((el, i) => {
+    let d = null;
+    el.addEventListener('pointerdown', e => {
+      if (el.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      d = { id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null };
+      try { el.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }   // follow it off the spine
+    });
+    el.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.ghost) {
+        if (Math.abs(dy) < 8 || Math.abs(dy) < Math.abs(dx)) { if (Math.abs(dx) > 8) d = null; return; }
+        d.ghost = el.cloneNode(true);
+        d.ghost.classList.add('spine--ghost');
+        const r = el.getBoundingClientRect();
+        Object.assign(d.ghost.style, { left: `${r.left}px`, top: `${r.top}px` });
+        document.body.append(d.ghost);
+        el.classList.add('is-lifting');
+      }
+      d.ghost.style.translate = `${dx}px ${dy}px`;
+      stackEl.classList.toggle('is-target', overStack(e.clientY));
+    });
+    const end = e => {
+      if (!d || e.pointerId !== d.id) return;
+      const was = d;
+      d = null;
+      stackEl.classList.remove('is-target');
+      if (!was.ghost) return;                             // a tap: the click below adds it
+      el.classList.remove('is-lifting');
+      el.dataset.dragged = '1';
+      const drop = e.type === 'pointerup' && overStack(e.clientY);
+      if (drop) add(i, was.ghost);
+      was.ghost.remove();
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('click', () => {
+      if (el.dataset.dragged) { delete el.dataset.dragged; return; }
+      add(i);
+    });
+  });
+  const overStack = y => { const r = stackEl.getBoundingClientRect(); return y > r.top - 20 && y < r.bottom + 40; };
+
+  // the pile: drag to reorder; a tap puts the book back; arrows / Enter from the keyboard
+  function attachStackDrag(el, i) {
+    let d = null;
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      d = { id: e.pointerId, y: e.clientY, moved: false };
+      try { el.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
+    });
+    el.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id) return;
+      const dy = e.clientY - d.y;
+      if (!d.moved) {
+        if (Math.abs(dy) < 6) return;
+        d.moved = true;
+        el.classList.add('is-dragging');
+      }
+      el.style.translate = `0 ${dy}px`;
+      // where it would go: past the middle of a neighbour, it swaps
+      const r = el.getBoundingClientRect(), mid = r.top + r.height / 2;
+      const n = stack.indexOf(i);
+      const swap = (j) => {
+        const other = bookEls.get(stack[j]).getBoundingClientRect();
+        const shift = other.top - r.top;
+        stack.splice(n, 1);
+        stack.splice(j, 0, i);
+        d.y += j > n ? other.height + 0 : -other.height;
+        render();
+        el.style.translate = `0 ${e.clientY - d.y}px`;
+        return shift;
+      };
+      if (n > 0) { const up = bookEls.get(stack[n - 1]).getBoundingClientRect(); if (mid < up.top + up.height / 2) swap(n - 1); }
+      if (n < stack.length - 1) { const dn = bookEls.get(stack[n + 1]).getBoundingClientRect(); if (mid > dn.top + dn.height / 2) swap(n + 1); }
+    });
+    const end = e => {
+      if (!d || e.pointerId !== d.id) return;
+      const was = d;
+      d = null;
+      if (!was.moved) return;                             // a tap: the click puts it back
+      el.dataset.dragged = '1';
+      el.classList.remove('is-dragging');
+      const off = parseFloat(el.style.translate.split(' ')[1]) || 0;
+      el.style.translate = '';
+      if (!reduceMotion && off) el.animate([{ translate: `0 ${off}px` }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' });
+      thump();
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('click', () => {
+      if (el.dataset.dragged) { delete el.dataset.dragged; return; }
+      back(i);
+    });
+    el.addEventListener('keydown', e => {
+      const n = stack.indexOf(i);
+      if (e.key === 'ArrowUp' && n > 0) { e.preventDefault(); stack.splice(n, 1); stack.splice(n - 1, 0, i); render({ focus: i }); status.textContent = `Moved up: line ${n} of ${stack.length}.`; }
+      else if (e.key === 'ArrowDown' && n < stack.length - 1) { e.preventDefault(); stack.splice(n, 1); stack.splice(n + 1, 0, i); render({ focus: i }); status.textContent = `Moved down: line ${n + 2} of ${stack.length}.`; }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); back(i); spineEls[i].focus({ preventScroll: true }); }
+    });
+  }
+
+  // --- The buttons ---
+  $('spineShuffle').addEventListener('click', () => {
+    const pool = SPINES.map(b => b.i);
+    for (let n = pool.length - 1; n > 0; n--) { const j = Math.floor(Math.random() * (n + 1)); [pool[n], pool[j]] = [pool[j], pool[n]]; }
+    stack = pool.slice(0, 4);
+    render({ flip: false });
+    thump();
+    if (!reduceMotion) stack.forEach((i, n) => bookEls.get(i).animate([{ translate: '0 -24px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 320, delay: (stack.length - 1 - n) * 70, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }));
+    status.textContent = `A new poem: ${spineLines(stack).join(', ')}.`;
+  });
+  const copyButton = $('spineCopy');
+  let copied = 0;
+  copyButton.addEventListener('click', () => {
+    const text = `${spineLines(stack).join('\n')}\n\na book spine poem · Librairie de Noël\nlibrairiedenoel.netlify.app`;
+    const done = () => {
+      copyButton.textContent = 'copied ✓';
+      status.textContent = 'Poem copied.';
+      clearTimeout(copied);
+      copied = setTimeout(() => { copyButton.textContent = 'copy poem'; }, 2000);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => { status.textContent = 'Couldn’t copy, sorry.'; });
+    else status.textContent = 'Couldn’t copy, sorry.';
+  });
+
+  // --- The card ---
+  const views = { make: $('spineMake'), story: $('spineStoryView') };
+  const show = name => Object.entries(views).forEach(([key, el]) => { el.hidden = key !== name; });
+  let from = null;
+  function open() {
+    from = document.activeElement;
+    if (hint) hint.classList.add('is-gone');
+    card.hidden = false;
+    spot.setAttribute('aria-expanded', 'true');
+    card.classList.remove('is-printed');
+    show('make');
+    render({ flip: false });
+    $('spineTitle').focus({ preventScroll: true });
+  }
+  function close() {
+    if (card.hidden) return;
+    run++;
+    card.hidden = true;
+    spot.setAttribute('aria-expanded', 'false');
+    if (card.contains(document.activeElement) || document.activeElement === document.body) (from && from.isConnected ? from : spot).focus({ preventScroll: true });
+  }
+  spot.addEventListener('click', open);
+  $('spineClose').addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.addEventListener('pointerdown', e => {
+    if (card.hidden || card.contains(e.target) || spot.contains(e.target) || storyZoom.contains(e.target) || e.target.closest('.spine--ghost')) return;
+    close();
+  });
+
+  // --- The story picture (the same system as the receipt and the cracker) ---
+  const view = $('spineCanvas'), viewCtx = view.getContext('2d');
+  const wait = $('spineWait'), zoomOpen = $('spineZoomOpen');
+  const swatches = [...card.querySelectorAll('.receipt-swatch')];
+  let bg = getReceiptBg(), ground = null, blob = null, run = 0, shownStack = [];
+  const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  const viewK = () => view.width / STORY_W;
+  const paint = k => paintSpineStory(ground, shownStack, bg, k);
+  function fit() {
+    if (card.hidden || views.story.hidden) return;
+    const narrow = window.innerWidth < 900;
+    const maxH = narrow ? window.innerHeight - 72 : window.innerHeight * 0.92;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const maxW = Math.min(window.innerWidth - 24, window.innerWidth < 640 ? Infinity : 720) - padX;
+    for (let pass = 0; pass < 2; pass++) {
+      const chrome = card.scrollHeight - view.offsetHeight;
+      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
+      view.style.height = `${h}px`;
+      view.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+    const k = storyScale(view.offsetHeight);
+    if (Math.abs(k - viewK()) < 1e-6) return;
+    view.width = Math.round(STORY_W * k);
+    view.height = Math.round(STORY_H * k);
+    if (ground) viewCtx.drawImage(paint(k), 0, 0);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  async function drawStory(fade) {
+    const token2 = ++run;
+    await receiptFontsReady();
+    await Promise.all(['40px Gloock', 'italic 50px "Instrument Serif"', '38px "Courier Prime"'].map(f => document.fonts.load(f).catch(() => {})));
+    if (bg === 'shop') await loadRoomImage();
+    ground = await storyGround(bg);
+    if (token2 !== run) return;
+    const picture = paint(1);
+    blob = new Promise(resolve => picture.toBlob(resolve, 'image/png'));
+    const shown = paint(viewK());
+    wait.hidden = true;
+    zoomOpen.hidden = false;
+    if (!fade || reduceMotion) { viewCtx.drawImage(shown, 0, 0); return; }
+    const before = copyCanvas(view), start = performance.now();
+    const step = now => {
+      if (token2 !== run) return;
+      const a = Math.min(1, (now - start) / 250);
+      viewCtx.globalAlpha = 1;
+      viewCtx.drawImage(before, 0, 0);
+      viewCtx.globalAlpha = a;
+      viewCtx.drawImage(shown, 0, 0);
+      viewCtx.globalAlpha = 1;
+      if (a < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  $('spineSave').addEventListener('click', () => {
+    if (stack.length < SPINE_MIN) return;
+    shownStack = [...stack];
+    bg = getReceiptBg();
+    showBg();
+    show('story');
+    card.classList.add('is-printed');
+    wait.hidden = false;
+    zoomOpen.hidden = true;
+    viewCtx.clearRect(0, 0, view.width, view.height);
+    ground = null;
+    fit();
+    card.scrollTop = 0;
+    drawStory(false);
+    $('spineSaveStory').focus({ preventScroll: true });
+  });
+  $('spineBack').addEventListener('click', () => {
+    run++;
+    card.classList.remove('is-printed');
+    show('make');
+    render({ flip: false });
+    $('spineSave').focus({ preventScroll: true });
+  });
+  swatches.forEach(s => s.addEventListener('click', () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    setReceiptBg(bg);
+    showBg();
+    if (!views.story.hidden) drawStory(true);
+  }));
+  zoomOpen.addEventListener('click', () => { if (ground) storyZoom.open(paint, zoomOpen); });
+  $('spineSaveStory').addEventListener('click', async () => {
+    const png = await blob;
+    if (!png) return;
+    const name = `book-spine-poem-${currentDay}.png`;
+    const file = new File([png], name, { type: 'image/png' });
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        status.textContent = 'Saved for your story.';
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(png);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    status.textContent = 'Saved for your story.';
+  });
+}
+
+
 /* ---------- 10u. Send a gift (from day 15) ----------
    A paper tab, "send a gift" (with our bow icon): pick a book, wrap it, write a letter, seal it, and get a
    link. There is no server: everything travels inside the link itself (?gift=…), as a small
@@ -8697,6 +9295,7 @@ setupNowShowing(currentDay);       // now showing: guess the book behind the fil
 setupLightsOut(currentDay);        // lights out: a flashlight escape room (day 13+)
 setupCracker(currentDay);          // a Christmas cracker to pull (day 14+)
 setupPresentSender(currentDay);    // send a gift: a book and a letter, by link (day 15+)
+setupSpinePoetry(currentDay);      // book spine poetry: stack books into a poem (day 16+)
 setupPresentReceiver(currentDay);  // …and opening one (?gift=…, any day)
 setupSoundToggle();
 buildCalendar(currentDay);

@@ -32,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=81">
-  <script src="script.js?v=78" defer></script>
+  <link rel="stylesheet" href="style.css?v=84">
+  <script src="script.js?v=85" defer></script>
 </head>
 <body>
 
@@ -581,6 +581,53 @@
       </div>
     </div>
     <p class="visually-hidden" id="crackerStatus" role="status"></p>
+  </aside>
+
+  <!-- ============ BOOK SPINE POETRY (day 16+) ============
+       A shelf of thirty spines; stack three to six so their titles read like a poem. Filled in by script.js (10v). -->
+  <aside class="note receipt-card spine-card" id="spineCard" role="dialog" aria-labelledby="spineTitle" tabindex="-1" hidden>
+    <button class="note__close" id="spineClose" type="button" aria-label="Close">✕</button>
+
+    <div id="spineMake">
+      <h2 class="note__title spine-card__title" id="spineTitle" tabindex="-1">Book spine poetry</h2>
+      <p class="spine-card__lead" id="spineLead">pick 3 to 6 books. read the spines from top to bottom.</p>
+      <div class="spine-shelf" id="spineShelf" role="group" aria-label="The shelf: choose a book to put it on your stack"></div>
+      <div class="spine-pile">
+        <div class="spine-stack" id="spineStack" role="list" aria-label="Your stack, top to bottom. Arrow keys move a book, Enter puts it back on the shelf.">
+          <p class="spine-stack__empty" id="spineEmpty">tap a book, or drag it down here</p>
+        </div>
+        <div class="spine-poem" id="spinePoem" aria-live="polite"></div>
+      </div>
+      <div class="spine-card__actions">
+        <button class="receipt-card__again" id="spineShuffle" type="button">shuffle a poem</button>
+        <button class="receipt-card__save" id="spineSave" type="button" disabled>save for your story</button>
+        <button class="receipt-card__again" id="spineCopy" type="button" disabled>copy poem</button>
+      </div>
+    </div>
+
+    <div class="receipt-card__out" id="spineStoryView" hidden>
+      <div class="receipt-preview">
+        <canvas class="receipt-preview__canvas" id="spineCanvas" width="1080" height="1920" role="img" aria-label="Your book spine poem, as a story picture"></canvas>
+        <p class="receipt-preview__wait" id="spineWait" aria-hidden="true">stacking the books…</p>
+        <button class="receipt-preview__zoom" id="spineZoomOpen" type="button" aria-label="See it full size" hidden></button>
+      </div>
+      <div class="receipt-card__bg">
+        <span class="receipt-card__bg-label" id="spineBgLabel">background</span>
+        <div class="receipt-card__swatches" role="group" aria-labelledby="spineBgLabel">
+          <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
+          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="receipt-card__actions">
+        <button class="receipt-card__save" id="spineSaveStory" type="button">save for your story</button>
+        <button class="receipt-card__again" id="spineBack" type="button">back</button>
+      </div>
+    </div>
+    <p class="visually-hidden" id="spineStatus" role="status"></p>
   </aside>
 
   <!-- ============ SEND A GIFT (day 15+) ============
