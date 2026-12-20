@@ -148,7 +148,7 @@ const DAYS = [
     title: 'A Christmas cracker',
     text: 'Someone left a Christmas cracker on the parcels. In Britain you pull one with a friend at the table: a bang, a paper crown, a terrible joke, and a little fortune for the new year.' },
 
-  // Days 17–21 are interactions we'll build later. For now: title and text only.
+  // Days 18–21 are interactions we'll build later. For now: title and text only.
   // teaser: what the day before says about it ("Tomorrow: …"), when its title shouldn't give it away
   { day: 15, layer: null, interaction: 'send-gift',
     title: 'Send a gift',
@@ -156,9 +156,9 @@ const DAYS = [
   { day: 16, layer: null, interaction: 'spine-poetry', teaser: 'a poem hidden in the shelves',
     title: 'Book spine poetry',
     text: 'A bookseller’s game for slow Sundays: stack a few books so their spines read like a poem. Every stack tells a different story.' },
-  { day: 17, layer: null, interaction: 'letter', teaser: 'something new in the shop',
-    title: 'A letter to Paris',
-    text: 'Someone left paper and an envelope on the windowsill. Who would you write to in Paris tonight?' },
+  { day: 17, layer: null, interaction: 'santa-letter', teaser: 'something new in the shop',
+    title: 'Letter to Santa',
+    text: 'The longest night of the year. The old typewriter is out, and there’s a post box on the corner that only takes one kind of letter.' },
   { day: 18, layer: null, interaction: 'snowstorm', teaser: 'one more surprise in the shop',
     title: 'A snowstorm',
     text: 'The wind picks up and the snow comes down hard. A good night to stay inside.' },
@@ -8284,6 +8284,1857 @@ function setupSpinePoetry(currentDay) {
 }
 
 
+/* ---------- 10w. A letter to Santa (from day 17) ----------
+   A paper tab, "write to Santa" (with our envelope icon), opens a card in four steps:
+   1. the old typewriter: type with the keyboard or tap its keys (assets/typewriter-keys.json
+      says where each key sits); the paper rolls up as the lines come
+   2. decorate it: the paper, stickers to drag, scale and turn, and a nice ↔ naughty stamp
+   3. the envelope: the letter folds in three, slides into a cream envelope that closes and
+      turns over; a stamp, and the North Pole postmark cancels it
+   4. posting it: the snowy street outside, a red post box; drag the letter into its slot
+   Then a story picture (the same system as the receipt), and the letter is kept (localStorage).
+   Everything that is drawn (papers, stickers, stamps) is a small SVG, so the card and the
+   story picture show exactly the same thing; text is drawn on canvas (web fonts). */
+const SANTA_KEY = 'librairie-de-noel:santa-letter';
+const SANTA_INTRO = 'Dear Santa,';
+const SANTA_COLS = 34, SANTA_ROWS = 14, SANTA_BELL_COL = 30, SANTA_MIN_CHARS = 10, SANTA_MAX_STICKERS = 12;
+const SANTA_PAPERS = { cream: 'cream with holly', candy: 'candy cane', kraft: 'kraft', snow: 'snowy blue' };
+const SANTA_STICKERS = { holly: 'holly', star: 'star', cane: 'candy cane', snowflake: 'snowflake', book: 'little book', gingerbread: 'gingerbread man', bow: 'bow', paw: 'cat paw', eiffel: 'Eiffel Tower', tree: 'tiny tree' };
+const SANTA_NICE = ['VERY NICE', 'NICE', 'MOSTLY NICE', 'A LITTLE NAUGHTY', 'NAUGHTY (BUT CUTE)'];
+const SANTA_NICE_LINES = [['VERY', 'NICE'], ['NICE'], ['MOSTLY', 'NICE'], ['A LITTLE', 'NAUGHTY'], ['NAUGHTY', '(BUT CUTE)']];
+const SANTA_STAMPS = { tree: 'a tiny tree', snowflake: 'a snowflake', eiffel: 'the Eiffel Tower' };
+const LETTER_W = 600, LETTER_H = 800;                                 // the letter's own units (3:4)
+const LETTER_TEXT = { x: 66, y: 106, size: 24, lineH: 36, charW: 14.4 };   // the typing on it: 34 × 14
+const LETTER_STAMP = { x: 470, y: 684, d: 190, r: -12 };              // the nice ↔ naughty stamp
+const ENV_W = 700, ENV_H = 400;                                       // the envelope's units
+const ENV_STAMP = { x: 556, y: 30, w: 104, h: 125, r: 3 };
+const ENV_POSTMARK = { x: 392, y: 40, w: 360, h: 144 };               // its circle's left, the waves run right over the stamp
+const ENV_TO = { x: 92, y: 250, size: 38, gap: 62 };
+const POSTBOX_SLOT = { x: 50, y: 27.5, w: 40 };                       // % of postbox.webp
+
+let santaTok = null;
+function santaTokens() {
+  if (santaTok) return santaTok;
+  const css = getComputedStyle(document.documentElement);
+  const v = n => css.getPropertyValue(n).trim();
+  santaTok = {
+    ink: v('--ink'), cream: v('--cream'), edge: v('--sticker-edge'), shadow: v('--plum'),
+    holly: v('--holly'), hollyDark: v('--holly-dark'), berry: v('--bract'), berryDark: v('--bract-vein'),
+    gold: v('--crown-gold'), goldLight: v('--brass-light'), ice: v('--santa-ice'),
+    bordeaux: v('--crown-bordeaux'), bordeauxDark: v('--binding'), ginger: v('--gingerbread'), icing: v('--icing'),
+    cat: v('--cat-ginger'), catPad: v('--cat-pad'), fir: v('--crown-emerald'), firDark: v('--story-fir'), trunk: v('--box-wood'),
+    midnight: v('--crown-midnight'), blush: v('--crown-blush'), kraftDark: v('--wrap-kraft'),
+    paper: { cream: v('--letter-cream'), candy: v('--receipt-paper'), kraft: v('--kraft-paper'), snow: v('--santa-blue') },
+    candyRed: v('--candy-red'), envelope: v('--envelope'), envelopeInside: v('--envelope-inside'),
+    stampRed: v('--stamp-red'), postmark: v('--postmark-ink'),
+  };
+  return santaTok;
+}
+
+// The ten stickers and the stamps' pictures, drawn in a 64-unit box round 0,0
+function santaArt(name, t) {
+  switch (name) {
+    case 'holly': {
+      const leaf = `<path fill="${t.holly}" d="M0 0 Q5 -3 8 -8 Q11 -4 15 -9 Q18 -4 22 -7 Q24 -2 28 0 Q24 2 22 7 Q18 4 15 9 Q11 4 8 8 Q5 3 0 0Z"/><path d="M2 0 H25" stroke="${t.hollyDark}" stroke-width="1.4" stroke-linecap="round"/>`;
+      return `<g transform="translate(0 5)"><g transform="rotate(-155)">${leaf}</g><g transform="rotate(-25)">${leaf}</g><g transform="rotate(100) scale(0.78)">${leaf}</g>` +
+        `<circle cx="-5" cy="-1" r="5.2" fill="${t.berry}"/><circle cx="5" cy="0" r="5.2" fill="${t.berry}"/><circle cx="0" cy="-8" r="5.2" fill="${t.berry}"/>` +
+        `<g fill="${t.cream}" opacity="0.75"><circle cx="-6.6" cy="-2.6" r="1.4"/><circle cx="3.4" cy="-1.6" r="1.4"/><circle cx="-1.6" cy="-9.6" r="1.4"/></g></g>`;
+    }
+    case 'star': {
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 11 : 27;
+        pts.push([Math.cos(a) * r, Math.sin(a) * r + 2]);
+      }
+      const p = pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L');
+      let facets = '';
+      for (let i = 0; i < 10; i += 2) {
+        const [tx, ty] = pts[i], [ix, iy] = pts[(i + 9) % 10];
+        facets += `<path d="M0 2 L${tx.toFixed(1)} ${ty.toFixed(1)} L${ix.toFixed(1)} ${iy.toFixed(1)}Z"/>`;
+      }
+      return `<path fill="${t.gold}" stroke="${t.gold}" stroke-width="2" stroke-linejoin="round" d="M${p}Z"/><g fill="${t.goldLight}">${facets}</g>`;
+    }
+    case 'cane': {
+      const d = 'M6 27 V-9 A10 10 0 0 0 -14 -9 V-3';
+      return `<g transform="rotate(14)"><path d="${d}" fill="none" stroke="${t.icing}" stroke-width="9" stroke-linecap="round"/>` +
+        `<path d="${d}" fill="none" stroke="${t.candyRed}" stroke-width="9" stroke-dasharray="4.5 5.5"/></g>`;
+    }
+    case 'snowflake': {
+      const arm = '<path d="M0 0 V-25 M0 -15 L-7 -21 M0 -15 L7 -21 M0 -8 L-5 -12 M0 -8 L5 -12"/>';
+      return `<g fill="none" stroke="${t.ice}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">${[0, 60, 120, 180, 240, 300].map(a => `<g transform="rotate(${a})">${arm}</g>`).join('')}</g><circle r="3.8" fill="${t.ice}"/>`;
+    }
+    case 'book':
+      return `<g transform="rotate(-10)"><rect x="-15" y="-21" width="35" height="44" rx="3" fill="${t.icing}"/><path d="M-12 21.6 H18 M-12 19 H18" stroke="${t.kraftDark}" stroke-width="0.9"/>` +
+        `<rect x="-19" y="-24" width="34" height="45" rx="3" fill="${t.bordeaux}"/><rect x="-19" y="-24" width="7" height="45" rx="2" fill="${t.bordeauxDark}"/>` +
+        `<rect x="-7" y="-13" width="17" height="2.6" rx="1" fill="${t.gold}"/><rect x="-5" y="-8" width="13" height="2" rx="1" fill="${t.gold}"/><path d="M-12 -18.5 H13 M-12 15.5 H13" stroke="${t.gold}" stroke-width="1"/></g>`;
+    case 'gingerbread':
+      return `<g stroke="${t.ginger}" stroke-width="11" stroke-linecap="round"><path d="M-16 -4 H16 M0 -2 V8 M-1 8 L-9 21 M1 8 L9 21"/></g><ellipse cy="3" rx="10" ry="12" fill="${t.ginger}"/><circle cy="-17" r="10" fill="${t.ginger}"/>` +
+        `<g fill="none" stroke="${t.icing}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M-20 -7 l1.6 3 l1.6 -3 l1.6 3 M15 -7 l1.6 3 l1.6 -3 l1.6 3 M-14 18 l1.6 3 l1.6 -3 l1.6 3 M7.6 18 l1.6 3 l1.6 -3 l1.6 3 M-4 -13 Q0 -10 4 -13"/></g>` +
+        `<circle cx="-3.6" cy="-19" r="1.6" fill="${t.ink}"/><circle cx="3.6" cy="-19" r="1.6" fill="${t.ink}"/><circle r="2.2" fill="${t.berry}"/><circle cy="7" r="2.2" fill="${t.berry}"/>`;
+    case 'bow':
+      return `<g transform="translate(0 -3)"><path fill="${t.berry}" d="M-2 3 L-13 25 L-7.5 22 L-4 27 L3 4Z"/><path fill="${t.berry}" d="M2 3 L13 25 L7.5 22 L4 27 L-3 4Z"/>` +
+        `<path fill="${t.berry}" d="M0 0 C-7 -11 -26 -16 -26 -3 C-26 7 -9 5 0 0Z"/><path fill="${t.berry}" d="M0 0 C7 -11 26 -16 26 -3 C26 7 9 5 0 0Z"/>` +
+        `<path fill="${t.berryDark}" d="M-1 0 C-6 -6 -17 -9 -18 -3 C-12 -5 -6 -3 -1 0Z"/><path fill="${t.berryDark}" d="M1 0 C6 -6 17 -9 18 -3 C12 -5 6 -3 1 0Z"/>` +
+        `<rect x="-5.5" y="-6" width="11" height="11" rx="3.5" fill="${t.berry}"/><path d="M-3 -3.4 Q0 -5 3 -3.4" stroke="${t.cream}" stroke-opacity="0.6" stroke-width="1.2" fill="none" stroke-linecap="round"/></g>`;
+    case 'paw':
+      return `<g fill="${t.cat}"><ellipse cy="7" rx="20" ry="18"/><circle cx="-17" cy="-9" r="9"/><circle cx="-6" cy="-18" r="9"/><circle cx="6" cy="-18" r="9"/><circle cx="17" cy="-9" r="9"/></g>` +
+        `<g fill="${t.catPad}"><path d="M0 2 C8 2 14 10 13 15 C12 20 6 19 0 18 C-6 19 -12 20 -13 15 C-14 10 -8 2 0 2Z"/><ellipse cx="-16" cy="-8" rx="4.2" ry="5.2" transform="rotate(-25 -16 -8)"/>` +
+        `<ellipse cx="-6" cy="-16" rx="4.2" ry="5.4" transform="rotate(-8 -6 -16)"/><ellipse cx="6" cy="-16" rx="4.2" ry="5.4" transform="rotate(8 6 -16)"/><ellipse cx="16" cy="-8" rx="4.2" ry="5.2" transform="rotate(25 16 -8)"/></g>`;
+    case 'eiffel':
+      return `<path fill="${t.ink}" d="M-1.6 -29 H1.6 L2.6 -19 L5.5 -6 H7.5 V-3 H4.8 L9 9 H12 V12 H10.2 L18 29 H10 C8 21 4 18 0 18 C-4 18 -8 21 -10 29 H-18 L-10.2 12 H-12 V9 H-9 L-4.8 -3 H-7.5 V-6 H-5.5 L-2.6 -19Z"/>` +
+        `<path d="M-6 -4.5 H6 M-10.5 10.5 H10.5 M-2.2 -19 H2.2" stroke="${t.goldLight}" stroke-width="1.2"/><circle cy="-30.5" r="2" fill="${t.gold}"/>`;
+    case 'tree':
+      return `<rect x="-3.5" y="20" width="7" height="8" rx="1" fill="${t.trunk}"/><path fill="${t.fir}" d="M0 -22 L13 -5 H7 L17 8 H10 L21 21 H-21 L-10 8 H-17 L-7 -5 H-13Z"/>` +
+        `<path fill="${t.firDark}" opacity="0.5" d="M0 -22 L13 -5 H7 L17 8 H10 L21 21 H0Z"/>` +
+        `<circle cx="-5" cy="-1" r="2.6" fill="${t.berry}"/><circle cx="6" cy="12" r="2.6" fill="${t.gold}"/><circle cx="-9" cy="15" r="2.6" fill="${t.gold}"/><circle cx="4" cy="2" r="2.2" fill="${t.icing}"/>` +
+        `<path fill="${t.gold}" d="M0 -31 L2.2 -26.4 L7.2 -25.9 L3.4 -22.6 L4.5 -17.7 L0 -20.3 L-4.5 -17.7 L-3.4 -22.6 L-7.2 -25.9 L-2.2 -26.4Z"/>`;
+  }
+  return '';
+}
+
+// SVG ids must be unique in the page: a running number (or a fixed one for pictures)
+let santaSvgId = 0;
+const svgSize = size => (size ? ` width="${size[0]}" height="${size[1]}"` : '');
+// A sticker: the picture with a die-cut paper edge and a soft shadow (one SVG filter)
+function stickerSVG(name, t, size) {
+  const id = `sk${++santaSvgId}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-36 -36 72 72"${svgSize(size)} aria-hidden="true" focusable="false"><defs>` +
+    `<filter id="${id}" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">` +
+    '<feMorphology in="SourceAlpha" operator="dilate" radius="2.4" result="o"/>' +
+    `<feFlood flood-color="${t.edge}" result="w"/><feComposite in="w" in2="o" operator="in" result="edge"/>` +
+    '<feGaussianBlur in="o" stdDeviation="1.4" result="b"/><feOffset in="b" dy="1.2" result="s"/>' +
+    `<feFlood flood-color="${t.shadow}" flood-opacity="0.3" result="sc"/><feComposite in="sc" in2="s" operator="in" result="sh"/>` +
+    '<feMerge><feMergeNode in="sh"/><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+    `<g filter="url(#${id})">${santaArt(name, t)}</g></svg>`;
+}
+
+// The four papers (600 × 800)
+function paperSVG(kind, t, size) {
+  const id = `pp${++santaSvgId}`;
+  const random = seededRandom(1717);
+  let extra = '';
+  if (kind === 'cream') {
+    extra = `<g transform="translate(546 62) rotate(24) scale(1.75)">${santaArt('holly', t)}</g>` +
+      `<g transform="translate(492 34) rotate(-58) scale(1.05)" opacity="0.92">${santaArt('holly', t)}</g>`;
+  } else if (kind === 'candy') {
+    extra = `<defs><pattern id="${id}" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="13" height="26" fill="${t.candyRed}"/></pattern></defs>` +
+      `<path fill="url(#${id})" fill-rule="evenodd" d="M0 0 H600 V800 H0Z M24 24 V776 H576 V24Z"/>` +
+      `<rect x="31" y="31" width="538" height="738" fill="none" stroke="${t.candyRed}" stroke-width="1.5"/>`;
+  } else if (kind === 'kraft') {
+    for (let i = 0; i < 240; i++) {
+      extra += `<circle cx="${(random() * 600).toFixed(1)}" cy="${(random() * 800).toFixed(1)}" r="${(0.5 + random() * 1.4).toFixed(2)}" fill="${random() < 0.55 ? t.kraftDark : t.cream}" opacity="${(0.25 + random() * 0.35).toFixed(2)}"/>`;
+    }
+  } else if (kind === 'snow') {
+    for (let i = 0; i < 54; i++) {
+      extra += `<circle cx="${(random() * 600).toFixed(1)}" cy="${(random() * 800).toFixed(1)}" r="${(1.4 + random() * 3.4).toFixed(2)}" fill="#fff" opacity="${(0.45 + random() * 0.45).toFixed(2)}"/>`;
+    }
+    const flake = santaArt('snowflake', { ...t, ice: '#fff' });
+    for (let i = 0; i < 8; i++) {
+      const x = 30 + random() * 540, y = 30 + random() * 740;
+      extra += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${Math.round(random() * 60)}) scale(${(0.35 + random() * 0.4).toFixed(2)})" opacity="0.75">${flake}</g>`;
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" preserveAspectRatio="none"${svgSize(size)} aria-hidden="true" focusable="false">` +
+    `<rect width="600" height="800" fill="${t.paper[kind]}"/>${extra}</svg>`;
+}
+
+// A postage stamp (100 × 120) with perforated edges
+function stampSVG(kind, t, size) {
+  const id = `st${++santaSvgId}`;
+  let holes = '';
+  for (let x = 4; x <= 97; x += 8.45) holes += `<circle cx="${x.toFixed(1)}" cy="0" r="3.1"/><circle cx="${x.toFixed(1)}" cy="120" r="3.1"/>`;
+  for (let y = 4; y <= 117; y += 8.6) holes += `<circle cx="0" cy="${y.toFixed(1)}" r="3.1"/><circle cx="100" cy="${y.toFixed(1)}" r="3.1"/>`;
+  const art = {
+    tree: [t.midnight, `<g transform="translate(50 64) scale(1.3)">${santaArt('tree', t)}</g><g fill="${t.cream}" opacity="0.8"><circle cx="22" cy="24" r="1.6"/><circle cx="76" cy="30" r="1.3"/><circle cx="30" cy="48" r="1.1"/><circle cx="80" cy="58" r="1.5"/><circle cx="20" cy="80" r="1.2"/></g>`],
+    snowflake: [t.bordeaux, `<g transform="translate(50 60) scale(1.15)">${santaArt('snowflake', { ...t, ice: t.cream })}</g>`],
+    eiffel: [t.blush, `<circle cx="72" cy="30" r="9" fill="${t.cream}"/><g transform="translate(46 68) scale(1.2)">${santaArt('eiffel', t)}</g>`],
+  }[kind];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 128"${svgSize(size)} aria-hidden="true" focusable="false"><defs><mask id="${id}"><rect x="-4" y="-4" width="108" height="128" fill="#fff"/><g fill="#000">${holes}</g></mask></defs>` +
+    `<g mask="url(#${id})"><rect width="100" height="120" fill="${t.edge}"/><rect x="9" y="9" width="82" height="102" fill="${art[0]}"/>${art[1]}` +
+    `<rect x="12.5" y="12.5" width="75" height="95" fill="none" stroke="${t.cream}" stroke-opacity="0.5" stroke-width="1"/></g></svg>`;
+}
+
+// An SVG as an image for the canvas (made once per SVG)
+const santaImages = new Map();
+function svgImage(svg) {
+  if (!santaImages.has(svg)) {
+    santaImages.set(svg, new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }));
+  }
+  return santaImages.get(svg);
+}
+// The pictures' SVGs for the canvas: one per name (the running number would make each new)
+const flatArt = new Map();
+function flatSVG(key, make) {
+  if (!flatArt.has(key)) flatArt.set(key, make());
+  return flatArt.get(key);
+}
+
+// The text, wrapped at 34 characters on whole words, as a typewriter would be: one line each
+function santaLines(text) {
+  const lines = [];
+  text.split('\n').forEach(par => {
+    let line = [];
+    for (const ch of par) {
+      if (line.length === SANTA_COLS) {
+        if (ch === ' ') { lines.push(line.join('')); line = []; continue; }
+        const cut = line.lastIndexOf(' ');
+        if (cut > 0) { lines.push(line.slice(0, cut).join('')); line = line.slice(cut + 1); }
+        else { lines.push(line.join('')); line = []; }
+      }
+      line.push(ch);
+    }
+    lines.push(line.join(''));
+  });
+  return lines;
+}
+// One typed line: each letter a little lighter or darker, a fraction off its place, some struck twice
+function typeRow(o, row, i, x, y, size, charW, ink) {
+  o.font = `${size}px "Courier Prime", "Courier New", monospace`;
+  o.fillStyle = ink;
+  o.textAlign = 'left';
+  o.textBaseline = 'alphabetic';
+  [...row].forEach((ch, j) => {
+    if (ch === ' ') return;
+    const r = seededRandom(i * 977 + j * 131 + ch.codePointAt(0) * 7 + 3);
+    r();
+    const a = 0.8 + r() * 0.2, dx = (r() - 0.5) * size * 0.055, dy = (r() - 0.5) * size * 0.055;
+    o.globalAlpha = a;
+    o.fillText(ch, x + j * charW + dx, y + dy);
+    if (r() < 0.28) {
+      o.globalAlpha = a * 0.3;
+      o.fillText(ch, x + j * charW + dx + size * 0.025, y + dy + size * 0.012);
+    }
+  });
+  o.globalAlpha = 1;
+}
+// Uneven ink: tiny specks rubbed out of the type (always the same ones)
+function inkSpecks(o, w, h, unit) {
+  const r = seededRandom(1712);
+  o.save();
+  o.globalCompositeOperation = 'destination-out';
+  for (let i = 0, n = Math.round(w * h / (90 * unit * unit)); i < n; i++) {
+    o.globalAlpha = 0.1 + r() * 0.22;
+    const s = (0.6 + r() * 0.9) * unit;
+    o.fillRect(r() * w, r() * h, s, s);
+  }
+  o.restore();
+}
+// The letter's typing, alone, at `scale` pixels per letter unit
+function letterTextCanvas(text, scale, ink) {
+  const c = sizedCanvas(LETTER_W * scale, LETTER_H * scale);
+  const o = c.getContext('2d');
+  o.scale(scale, scale);
+  const m = LETTER_TEXT;
+  santaLines(text).forEach((row, i) => typeRow(o, row, i, m.x, m.y + i * m.lineH, m.size, m.charW, ink));
+  inkSpecks(o, LETTER_W, LETTER_H, 1.2);
+  return c;
+}
+
+// The round nice ↔ naughty stamp, worn like the PAID one
+function niceStamp(level, color) {
+  const S = 340, c = sizedCanvas(S, S), s = c.getContext('2d');
+  s.translate(S / 2, S / 2);
+  s.strokeStyle = s.fillStyle = color;
+  const ring = (r, w) => { s.lineWidth = w; s.beginPath(); s.arc(0, 0, r, 0, Math.PI * 2); s.stroke(); };
+  ring(156, 7);
+  ring(141, 2.5);
+  ring(98, 2.5);
+  s.font = 'bold 25px "Courier Prime"';
+  textOnCircle(s, 'SANTA’S LIST', 120, -Math.PI / 2, true);
+  textOnCircle(s, 'PÔLE NORD', 120, Math.PI / 2, false);
+  s.font = '20px "Courier Prime"';
+  s.textAlign = 'center';
+  s.textBaseline = 'middle';
+  s.fillText('★', -120, 1);
+  s.fillText('★', 120, 1);
+  const lines = SANTA_NICE_LINES[level];
+  let size = lines.length > 1 ? 44 : 56;
+  s.font = `bold ${size}px "Courier Prime"`;
+  while (Math.max(...lines.map(l => s.measureText(l).width)) > 170 && size > 20) { size -= 1; s.font = `bold ${size}px "Courier Prime"`; }
+  const gap = size * 1.02;
+  lines.forEach((l, i) => s.fillText(l, 0, (i - (lines.length - 1) / 2) * gap + 2));
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  s.globalCompositeOperation = 'destination-out';
+  const r = seededRandom(1700 + level);
+  for (let i = 0; i < S * S / 28; i++) {
+    s.globalAlpha = 0.15 + r() * 0.6;
+    s.fillRect(r() * S, r() * S, 1 + r() * 2.4, 1 + r() * 2.4);
+  }
+  for (let i = 0; i < 6; i++) {
+    s.globalAlpha = 0.18;
+    s.beginPath();
+    s.ellipse(r() * S, r() * S, 12 + r() * 30, 7 + r() * 16, r() * 3, 0, Math.PI * 2);
+    s.fill();
+  }
+  return c;
+}
+// The postmark: a double ring with the place and the date, and five wavy lines to its right
+function postmarkCanvas(date, color) {
+  const W = ENV_POSTMARK.w * 2, H = ENV_POSTMARK.h * 2, R = 120, cx = R + 14, cy = H / 2;
+  const c = sizedCanvas(W, H), s = c.getContext('2d');
+  s.strokeStyle = s.fillStyle = color;
+  s.lineWidth = 7;
+  s.beginPath(); s.arc(cx, cy, R, 0, Math.PI * 2); s.stroke();
+  s.lineWidth = 3;
+  s.beginPath(); s.arc(cx, cy, R - 54, 0, Math.PI * 2); s.stroke();
+  s.save();
+  s.translate(cx, cy);
+  s.font = 'bold 34px "Courier Prime"';
+  textOnCircle(s, 'PÔLE NORD', R - 28, -Math.PI / 2, true);
+  s.font = 'bold 30px "Courier Prime"';
+  textOnCircle(s, '★ ★ ★', R - 28, Math.PI / 2, false);
+  s.font = 'bold 30px "Courier Prime"';
+  s.textAlign = 'center';
+  s.textBaseline = 'middle';
+  s.fillText(date, 0, 2);
+  s.restore();
+  s.lineWidth = 6;
+  s.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const y = cy + (i - 2) * 30;
+    s.beginPath();
+    for (let x = cx + R + 16; x <= W - 8; x += 4) {
+      const yy = y + Math.sin((x - cx) / 26) * 9;
+      if (x === cx + R + 16) s.moveTo(x, yy); else s.lineTo(x, yy);
+    }
+    s.stroke();
+  }
+  s.globalCompositeOperation = 'destination-out';
+  const r = seededRandom(2112);
+  for (let i = 0; i < W * H / 40; i++) {
+    s.globalAlpha = 0.15 + r() * 0.55;
+    s.fillRect(r() * W, r() * H, 1 + r() * 3, 1 + r() * 3);
+  }
+  for (let i = 0; i < 8; i++) {
+    s.globalAlpha = 0.22;
+    s.beginPath();
+    s.ellipse(r() * W, r() * H, 14 + r() * 40, 8 + r() * 18, r() * 3, 0, Math.PI * 2);
+    s.fill();
+  }
+  return c;
+}
+function santaDate(d = new Date()) {
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+}
+
+// The whole letter, flat: paper, typing, stamp and stickers (for the fold and the story)
+async function letterCanvas(letter, width) {
+  const t = santaTokens(), k = width / LETTER_W;
+  const c = sizedCanvas(width, LETTER_H * k), o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  const paper = await svgImage(flatSVG(`paper-${letter.paper}`, () => paperSVG(letter.paper, t, [1200, 1600])));
+  if (paper) o.drawImage(paper, 0, 0, c.width, c.height);
+  else { o.fillStyle = t.paper[letter.paper]; o.fillRect(0, 0, c.width, c.height); }
+  o.drawImage(letterTextCanvas(letter.text, k, t.ink), 0, 0);
+  const st = LETTER_STAMP;
+  o.save();
+  o.translate(st.x * k, st.y * k);
+  o.rotate(st.r * Math.PI / 180);
+  o.globalAlpha = 0.88;
+  o.globalCompositeOperation = 'multiply';
+  o.drawImage(niceStamp(letter.nice, t.stampRed), -st.d * k / 2, -st.d * k / 2, st.d * k, st.d * k);
+  o.restore();
+  for (const s of letter.stickers) {
+    const img = await svgImage(flatSVG(`sticker-${s.t}`, () => stickerSVG(s.t, t, [288, 288])));
+    if (!img) continue;
+    const size = s.s * LETTER_W * k;
+    o.save();
+    o.translate(s.x * c.width, s.y * c.height);
+    o.rotate(s.r * Math.PI / 180);
+    o.drawImage(img, -size / 2, -size / 2, size, size);
+    o.restore();
+  }
+  return c;
+}
+// The envelope's front, flat: stamp, postmark and the address (for the story)
+async function envelopeCanvas(letter, width) {
+  const t = santaTokens(), k = width / ENV_W;
+  const c = sizedCanvas(width, ENV_H * k), o = c.getContext('2d');
+  o.scale(k, k);
+  o.fillStyle = t.envelope;
+  o.fillRect(0, 0, ENV_W, ENV_H);
+  o.strokeStyle = 'rgb(0 0 0 / 0.08)';
+  o.lineWidth = 2;
+  o.strokeRect(1, 1, ENV_W - 2, ENV_H - 2);
+  const stamp = await svgImage(flatSVG(`stamp-${letter.stamp}`, () => stampSVG(letter.stamp, t, [216, 256])));
+  const s = ENV_STAMP;
+  if (stamp) {
+    o.save();
+    o.translate(s.x + s.w / 2, s.y + s.h / 2);
+    o.rotate(s.r * Math.PI / 180);
+    o.shadowColor = 'rgb(20 10 20 / 0.25)';
+    o.shadowBlur = 6 * k;
+    o.shadowOffsetY = 2 * k;
+    o.drawImage(stamp, -s.w / 2 * 1.08, -s.h / 2 * 1.067, s.w * 1.08, s.h * 1.067);
+    o.restore();
+  }
+  o.save();
+  o.globalAlpha = 0.82;
+  o.globalCompositeOperation = 'multiply';
+  o.drawImage(postmarkCanvas(letter.date, t.postmark), ENV_POSTMARK.x, ENV_POSTMARK.y, ENV_POSTMARK.w, ENV_POSTMARK.h);
+  o.restore();
+  o.fillStyle = t.ink;
+  o.font = `${ENV_TO.size}px "Homemade Apple"`;
+  o.textBaseline = 'alphabetic';
+  o.fillText('Père Noël,', ENV_TO.x, ENV_TO.y);
+  o.fillText('Pôle Nord', ENV_TO.x + 46, ENV_TO.y + ENV_TO.gap);
+  return c;
+}
+
+// The story picture: the letter, slightly turned, over the closed envelope, with holly and snow
+function paintSantaStory(ground, a, bg, k = 1) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const light = bg === 'cream';
+  const c = sizedCanvas(Math.round(STORY_W * k), Math.round(STORY_H * k));
+  const o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(ground, 0, 0, c.width, c.height);
+  o.scale(k, k);
+  const shadow = (blur, y) => {
+    o.shadowColor = 'rgb(12 6 14 / 0.42)';
+    o.shadowBlur = blur * k;
+    o.shadowOffsetY = y * k;
+  };
+  const place = (img, cx, cy, w, h, deg, blur = 34, y = 16) => {
+    o.save();
+    o.translate(cx, cy);
+    o.rotate(deg * Math.PI / 180);
+    shadow(blur, y);
+    o.drawImage(img, -w / 2, -h / 2, w, h);
+    o.restore();
+  };
+  // a little snow under everything
+  const r = seededRandom(1712);
+  o.fillStyle = token(light ? '--santa-ice' : '--cream');
+  for (let i = 0; i < 60; i++) {
+    o.globalAlpha = 0.25 + r() * 0.5;
+    o.beginPath();
+    o.arc(r() * STORY_W, 300 + r() * 1360, 1.5 + r() * 3.5, 0, Math.PI * 2);
+    o.fill();
+  }
+  o.globalAlpha = 1;
+  [[960, 360, 60, 12], [985, 700, 44, -8], [120, 1440, 58, 20], [62, 1120, 40, 5], [1000, 1060, 36, 30]].forEach(([x, y, s, d]) => {
+    if (a.flake) place(a.flake, x, y, s, s, d, 8, 3);
+  });
+  place(a.envelope, 640, 1398, 720, 720 * ENV_H / ENV_W, 5);
+  place(a.letter, 500, 826, 780, 780 * LETTER_H / LETTER_W, -3, 40, 20);   // big enough to read the typing
+  if (a.holly) place(a.holly, 140, 336, 170, 170, -24, 10, 5);
+
+  const tracked = (text, size, yy, tr, col) => {
+    o.font = `${size}px "Courier Prime"`;
+    o.fillStyle = col;
+    o.textAlign = 'left';
+    o.textBaseline = 'alphabetic';
+    const w = [...text].reduce((sum, ch) => sum + o.measureText(ch).width + tr, -tr);
+    let x = STORY_W / 2 - w / 2;
+    [...text].forEach(ch => { o.fillText(ch, x, yy); x += o.measureText(ch).width + tr; });
+  };
+  const text = token(light ? '--ink' : '--cream');
+  tracked('MY LETTER TO SANTA · LIBRAIRIE DE NOËL', 24, 262, 5, text);
+  o.textAlign = 'center';
+  o.font = '30px "Courier Prime"';
+  o.fillStyle = text;
+  o.fillText('write yours → librairiedenoel.netlify.app', STORY_W / 2, 1662);
+  o.globalAlpha = 0.6;
+  tracked('DESIGNED BY @EIRINIDESIGNS', 16, 1706, 3, text);
+  o.globalAlpha = 1;
+  return c;
+}
+
+/* --- Sounds: the typewriter, the post box and the wind --- */
+function twClack() {
+  const f = 1800 + Math.random() * 1400;
+  presentNoise(0.028, x => (1 - x) ** 3, 'highpass', f, 0.9, 0.28);
+  presentThump(0.07, 240 + Math.random() * 120, 90);
+  presentNoise(0.012, x => (1 - x) ** 2, 'bandpass', 3800 + Math.random() * 900, 4, 0.08, 0.018);
+}
+function twSpace() {
+  presentThump(0.13, 120 + Math.random() * 20, 48);
+  presentNoise(0.05, x => (1 - x) ** 3, 'lowpass', 700, 0.7, 0.12);
+}
+function twReturn() {
+  presentNoise(0.38, x => Math.sin(Math.PI * x) * (0.6 + 0.4 * x), 'bandpass', 1500, 1.2, 0.09);
+  for (let i = 0; i < 9; i++) presentNoise(0.012, x => (1 - x) ** 2, 'highpass', 2600 + i * 120, 1, 0.12, i * 0.036);
+  presentThump(0.12, 150, 60, 0.38);
+}
+function twBell() {
+  const out = soundOut();
+  if (!out) return;
+  const ctx = sound.ctx, t = ctx.currentTime + 0.01;
+  [[2093, 0.1], [5240, 0.035], [3130, 0.02]].forEach(([f, peak]) => {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f * (0.995 + Math.random() * 0.01);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + 1.4);
+  });
+}
+function twPaperOut() {
+  presentNoise(0.7, x => Math.sin(Math.PI * x) ** 0.6 * (0.5 + 0.5 * x), 'bandpass', 2600, 0.8, 0.14);
+  for (let i = 0; i < 16; i++) presentNoise(0.01, x => (1 - x) ** 2, 'highpass', 3000, 1, 0.07, i * 0.04);
+}
+function twJam() {
+  presentThump(0.14, 90, 40);
+  presentNoise(0.06, x => (1 - x) ** 2, 'lowpass', 500, 0.8, 0.12);
+}
+function postClunk() {
+  presentThump(0.22, 110, 42);
+  const out = soundOut();
+  if (!out) return;
+  const ctx = sound.ctx, t = ctx.currentTime + 0.02;
+  [[420, 0.05], [1130, 0.03], [1810, 0.018]].forEach(([f, peak]) => {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + 0.5);
+  });
+  presentNoise(0.08, x => (1 - x) ** 2, 'bandpass', 900, 1, 0.1);
+}
+function sparkleChime() {
+  const out = soundOut();
+  if (!out) return;
+  const ctx = sound.ctx;
+  [1568, 2093, 2637, 3136, 2637, 3520].forEach((f, i) => {
+    const t = ctx.currentTime + 0.05 + i * 0.09;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.035, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + 1);
+  });
+}
+// A soft wind under the snow: brown noise, its pitch slowly wandering
+function windSound() {
+  const out = soundOut();
+  if (!out) return { stop() {} };
+  const ctx = sound.ctx;
+  const b = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+  const d = b.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < d.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.2; }
+  const src = ctx.createBufferSource();
+  src.buffer = b;
+  src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 480;
+  f.Q.value = 0.6;
+  const lfo = ctx.createOscillator(), depth = ctx.createGain();
+  lfo.frequency.value = 0.11;
+  depth.gain.value = 240;
+  lfo.connect(depth).connect(f.frequency);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 1.6);
+  src.connect(f).connect(g).connect(out);
+  src.start();
+  lfo.start();
+  return {
+    stop() {
+      g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.35);
+      setTimeout(() => { try { src.stop(); lfo.stop(); } catch { /* stopped */ } }, 1600);
+    },
+  };
+}
+
+// The street outside: one pane of the window glass (a snowy facade across the street, between
+// the mullions, so no frame shows), cut from room-full.webp. CSS blurs and darkens it.
+const STREET_PANE = { x: 0.24, y: 0.40, w: 0.17, h: 0.185 };      // of WINDOW_GLASS
+let streetPicture = null;
+function streetBackdrop() {
+  if (!streetPicture) {
+    streetPicture = loadRoomImage().then(room => {
+      if (!room) return null;
+      const g = WINDOW_GLASS, nw = room.naturalWidth, nh = room.naturalHeight, p = STREET_PANE;
+      const sx = (g.x / 100 + p.x * g.w / 100) * nw, sy = (g.y / 100 + p.y * g.h / 100) * nh;
+      const sw = p.w * g.w / 100 * nw, sh = p.h * g.h / 100 * nh;
+      const c = sizedCanvas(Math.round(sw), Math.round(sh));
+      c.getContext('2d').drawImage(room, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      return c;
+    });
+  }
+  return streetPicture;
+}
+
+function getSantaLetter() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SANTA_KEY) || 'null');
+    if (!d || typeof d.text !== 'string') return null;
+    return {
+      text: d.text.slice(0, SANTA_COLS * SANTA_ROWS + SANTA_ROWS),
+      paper: SANTA_PAPERS[d.paper] ? d.paper : 'cream',
+      stickers: Array.isArray(d.stickers) ? d.stickers.filter(s => SANTA_STICKERS[s.t]).slice(0, SANTA_MAX_STICKERS)
+        .map(s => ({ t: s.t, x: clamp(+s.x || 0.5, 0, 1), y: clamp(+s.y || 0.5, 0, 1), s: clamp(+s.s || 0.16, 0.08, 0.5), r: +s.r || 0 })) : [],
+      nice: clamp(Math.round(+d.nice || 0), 0, 4),
+      stamp: SANTA_STAMPS[d.stamp] ? d.stamp : 'tree',
+      date: typeof d.date === 'string' ? d.date : santaDate(),
+      posted: typeof d.posted === 'string' ? d.posted : '',
+    };
+  } catch { return null; }
+}
+function setSantaLetter(letter) {
+  try { localStorage.setItem(SANTA_KEY, JSON.stringify(letter)); } catch { /* private mode: it only lasts this visit */ }
+}
+
+function setupSantaLetter(currentDay) {
+  const $ = id => document.getElementById(id);
+  const card = $('santaCard');
+  if (!card || currentDay < 17) return;
+  const tab = $('santaTab');
+  tab.hidden = false;
+  {
+    // the same one-time cue as the gift tag, once the note is folded away
+    const noteTab = $('noteTab');
+    const cue = () => { if (!reduceMotion) tab.classList.add('is-cued'); };
+    requestAnimationFrame(() => {
+      if (!noteTab.hidden) return cue();
+      const watch = new MutationObserver(() => {
+        if (noteTab.hidden) return;
+        watch.disconnect();
+        cue();
+      });
+      watch.observe(noteTab, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  }
+  const t = santaTokens();
+  const status = $('santaStatus');
+  const steps = [...card.querySelectorAll('.santa-step')];
+  const STEP_NAMES = ['type', 'decorate', 'envelope'];
+  const TITLES = { type: 'Type your letter', decorate: 'Decorate it', envelope: 'Into the envelope' };
+  const NEXT = { type: 'pull the paper out →', decorate: 'fold it up →', envelope: 'post it →' };
+  const back = $('santaBack'), next = $('santaNext');
+  const fine = window.matchMedia('(pointer: fine)');
+  const blank = () => ({ text: '', paper: 'cream', stickers: [], nice: 1, stamp: 'tree', date: '', posted: '' });
+  let letter = blank();
+  let step = 0, drafting = false, from = null;
+  const anim = (el, frames, o) => el.animate(frames, { fill: 'forwards', easing: 'cubic-bezier(0.22, 1, 0.36, 1)', ...o }).finished.catch(() => {});
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  /* ---------- 1. The typewriter ---------- */
+  const machine = $('santaTypewriter'), sheet = $('santaSheet'), sheetCanvas = $('santaTypeCanvas');
+  const sheetCtx = sheetCanvas.getContext('2d');
+  const caret = $('santaCaret'), keysLayer = $('santaKeys'), input = $('santaInput');
+  const keyEls = new Map();
+  let keysReady = null, shiftOnce = false, capsLock = false, pulled = false, introRun = 0, intro = null;
+  let shift = 0, shiftFrom = 0, shiftAt = 0, shiftFrame = 0, lastLines = 1;
+
+  function loadKeys() {
+    if (!keysReady) {
+      keysReady = fetch('assets/typewriter-keys.json?v=1').then(r => r.json()).then(data => {
+        data.keys.forEach(k => {
+          const el = presentEl('span', 'tw-key');
+          el.dataset.key = k.key;
+          el.style.setProperty('--x', k.x);
+          el.style.setProperty('--y', k.y);
+          el.style.setProperty('--r', k.r);
+          el.style.setProperty('--cap', Math.min(k.r * 0.8, 2.62).toFixed(2));
+          const cap = presentEl('span', 'tw-key__cap');
+          cap.append(presentEl('span', 'tw-key__label', k.key));
+          el.append(cap);
+          keysLayer.append(el);
+          keyEls.set(k.key, el);
+        });
+        const s = data.space, el = presentEl('span', 'tw-key tw-key--space');
+        el.dataset.key = ' ';
+        el.style.setProperty('--x1', s.x1);
+        el.style.setProperty('--y1', s.y1);
+        el.style.setProperty('--x2', s.x2);
+        el.style.setProperty('--y2', s.y2);
+        el.append(presentEl('span', 'tw-key__cap'));
+        keysLayer.append(el);
+        keyEls.set(' ', el);
+      }).catch(() => {});
+    }
+    return keysReady;
+  }
+  function pressKey(label) {
+    const el = keyEls.get(label);
+    if (!el) return;
+    const down = reduceMotion ? 'brightness(0.86)' : 'brightness(0.86)';
+    const move = reduceMotion ? '0 0' : '0 2px';
+    el.firstChild.animate([
+      { translate: '0 0', filter: 'brightness(1)' },
+      { translate: move, filter: down, offset: 0.18 },
+      { translate: move, filter: down, offset: 0.45, easing: 'cubic-bezier(0.3, 1.8, 0.6, 1)' },
+      { translate: '0 0', filter: 'brightness(1)' },
+    ], { duration: 200 });
+  }
+  const LETTER_KEYS = 'QWERTYUIOPASDFGHJKLZXCVBNM';
+  function keyFor(ch) {
+    if (ch === ' ') return ' ';
+    if (ch === '\n') return '↵';
+    const up = ch.toUpperCase();
+    if (keyEls.has(up)) return up;
+    if (keyEls.has(ch)) return ch;
+    return LETTER_KEYS[Math.floor(Math.random() * LETTER_KEYS.length)];
+  }
+  const ownChars = () => (letter.text.startsWith(SANTA_INTRO) ? letter.text.slice(SANTA_INTRO.length) : letter.text).replace(/\s/g, '').length;
+
+  function typeChar(ch, quiet = false) {
+    if (step !== 0 || pulled) return;
+    const before = santaLines(letter.text);
+    const text = letter.text + ch;
+    const after = santaLines(text);
+    if (after.length > SANTA_ROWS) { jam(); return; }
+    letter.text = text;
+    pressKey(keyFor(ch));
+    const row = [...after[after.length - 1]].length;
+    if (!quiet) {
+      if (ch === ' ') twSpace(); else if (ch !== '\n') twClack();
+      if (after.length > before.length) {
+        twReturn();
+        if ([...before[before.length - 1]].length < SANTA_BELL_COL) twBell();
+      } else if (row === SANTA_BELL_COL) twBell();
+    }
+    if (after.length !== before.length) roll(after.length - before.length);
+    drawSheet();
+    updateNext();
+  }
+  function backspace() {
+    if (step !== 0 || pulled || !letter.text) return;
+    const before = santaLines(letter.text).length;
+    letter.text = [...letter.text].slice(0, -1).join('');
+    pressKey('⌫');
+    presentNoise(0.03, x => (1 - x) ** 3, 'highpass', 1500, 0.9, 0.16);
+    const after = santaLines(letter.text).length;
+    if (after !== before) roll(after - before);
+    drawSheet();
+    updateNext();
+  }
+  function jam() {
+    twJam();
+    status.textContent = 'The page is full.';
+    if (!reduceMotion) sheet.animate([{ translate: '0 0' }, { translate: '-3px 0' }, { translate: '3px 0' }, { translate: '0 0' }], { duration: 220 });
+  }
+  // A new line: the paper rolls up one line (or down, when one is taken back)
+  function roll(by) {
+    if (reduceMotion) return;
+    const m = sheetMetrics();
+    shiftFrom = shift + by * m.lineH;
+    shiftAt = performance.now();
+    cancelAnimationFrame(shiftFrame);
+    const tick = now => {
+      const p = Math.min(1, (now - shiftAt) / 200);
+      shift = shiftFrom * (1 - p) ** 3;
+      drawSheet();
+      if (p < 1) shiftFrame = requestAnimationFrame(tick);
+      else shift = 0;
+    };
+    shiftFrame = requestAnimationFrame(tick);
+  }
+  function sheetMetrics() {
+    const w = sheet.clientWidth, h = sheet.clientHeight;
+    const charW = w * 0.88 / SANTA_COLS, size = charW / 0.6, lineH = size * 1.36;
+    return { w, h, charW, size, lineH, x: w * 0.06, base: h - lineH * 0.42 };
+  }
+  function drawSheet() {
+    const m = sheetMetrics();
+    if (!m.w) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = Math.round(m.w * dpr), ch = Math.round(m.h * dpr);
+    if (sheetCanvas.width !== cw || sheetCanvas.height !== ch) { sheetCanvas.width = cw; sheetCanvas.height = ch; }
+    const o = sheetCtx;
+    o.setTransform(dpr, 0, 0, dpr, 0, 0);
+    o.clearRect(0, 0, m.w, m.h);
+    const lines = santaLines(letter.text), last = lines.length - 1;
+    lines.forEach((row, i) => {
+      const y = m.base - (last - i) * m.lineH + shift;
+      if (y > -m.lineH && y < m.h + m.lineH) typeRow(o, row, i, m.x, y, m.size, m.charW, t.ink);
+    });
+    inkSpecks(o, m.w, m.h, 0.9);
+    // the top of the sheet: the lines fade out as they roll up
+    o.save();
+    o.globalCompositeOperation = 'destination-out';
+    const fade = o.createLinearGradient(0, 0, 0, m.h * 0.3);
+    fade.addColorStop(0, 'rgb(0 0 0 / 1)');
+    fade.addColorStop(1, 'rgb(0 0 0 / 0)');
+    o.fillStyle = fade;
+    o.fillRect(0, 0, m.w, m.h * 0.3);
+    o.restore();
+    const col = [...lines[last]].length;
+    caret.style.left = `${m.x + Math.min(col, SANTA_COLS - 1) * m.charW}px`;
+    caret.style.top = `${m.base + shift + m.size * 0.16}px`;
+    caret.style.width = `${m.charW}px`;
+    lastLines = lines.length;
+  }
+  new ResizeObserver(() => { if (!card.hidden && step === 0) drawSheet(); }).observe(sheet);
+
+  // "Dear Santa," types itself, then a new line, and the carriage waits
+  function startIntro() {
+    const run = ++introRun;
+    const chars = [...SANTA_INTRO, '\n'];
+    let i = 0;
+    intro = { finish() { if (run !== introRun) return; introRun++; intro = null; while (i < chars.length) typeChar(chars[i++], true); } };
+    const go = () => {
+      if (run !== introRun) return;
+      if (i >= chars.length) { intro = null; return; }
+      typeChar(chars[i++]);
+      setTimeout(go, chars[i] === '\n' ? 260 : 75 + Math.random() * 70);
+    };
+    setTimeout(go, 450);
+  }
+  const finishIntro = () => { if (intro) intro.finish(); };
+
+  // Typing: the hidden textarea takes every key (desktop, phones, accents, Greek); it is
+  // kept holding two "~" so that a delete on an empty field still reaches us
+  const SENTINEL = '~~';
+  const resetInput = () => {
+    input.value = SENTINEL;
+    try { input.setSelectionRange(SENTINEL.length, SENTINEL.length); } catch { /* not focused */ }
+  };
+  resetInput();
+  let composing = false;
+  function readInput() {
+    const v = input.value;
+    let added = '', removed = 0;
+    if (v.startsWith(SENTINEL)) added = v.slice(SENTINEL.length);
+    else if (SENTINEL.startsWith(v)) removed = SENTINEL.length - v.length;
+    else added = v.replace(/^~+/, '');
+    if (added || removed) finishIntro();
+    for (let i = 0; i < removed; i++) backspace();
+    for (const ch of added.replace(/\r/g, '')) typeChar(ch === '\t' ? ' ' : ch);
+    resetInput();
+  }
+  input.addEventListener('compositionstart', () => { composing = true; });
+  input.addEventListener('compositionend', () => { composing = false; readInput(); });
+  input.addEventListener('input', e => { if (!composing && !e.isComposing) readInput(); });
+  input.addEventListener('focus', () => { machine.classList.add('is-focused'); resetInput(); });
+  input.addEventListener('blur', () => machine.classList.remove('is-focused'));
+  const focusInput = () => { if (fine.matches && document.activeElement !== input) input.focus({ preventScroll: true }); };
+
+  // Keys pressed anywhere in the card (when the textarea isn't the one listening)
+  document.addEventListener('keydown', e => {
+    if (card.hidden || step !== 0 || pulled || !views.make || views.make.hidden) return;
+    if (e.key === 'Shift') pressKey('⇧');
+    if (e.key === 'CapsLock') pressKey('⇪');
+    if (e.target === input || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Escape') return;
+    if (e.target.closest && e.target.closest('input, textarea, select')) return;
+    const onButton = e.target.closest && e.target.closest('button');
+    if (e.key === 'Backspace') { e.preventDefault(); finishIntro(); backspace(); focusInput(); return; }
+    if (e.key === 'Enter') { if (onButton) return; e.preventDefault(); finishIntro(); typeChar('\n'); focusInput(); return; }
+    if ([...e.key].length !== 1 || (e.key === ' ' && onButton)) return;
+    e.preventDefault();
+    finishIntro();
+    typeChar(e.key);
+    focusInput();
+  });
+  // Tapping the keys (they keep the focus where it is: no phone keyboard pops up)
+  keysLayer.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.tw-key');
+    if (!el) return;
+    e.preventDefault();
+    finishIntro();
+    const k = el.dataset.key;
+    if (k === '⇧') { shiftOnce = !shiftOnce; el.classList.toggle('is-held', shiftOnce); pressKey(k); twClack(); return; }
+    if (k === '⇪') { capsLock = !capsLock; el.classList.toggle('is-held', capsLock); pressKey(k); twClack(); return; }
+    if (k === '⌫') { backspace(); return; }
+    if (k === '↵') { typeChar('\n'); return; }
+    let ch = k;
+    if (/^[A-Z]$/.test(k)) {
+      ch = capsLock !== shiftOnce ? k : k.toLowerCase();
+      if (shiftOnce) { shiftOnce = false; keyEls.get('⇧').classList.remove('is-held'); }
+    }
+    typeChar(ch);
+  });
+
+  /* ---------- 2. Decorate ---------- */
+  const letterEl = $('santaLetter');
+  const paperBox = presentEl('div', 'santa-letter__paper');
+  const textCanvas = document.createElement('canvas');
+  textCanvas.className = 'santa-letter__text';
+  const stampBox = presentEl('div', 'santa-letter__stamp');
+  const stampCanvas = document.createElement('canvas');
+  stampCanvas.width = stampCanvas.height = 340;
+  stampBox.append(stampCanvas);
+  const stickerLayer = presentEl('div', 'santa-letter__stickers');
+  letterEl.append(paperBox, textCanvas, stampBox, stickerLayer);
+  stampBox.style.left = `${(LETTER_STAMP.x - LETTER_STAMP.d / 2) / LETTER_W * 100}%`;
+  stampBox.style.top = `${(LETTER_STAMP.y - LETTER_STAMP.d / 2) / LETTER_H * 100}%`;
+  stampBox.style.width = `${LETTER_STAMP.d / LETTER_W * 100}%`;
+  stampBox.style.rotate = `${LETTER_STAMP.r}deg`;
+
+  function drawPaper() {
+    paperBox.innerHTML = paperSVG(letter.paper, t);
+    papers.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.paper === letter.paper)));
+  }
+  function drawLetterText() {
+    const w = letterEl.clientWidth;
+    if (!w) return;
+    const scale = w / LETTER_W * Math.min(2, window.devicePixelRatio || 1);
+    const c = letterTextCanvas(letter.text, scale, t.ink);
+    textCanvas.width = c.width;
+    textCanvas.height = c.height;
+    textCanvas.getContext('2d').drawImage(c, 0, 0);
+  }
+  new ResizeObserver(() => { if (!card.hidden && step === 1) drawLetterText(); }).observe(letterEl);
+  function drawStamp(thump) {
+    const o = stampCanvas.getContext('2d');
+    o.clearRect(0, 0, 340, 340);
+    o.drawImage(niceStamp(letter.nice, t.stampRed), 0, 0);
+    niceLabel.textContent = SANTA_NICE[letter.nice].toLowerCase();
+    niceInput.value = String(letter.nice);
+    niceInput.setAttribute('aria-valuetext', SANTA_NICE[letter.nice].toLowerCase());
+    if (thump) {
+      presentThump(0.1, 140, 60);
+      presentNoise(0.05, x => (1 - x) ** 3, 'lowpass', 900, 0.7, 0.08);
+      if (!reduceMotion) stampBox.animate([{ scale: '1.18', opacity: 0.4 }, { scale: '1', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
+  }
+
+  // The papers
+  const papers = Object.entries(SANTA_PAPERS).map(([key, label]) => {
+    const b = presentEl('button', 'receipt-card__chip santa-chip', label);
+    b.type = 'button';
+    b.dataset.paper = key;
+    b.style.setProperty('--swatch', t.paper[key]);
+    b.addEventListener('click', () => { letter.paper = key; drawPaper(); pageSound(); });
+    return b;
+  });
+  $('santaPapers').append(...papers);
+
+  // Nice ↔ naughty
+  const niceInput = $('santaNice'), niceLabel = $('santaNiceLabel');
+  niceInput.addEventListener('input', () => {
+    const v = clamp(Math.round(+niceInput.value), 0, 4);
+    if (v === letter.nice) return;
+    letter.nice = v;
+    drawStamp(true);
+  });
+
+  // The stickers: a palette to drag from (or tap), then each one moves, scales and turns
+  const palette = $('santaStickers'), count = $('santaStickerCount'), tools = $('santaSelected');
+  const stickerEls = new Map();                            // sticker object → element
+  let selected = null;
+  // free places, round the typing (top strip, under the 14th line) and clear of the stamp
+  const SPOTS = [[0.86, 0.045], [0.12, 0.91], [0.13, 0.045], [0.33, 0.92], [0.62, 0.045], [0.53, 0.92], [0.13, 0.8], [0.38, 0.045], [0.33, 0.8], [0.54, 0.8], [0.93, 0.42], [0.07, 0.5]];
+  function freeSpot() {
+    const spot = SPOTS.find(([x, y]) => letter.stickers.every(s => Math.hypot(s.x - x, (s.y - y) * 4 / 3) > 0.1)) || [0.3 + Math.random() * 0.4, 0.3 + Math.random() * 0.4];
+    return { x: spot[0] + (Math.random() - 0.5) * 0.03, y: spot[1] + (Math.random() - 0.5) * 0.03 };
+  }
+  function stickSound() {
+    presentNoise(0.06, x => Math.sin(Math.PI * x) * (1 - x), 'bandpass', 2400, 1, 0.08);
+    presentThump(0.05, 200, 90);
+  }
+  function addSticker(kind, at) {
+    if (letter.stickers.length >= SANTA_MAX_STICKERS) {
+      status.textContent = 'Twelve stickers: that’s all a letter can hold.';
+      return null;
+    }
+    const s = { t: kind, ...(at || freeSpot()), s: 0.16, r: Math.round((Math.random() - 0.5) * 30) };
+    letter.stickers.push(s);
+    const el = stickerEl(s);
+    stickerLayer.append(el);
+    select(s);
+    stickSound();
+    if (!reduceMotion) el.animate([{ scale: '1.25', opacity: 0 }, { scale: '1', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    updateStickers();
+    status.textContent = `${SANTA_STICKERS[kind]} added.`;
+    return el;
+  }
+  function removeSticker(s) {
+    const el = stickerEls.get(s);
+    letter.stickers = letter.stickers.filter(x => x !== s);
+    stickerEls.delete(s);
+    if (selected === s) select(null);
+    if (el) {
+      if (reduceMotion) el.remove();
+      else el.animate([{ opacity: 1, scale: '1' }, { opacity: 0, scale: '0.6' }], { duration: 180 }).finished.then(() => el.remove(), () => el.remove());
+    }
+    presentNoise(0.08, x => Math.sin(Math.PI * x), 'bandpass', 3000, 1, 0.06);
+    updateStickers();
+    status.textContent = `${SANTA_STICKERS[s.t]} removed.`;
+  }
+  function updateStickers() {
+    const full = letter.stickers.length >= SANTA_MAX_STICKERS;
+    count.textContent = `${letter.stickers.length} / ${SANTA_MAX_STICKERS}`;
+    [...palette.children].forEach(b => b.setAttribute('aria-disabled', String(full)));
+  }
+  function select(s) {
+    selected = s;
+    stickerEls.forEach((el, x) => el.classList.toggle('is-selected', x === s));
+    tools.hidden = !s;
+    if (s) {
+      const el = stickerEls.get(s);
+      if (el && el !== stickerLayer.lastElementChild) stickerLayer.append(el);   // on top
+      $('santaSelectedName').textContent = SANTA_STICKERS[s.t];
+    }
+  }
+  const placeSticker = (el, s) => {
+    el.style.left = `${s.x * 100}%`;
+    el.style.top = `${s.y * 100}%`;
+    el.style.width = `${s.s * 100}%`;
+    el.style.rotate = `${s.r}deg`;
+  };
+  function stickerEl(s) {
+    const el = presentEl('button', 'santa-sticker');
+    el.type = 'button';
+    el.setAttribute('aria-label', `${SANTA_STICKERS[s.t]}: arrow keys move it, plus and minus resize it, R turns it, Delete removes it`);
+    el.innerHTML = stickerSVG(s.t, t);
+    const grow = presentEl('span', 'santa-sticker__scale');
+    const turn = presentEl('span', 'santa-sticker__turn');
+    el.append(grow, turn);
+    placeSticker(el, s);
+    stickerEls.set(s, el);
+    const pointers = new Map();
+    let d = null;
+    const centre = () => {
+      const r = letterEl.getBoundingClientRect();
+      return { r, x: r.left + s.x * r.width, y: r.top + s.y * r.height };
+    };
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      el.focus({ preventScroll: true });
+      try { el.setPointerCapture(e.pointerId); } catch { /* fine */ }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      select(s);
+      const c = centre();
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        d = { mode: 'pinch', dist: Math.hypot(b.x - a.x, b.y - a.y), angle: Math.atan2(b.y - a.y, b.x - a.x), s: s.s, r: s.r, moved: true };
+        return;
+      }
+      const handle = e.target.closest('.santa-sticker__scale, .santa-sticker__turn');
+      d = {
+        mode: handle ? (handle === grow ? 'scale' : 'turn') : 'move',
+        x: e.clientX, y: e.clientY, gx: e.clientX - c.x, gy: e.clientY - c.y,
+        dist: Math.hypot(e.clientX - c.x, e.clientY - c.y), angle: Math.atan2(e.clientY - c.y, e.clientX - c.x),
+        s: s.s, r: s.r, moved: false,
+      };
+    });
+    el.addEventListener('pointermove', e => {
+      if (!d || !pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const c = centre();
+      if (d.mode === 'pinch') {
+        if (pointers.size < 2) return;
+        const [a, b] = [...pointers.values()];
+        s.s = clamp(d.s * Math.hypot(b.x - a.x, b.y - a.y) / d.dist, 0.08, 0.5);
+        s.r = d.r + (Math.atan2(b.y - a.y, b.x - a.x) - d.angle) * 180 / Math.PI;
+      } else if (d.mode === 'move') {
+        if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return;
+        d.moved = true;
+        s.x = clamp((e.clientX - d.gx - c.r.left) / c.r.width, 0.02, 0.98);
+        s.y = clamp((e.clientY - d.gy - c.r.top) / c.r.height, 0.02, 0.98);
+      } else if (d.mode === 'scale') {
+        d.moved = true;
+        s.s = clamp(d.s * Math.hypot(e.clientX - c.x, e.clientY - c.y) / d.dist, 0.08, 0.5);
+      } else {
+        d.moved = true;
+        s.r = d.r + (Math.atan2(e.clientY - c.y, e.clientX - c.x) - d.angle) * 180 / Math.PI;
+      }
+      s.r = Math.round(((s.r % 360) + 540) % 360 - 180);
+      placeSticker(el, s);
+    });
+    const up = e => {
+      pointers.delete(e.pointerId);
+      if (!d) return;
+      if (pointers.size === 1 && d.mode === 'pinch') {   // one finger left: carry on moving
+        const [p] = [...pointers.values()], c = centre();
+        d = { mode: 'move', x: p.x, y: p.y, gx: p.x - c.x, gy: p.y - c.y, moved: true, s: s.s, r: s.r };
+        return;
+      }
+      if (pointers.size === 0) {
+        if (d.moved) stickSound();
+        d = null;
+      }
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('keydown', e => {
+      const step = e.shiftKey ? 0.05 : 0.01;
+      let used = true;
+      if (e.key === 'ArrowLeft') s.x = clamp(s.x - step, 0.02, 0.98);
+      else if (e.key === 'ArrowRight') s.x = clamp(s.x + step, 0.02, 0.98);
+      else if (e.key === 'ArrowUp') s.y = clamp(s.y - step, 0.02, 0.98);
+      else if (e.key === 'ArrowDown') s.y = clamp(s.y + step, 0.02, 0.98);
+      else if (e.key === '+' || e.key === '=') s.s = clamp(s.s * 1.12, 0.08, 0.5);
+      else if (e.key === '-' || e.key === '_') s.s = clamp(s.s / 1.12, 0.08, 0.5);
+      else if (e.key === 'r') s.r = Math.round(((s.r + 15 + 540) % 360) - 180);
+      else if (e.key === 'R') s.r = Math.round(((s.r - 15 + 540) % 360) - 180);
+      else if (e.key === 'Delete' || e.key === 'Backspace') { removeSticker(s); palette.querySelector('button')?.focus({ preventScroll: true }); }
+      else used = false;
+      if (used) { e.preventDefault(); placeSticker(el, s); }
+    });
+    el.addEventListener('focus', () => select(s));
+    return el;
+  }
+  // a tap on the paper itself puts the selection away
+  letterEl.addEventListener('pointerdown', e => { if (!e.target.closest('.santa-sticker')) select(null); });
+  $('santaRemove').addEventListener('click', () => { if (selected) removeSticker(selected); });
+
+  Object.entries(SANTA_STICKERS).forEach(([kind, label]) => {
+    const b = presentEl('button', 'santa-palette__item');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Add a ${label} sticker`);
+    b.innerHTML = stickerSVG(kind, t);
+    let d = null;
+    b.addEventListener('pointerdown', e => {
+      if (letter.stickers.length >= SANTA_MAX_STICKERS) return;
+      d = { id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null };
+      try { b.setPointerCapture(e.pointerId); } catch { /* fine */ }
+    });
+    b.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.ghost) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+        const size = letterEl.getBoundingClientRect().width * 0.16;
+        d.ghost = presentEl('div', 'santa-sticker-ghost');
+        d.ghost.innerHTML = stickerSVG(kind, t);
+        d.ghost.style.width = d.ghost.style.height = `${size}px`;
+        document.body.append(d.ghost);
+      }
+      d.ghost.style.left = `${e.clientX}px`;
+      d.ghost.style.top = `${e.clientY}px`;
+      const r = letterEl.getBoundingClientRect();
+      letterEl.classList.toggle('is-target', e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom);
+    });
+    const end = e => {
+      if (!d || e.pointerId !== d.id) return;
+      const was = d;
+      d = null;
+      letterEl.classList.remove('is-target');
+      if (!was.ghost) return;
+      was.ghost.remove();
+      b.dataset.dragged = '1';
+      if (e.type === 'pointercancel') return;
+      const r = letterEl.getBoundingClientRect();
+      if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) {
+        addSticker(kind, { x: clamp((e.clientX - r.left) / r.width, 0.02, 0.98), y: clamp((e.clientY - r.top) / r.height, 0.02, 0.98) });
+      }
+    };
+    b.addEventListener('pointerup', end);
+    b.addEventListener('pointercancel', end);
+    b.addEventListener('click', () => {
+      if (b.dataset.dragged) { delete b.dataset.dragged; return; }
+      addSticker(kind);
+    });
+    palette.append(b);
+  });
+
+  function buildDecorate() {
+    stickerLayer.replaceChildren();
+    stickerEls.clear();
+    letter.stickers.forEach(s => stickerLayer.append(stickerEl(s)));
+    select(null);
+    drawPaper();
+    drawStamp(false);
+    updateStickers();
+    requestAnimationFrame(drawLetterText);
+  }
+
+  /* ---------- 3. The envelope ---------- */
+  const foldStage = $('santaFold');
+  const stampButtons = Object.entries(SANTA_STAMPS).map(([kind, label]) => {
+    const b = presentEl('button', 'santa-stamp-pick');
+    b.type = 'button';
+    b.dataset.stamp = kind;
+    b.setAttribute('aria-label', `Stamp: ${label}`);
+    b.innerHTML = stampSVG(kind, t);
+    b.addEventListener('click', () => {
+      if (letter.stamp === kind) return;
+      letter.stamp = kind;
+      showStampChoice();
+      if (front) stampFront(true);
+    });
+    return b;
+  });
+  $('santaStamps').append(...stampButtons);
+  const showStampChoice = () => stampButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.stamp === letter.stamp)));
+  let front = null, sealed = false, foldRun = 0;
+
+  // The envelope's front: the address, a stamp, and the postmark over it
+  function envelopeFront(l) {
+    const el = presentEl('div', 'santa-env-front');
+    const stamp = presentEl('div', 'santa-env-front__stamp');
+    stamp.innerHTML = stampSVG(l.stamp, t);
+    const mark = postmarkCanvas(l.date, t.postmark);
+    mark.className = 'santa-env-front__postmark';
+    const to = presentEl('p', 'santa-env-front__to');
+    to.append(presentEl('span', '', 'Père Noël,'), presentEl('span', '', 'Pôle Nord'));
+    el.append(to, stamp, mark);
+    return el;
+  }
+  async function stampFront(again) {
+    if (!front) return;
+    const old = front.querySelector('.santa-env-front__stamp');
+    const stamp = presentEl('div', 'santa-env-front__stamp');
+    stamp.innerHTML = stampSVG(letter.stamp, t);
+    old.replaceWith(stamp);
+    const mark = front.querySelector('.santa-env-front__postmark');
+    if (reduceMotion) { mark.style.opacity = ''; presentThump(0.1, 150, 60); return; }
+    mark.style.opacity = '0';
+    const run = foldRun;
+    await anim(stamp, [{ scale: '1.5', translate: '0 -14px', opacity: 0 }, { scale: '1', translate: '0 0', opacity: 1 }], { duration: 280 });
+    if (run !== foldRun) return;
+    presentNoise(0.05, x => Math.sin(Math.PI * x), 'bandpass', 2200, 1, 0.07);
+    await wait(again ? 120 : 260);
+    if (run !== foldRun) return;
+    mark.style.opacity = '';
+    presentThump(0.16, 150, 55);
+    presentNoise(0.07, x => (1 - x) ** 3, 'lowpass', 1100, 0.7, 0.12);
+    await anim(mark, [{ scale: '1.12', opacity: 0.2 }, { scale: '1', opacity: 0.82 }], { duration: 200 });
+  }
+  async function buildEnvelope() {
+    const run = ++foldRun;
+    sealed = false;
+    updateNext();
+    showStampChoice();
+    letter.date = santaDate();
+    foldStage.replaceChildren();
+    foldStage.classList.remove('is-done', 'is-front');
+    const stageW = foldStage.clientWidth || 320;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const flat = await letterCanvas(letter, Math.round(stageW * 0.62 * dpr));
+    if (run !== foldRun) return;
+
+    // the letter in three panels (each with a plain back)
+    const fold = presentEl('div', 'santa-fold__letter');
+    const panels = [0, 1, 2].map(i => {
+      const p = presentEl('div', `santa-fold__panel santa-fold__panel--${i}`);
+      const face = document.createElement('canvas');
+      face.className = 'santa-fold__face';
+      face.width = flat.width;
+      face.height = Math.round(flat.height / 3);
+      face.getContext('2d').drawImage(flat, 0, -i * flat.height / 3);
+      const backFace = presentEl('div', 'santa-fold__back');
+      backFace.style.background = t.paper[letter.paper];
+      p.append(face, backFace);
+      fold.append(p);
+      return p;
+    });
+    // the envelope: its back (the inside, the letter going in, the pocket, the flap) and its front
+    const env = presentEl('div', 'santa-env');
+    const backSide = presentEl('div', 'santa-env__back');
+    const inside = presentEl('div', 'santa-env__inside');
+    const packet = presentEl('div', 'santa-env__letter');
+    packet.style.background = t.paper[letter.paper];
+    const pocket = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    pocket.setAttribute('class', 'santa-env__pocket');
+    pocket.setAttribute('viewBox', `0 0 ${ENV_W} ${ENV_H}`);
+    pocket.setAttribute('preserveAspectRatio', 'none');
+    pocket.innerHTML = `<path fill="${t.envelope}" d="M0 0 L350 222 L700 0 V400 H0Z"/><path fill="none" stroke="rgb(0 0 0 / 0.1)" stroke-width="2" d="M0 400 L318 196 M700 400 L382 196 M0 0 L350 222 L700 0"/>`;
+    const flap = presentEl('div', 'santa-env__flap');
+    flap.append(presentEl('div', 'santa-env__flap-out'), presentEl('div', 'santa-env__flap-in'));
+    backSide.append(inside, packet, pocket, flap);
+    front = envelopeFront(letter);
+    front.hidden = true;
+    env.append(backSide, front);
+    foldStage.append(env, fold);
+
+    const done = () => {
+      foldStage.classList.add('is-done', 'is-front');
+      fold.remove();
+      backSide.hidden = true;
+      front.hidden = false;
+      env.style.opacity = '1';
+      sealed = true;
+      updateNext();
+      status.textContent = 'Sealed and stamped. Ready to post.';
+    };
+    if (reduceMotion) {
+      env.style.opacity = '0';
+      done();
+      front.querySelector('.santa-env-front__postmark').style.opacity = '';
+      await anim(env, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+      return;
+    }
+    const ease = 'cubic-bezier(0.45, 0, 0.2, 1)';
+    await wait(350);
+    if (run !== foldRun) return;
+    pageSound();
+    await anim(panels[2], [{ transform: 'rotateX(0deg)' }, { transform: 'translateZ(1px) rotateX(180deg)' }], { duration: 560, easing: ease });
+    if (run !== foldRun) return;
+    pageSound();
+    await anim(panels[0], [{ transform: 'rotateX(0deg)' }, { transform: 'translateZ(2px) rotateX(-180deg)' }], { duration: 560, easing: ease });
+    if (run !== foldRun) return;
+    // the folded letter goes to the open envelope
+    const fr = fold.getBoundingClientRect(), pr = packet.getBoundingClientRect();
+    const midY = fr.top + fr.height / 2, scale = pr.width / fr.width;
+    const to = { x: pr.left + pr.width / 2 - (fr.left + fr.width / 2), y: pr.top - pr.height * 0.85 + pr.height / 2 - midY };
+    anim(env, [{ opacity: 0, translate: '0 20px' }, { opacity: 1, translate: '0 0' }], { duration: 420 });
+    await anim(fold, [{ translate: '0 0', scale: '1' }, { translate: `${to.x}px ${to.y}px`, scale: String(scale) }], { duration: 520, easing: ease });
+    if (run !== foldRun) return;
+    fold.remove();
+    packet.style.visibility = 'visible';
+    presentNoise(0.3, x => Math.sin(Math.PI * x), 'bandpass', 1800, 0.8, 0.07);
+    await anim(packet, [{ translate: '0 -85%' }, { translate: '0 0' }], { duration: 460, easing: 'cubic-bezier(0.5, 0, 0.3, 1)' });
+    if (run !== foldRun) return;
+    pageSound();
+    await anim(flap, [{ transform: 'translateZ(-1px) rotateX(180deg)' }, { transform: 'translateZ(1px) rotateX(0deg)' }], { duration: 480, easing: ease });
+    if (run !== foldRun) return;
+    await wait(200);
+    // it turns over: the address side
+    await anim(env, [{ scale: '1 1' }, { scale: '0 1' }], { duration: 220, easing: 'cubic-bezier(0.5, 0, 1, 1)' });
+    if (run !== foldRun) return;
+    backSide.hidden = true;
+    front.hidden = false;
+    foldStage.classList.add('is-front');            // edge-on, it moves to the middle unseen
+    front.querySelector('.santa-env-front__stamp').style.opacity = '0';
+    front.querySelector('.santa-env-front__postmark').style.opacity = '0';
+    await anim(env, [{ scale: '0 1' }, { scale: '1 1' }], { duration: 260, easing: 'cubic-bezier(0, 0, 0.4, 1)' });
+    if (run !== foldRun) return;
+    front.querySelector('.santa-env-front__stamp').style.opacity = '';
+    await stampFront(false);
+    if (run !== foldRun) return;
+    done();
+  }
+
+  /* ---------- The steps ---------- */
+  const progress = $('santaProgress'), countEl = $('santaCount'), title = $('santaStepTitle');
+  function updateNext() {
+    const name = STEP_NAMES[step];
+    next.textContent = NEXT[name];
+    next.disabled = name === 'type' ? ownChars() < SANTA_MIN_CHARS : name === 'envelope' ? !sealed : false;
+  }
+  function goTo(n, { focus = true } = {}) {
+    step = n;
+    const name = STEP_NAMES[n];
+    steps.forEach(s => { s.hidden = s.dataset.step !== name; });
+    progress.style.width = `${(n + 1) / 4 * 100}%`;
+    countEl.textContent = `${n + 1} of 4`;
+    title.textContent = TITLES[name];
+    back.hidden = n === 0;
+    card.dataset.step = name;
+    if (name === 'type') {
+      foldRun++;
+      pulled = false;
+      sheet.getAnimations().forEach(a => a.cancel());
+      loadKeys();
+      requestAnimationFrame(drawSheet);
+      if (focus) { if (fine.matches) input.focus({ preventScroll: true }); else title.focus({ preventScroll: true }); }
+    } else if (name === 'decorate') {
+      foldRun++;
+      buildDecorate();
+      if (focus) title.focus({ preventScroll: true });
+    } else {
+      buildEnvelope();
+      if (focus) title.focus({ preventScroll: true });
+    }
+    updateNext();
+    card.scrollTop = 0;
+  }
+  next.addEventListener('click', async () => {
+    const name = STEP_NAMES[step];
+    if (name === 'type') {
+      finishIntro();
+      if (ownChars() < SANTA_MIN_CHARS) return;
+      pulled = true;
+      input.blur();
+      twPaperOut();
+      next.disabled = true;
+      await anim(sheet, reduceMotion ? [{ opacity: 1 }, { opacity: 0 }] : [{ translate: '0 0', opacity: 1 }, { translate: '0 -115%', opacity: 1, offset: 0.8 }, { translate: '0 -130%', opacity: 0 }], { duration: reduceMotion ? 250 : 700, easing: 'cubic-bezier(0.5, 0, 0.75, 0)' });
+      goTo(1);
+    } else if (name === 'decorate') {
+      select(null);
+      goTo(2);
+    } else if (sealed) {
+      openStreet();
+    }
+  });
+  back.addEventListener('click', () => { if (step > 0) goTo(step - 1); });
+
+  /* ---------- The card ---------- */
+  const views = { make: $('santaMake'), posted: $('santaPosted'), story: $('santaStoryView') };
+  const showView = name => Object.entries(views).forEach(([key, el]) => { el.hidden = key !== name; });
+  function startNew() {
+    letter = blank();
+    drafting = true;
+    shiftOnce = capsLock = false;
+    keyEls.forEach(el => el.classList.remove('is-held'));
+    showView('make');
+    card.classList.remove('is-printed');
+    goTo(0);
+    loadKeys().then(() => { if (!card.hidden && step === 0 && !letter.text) startIntro(); });
+  }
+  async function showPosted(saved) {
+    showView('posted');
+    card.classList.remove('is-printed');
+    const [d, m, y] = saved.posted.split('.').map(Number);
+    $('santaPostedDate').textContent = `posted on ${formatShortDate(new Date(y, m - 1, d))}, on its way to the North Pole`;
+    const box = $('santaPostedLetter');
+    box.replaceChildren();
+    $('santaPostedTitle').focus({ preventScroll: true });
+    await receiptFontsReady();
+    const w = Math.round(Math.min(260, box.clientWidth || 260) * Math.min(2, window.devicePixelRatio || 1));
+    const c = await letterCanvas(saved, w);
+    c.className = 'santa-posted__canvas';
+    c.setAttribute('role', 'img');
+    c.setAttribute('aria-label', `Your letter to Santa: ${saved.text.replace(/\n/g, ' ')}`);
+    box.replaceChildren(c);
+  }
+  async function open() {
+    from = document.activeElement;
+    card.hidden = false;
+    tab.setAttribute('aria-expanded', 'true');
+    await receiptFontsReady();
+    await document.fonts.load('38px "Homemade Apple"').catch(() => {});
+    const saved = getSantaLetter();
+    if (drafting) { showView('make'); goTo(step); }
+    else if (saved && saved.posted) showPosted(saved);
+    else startNew();
+  }
+  function close() {
+    if (card.hidden) return;
+    introRun++;
+    intro = null;
+    foldRun++;
+    storyRun++;
+    card.hidden = true;
+    input.blur();
+    tab.setAttribute('aria-expanded', 'false');
+    if (card.contains(document.activeElement) || document.activeElement === document.body) (from && from.isConnected ? from : tab).focus({ preventScroll: true });
+  }
+  tab.addEventListener('click', () => (card.hidden ? open() : close()));
+  $('santaClose').addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && street.hidden) close(); });
+  document.addEventListener('pointerdown', e => {
+    if (card.hidden || !street.hidden || card.contains(e.target) || tab.contains(e.target) || storyZoom.contains(e.target) || e.target.closest('.santa-sticker-ghost')) return;
+    close();
+  });
+  $('santaAnother').addEventListener('click', startNew);
+  $('santaPostedStory').addEventListener('click', () => { const saved = getSantaLetter(); if (saved) showStory(saved); });
+
+  /* ---------- 4. Posting it: the snowy street ---------- */
+  const street = $('santaStreet');
+  const sky = $('santaStreetSky'), snowBack = $('santaSnowBack'), snowFront = $('santaSnowFront'), fx = $('santaFx');
+  const boxWrap = $('santaBox'), boxImg = boxWrap.querySelector('img');
+  const envHolder = $('santaStreetEnvelope'), hint = $('santaStreetHint'), postButton = $('santaPostIt'), doneBox = $('santaStreetDone');
+  const slotGlow = $('santaSlotGlow');
+  let snowFrame = 0, wind = null, posting = false, posted = false, flakes = [], puffs = [], sparks = [], comet = null, parallax = { x: 0, tx: 0 };
+  function sizeCanvases() {
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    [snowBack, snowFront, fx].forEach(c => { c.width = Math.round(innerWidth * dpr); c.height = Math.round(innerHeight * dpr); c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); });
+    drawSky();
+  }
+  async function drawSky() {
+    const pic = await streetBackdrop();
+    const w = sky.clientWidth, h = sky.clientHeight;
+    sky.width = Math.round(w / 2);
+    sky.height = Math.round(h / 2);
+    const o = sky.getContext('2d');
+    o.fillStyle = t.midnight;
+    o.fillRect(0, 0, sky.width, sky.height);
+    if (!pic) return;
+    const k = Math.max(sky.width / pic.width, sky.height / pic.height);
+    o.drawImage(pic, (sky.width - pic.width * k) / 2, (sky.height - pic.height * k) / 2, pic.width * k, pic.height * k);
+  }
+  function makeFlakes() {
+    const few = reduceMotion ? 0.35 : 1, slow = reduceMotion ? 0.4 : 1;
+    const layers = [
+      { n: 140, r: [0.6, 1.3], v: [22, 38], a: [0.35, 0.6], drift: 0.5, par: 5, front: false },
+      { n: 80, r: [1.3, 2.4], v: [45, 75], a: [0.5, 0.8], drift: 0.8, par: 12, front: false },
+      { n: 30, r: [2.6, 4.6], v: [95, 140], a: [0.65, 0.95], drift: 1.2, par: 26, front: true },
+    ];
+    flakes = [];
+    layers.forEach(l => {
+      for (let i = 0; i < Math.round(l.n * few); i++) {
+        flakes.push({
+          l, x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+          r: l.r[0] + Math.random() * (l.r[1] - l.r[0]), v: (l.v[0] + Math.random() * (l.v[1] - l.v[0])) * slow,
+          a: l.a[0] + Math.random() * (l.a[1] - l.a[0]), ph: Math.random() * Math.PI * 2,
+        });
+      }
+    });
+  }
+  let lastT = 0;
+  function snowTick(now) {
+    const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
+    lastT = now;
+    const time = now / 1000;
+    const gust = (reduceMotion ? 8 : 24) + Math.sin(time * 0.31) * (reduceMotion ? 4 : 14);
+    parallax.x += (parallax.tx - parallax.x) * 0.06;
+    const ob = snowBack.getContext('2d'), of = snowFront.getContext('2d'), ox = fx.getContext('2d');
+    ob.clearRect(0, 0, innerWidth, innerHeight);
+    of.clearRect(0, 0, innerWidth, innerHeight);
+    ox.clearRect(0, 0, innerWidth, innerHeight);
+    ob.fillStyle = of.fillStyle = t.cream;
+    for (const f of flakes) {
+      f.y += f.v * dt;
+      f.x += (gust * f.l.drift + Math.sin(f.ph + time * 1.3) * 10 * f.l.drift) * dt;
+      if (f.y > innerHeight + 6) { f.y = -6; f.x = Math.random() * innerWidth; }
+      if (f.x > innerWidth + 10) f.x = -10;
+      const o = f.l.front ? of : ob;
+      o.globalAlpha = f.a;
+      o.beginPath();
+      o.arc(f.x + parallax.x * f.l.par, f.y, f.r, 0, Math.PI * 2);
+      o.fill();
+    }
+    // the puff of snow off the box's cap
+    puffs = puffs.filter(p => (p.life -= dt) > 0);
+    for (const p of puffs) {
+      p.vy += 260 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      of.globalAlpha = Math.min(1, p.life * 1.4) * 0.9;
+      of.beginPath();
+      of.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      of.fill();
+    }
+    // golden sparkles, then the shooting star
+    sparks = sparks.filter(p => (p.life -= dt) > 0);
+    for (const p of sparks) {
+      p.x += (p.vx + Math.sin(time * 4 + p.ph) * 12) * dt;
+      p.y += p.vy * dt;
+      p.vy *= 0.995;
+      const a = Math.min(1, p.life / p.max * 2) * (0.6 + 0.4 * Math.sin(time * 18 + p.ph));
+      ox.globalAlpha = Math.max(0, a);
+      ox.fillStyle = p.hot ? t.cream : t.gold;
+      ox.beginPath();
+      ox.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ox.fill();
+      ox.globalAlpha = Math.max(0, a) * 0.25;
+      ox.beginPath();
+      ox.arc(p.x, p.y, p.r * 3.2, 0, Math.PI * 2);
+      ox.fill();
+    }
+    if (comet) {
+      const p = Math.min(1, (now - comet.at) / comet.ms);
+      const e = 1 - (1 - p) ** 2;
+      const x = comet.x0 + (comet.x1 - comet.x0) * e, y = comet.y0 + (comet.y1 - comet.y0) * e;
+      comet.trail.push([x, y]);
+      if (comet.trail.length > 26) comet.trail.shift();
+      const fade = p < 0.8 ? 1 : (1 - p) / 0.2;
+      ox.lineCap = 'round';
+      for (let i = 1; i < comet.trail.length; i++) {
+        const k = i / comet.trail.length;
+        ox.globalAlpha = k * 0.7 * fade;
+        ox.strokeStyle = t.gold;
+        ox.lineWidth = 1 + k * 3;
+        ox.beginPath();
+        ox.moveTo(...comet.trail[i - 1]);
+        ox.lineTo(...comet.trail[i]);
+        ox.stroke();
+      }
+      ox.globalAlpha = fade;
+      ox.fillStyle = t.cream;
+      ox.beginPath();
+      ox.arc(x, y, 3.2, 0, Math.PI * 2);
+      ox.fill();
+      ox.globalAlpha = fade * 0.3;
+      ox.fillStyle = t.gold;
+      ox.beginPath();
+      ox.arc(x, y, 12, 0, Math.PI * 2);
+      ox.fill();
+      if (p >= 1) comet = null;
+    }
+    ob.globalAlpha = of.globalAlpha = ox.globalAlpha = 1;
+    snowFrame = requestAnimationFrame(snowTick);
+  }
+  const slotPoint = () => {
+    const r = boxImg.getBoundingClientRect();
+    return { x: r.left + r.width * POSTBOX_SLOT.x / 100, y: r.top + r.height * POSTBOX_SLOT.y / 100, w: r.width * POSTBOX_SLOT.w / 100, box: r };
+  };
+  let streetEnv = null, rest = { x: 0, y: 0 };
+  function placeSlotGlow() {
+    const s = slotPoint();
+    slotGlow.style.left = `${s.x}px`;
+    slotGlow.style.top = `${s.y}px`;
+    slotGlow.style.width = `${s.w * 1.5}px`;
+  }
+  function openStreet() {
+    street.hidden = false;
+    posting = posted = false;
+    doneBox.hidden = true;
+    hint.hidden = false;
+    postButton.hidden = false;
+    envHolder.replaceChildren();
+    streetEnv = presentEl('button', 'santa-street__env');
+    streetEnv.type = 'button';
+    streetEnv.setAttribute('aria-label', 'Your letter. Drag it into the post box’s slot, or press Enter to post it');
+    streetEnv.append(envelopeFront(letter));
+    envHolder.append(streetEnv);
+    sizeCanvases();
+    makeFlakes();
+    lastT = 0;
+    cancelAnimationFrame(snowFrame);
+    snowFrame = requestAnimationFrame(snowTick);
+    wind = windSound();
+    requestAnimationFrame(placeSlotGlow);
+    if (!reduceMotion) {
+      street.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease-out' });
+      streetEnv.animate([{ translate: '0 60px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 700, delay: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+    }
+    streetEnv.focus({ preventScroll: true });
+    wireEnvelope();
+  }
+  function closeStreet(toCard = true) {
+    if (street.hidden) return;
+    cancelAnimationFrame(snowFrame);
+    if (wind) wind.stop();
+    wind = null;
+    sparks = [];
+    puffs = [];
+    comet = null;
+    street.hidden = true;
+    if (!toCard) close();
+    else if (posted) close();
+    else next.focus({ preventScroll: true });
+  }
+  function wireEnvelope() {
+    const el = streetEnv;
+    let d = null;
+    el.addEventListener('pointerdown', e => {
+      if (posting) return;
+      e.preventDefault();
+      d = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+      try { el.setPointerCapture(e.pointerId); } catch { /* fine */ }
+      el.classList.add('is-held');
+    });
+    el.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.moved && Math.hypot(dx, dy) < 4) return;
+      d.moved = true;
+      el.style.translate = `${dx}px ${dy}px`;
+      const s = slotPoint(), r = el.getBoundingClientRect();
+      const near = Math.abs(r.left + r.width / 2 - s.x) < s.w && Math.abs(r.top + r.height / 2 - s.y) < s.box.height * 0.14;
+      slotGlow.classList.toggle('is-on', near);
+    });
+    const end = e => {
+      if (!d || e.pointerId !== d.id) return;
+      const was = d;
+      d = null;
+      el.classList.remove('is-held');
+      slotGlow.classList.remove('is-on');
+      if (!was.moved) return;
+      el.dataset.dragged = '1';
+      const s = slotPoint(), r = el.getBoundingClientRect();
+      const near = Math.abs(r.left + r.width / 2 - s.x) < s.w && Math.abs(r.top + r.height / 2 - s.y) < s.box.height * 0.14;
+      if (near && e.type !== 'pointercancel') { post(); return; }
+      const from = el.style.translate || '0px 0px';
+      el.style.translate = '';
+      if (!reduceMotion) el.animate([{ translate: from }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('click', () => {
+      if (el.dataset.dragged) { delete el.dataset.dragged; return; }
+      post();
+    });
+  }
+  postButton.addEventListener('click', () => post());
+  street.addEventListener('pointermove', e => { if (!reduceMotion) parallax.tx = (e.clientX / innerWidth - 0.5) * -1; });
+  window.addEventListener('resize', () => { if (!street.hidden) { sizeCanvases(); placeSlotGlow(); } });
+
+  async function post() {
+    if (posting || !streetEnv) return;
+    posting = true;
+    hint.hidden = true;
+    postButton.hidden = true;
+    const el = streetEnv;
+    const s = slotPoint(), r = el.getBoundingClientRect();
+    const [tx, ty] = (el.style.translate || '0px 0px').split(' ').map(v => parseFloat(v) || 0);
+    const dx = tx + s.x - (r.left + r.width / 2), dy = ty + s.y - (r.top + r.height / 2);
+    const k = s.w / r.width;
+    if (reduceMotion) {
+      postClunk();
+      await anim(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
+    } else {
+      await anim(el, [{ translate: `${tx}px ${ty}px`, scale: '1', rotate: getComputedStyle(el).rotate }, { translate: `${dx}px ${dy}px`, scale: String(k), rotate: '0deg' }], { duration: 480, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' });
+      postClunk();
+      anim(el, [{ translate: `${dx}px ${dy}px`, scale: `${k} ${k}`, opacity: 1 }, { translate: `${dx}px ${dy - 4}px`, scale: `${k * 0.94} ${k * 0.04}`, opacity: 0 }], { duration: 300, easing: 'cubic-bezier(0.6, 0, 0.9, 0.6)' });
+      boxWrap.animate([
+        { rotate: '0deg', translate: '0 0' }, { rotate: '-0.7deg', translate: '-1px 0' }, { rotate: '0.6deg', translate: '1px 0' },
+        { rotate: '-0.35deg', translate: '0 0' }, { rotate: '0.15deg' }, { rotate: '0deg' },
+      ], { duration: 520, delay: 60, easing: 'ease-out' });
+    }
+    // a puff of snow off its cap
+    const cap = s.box;
+    for (let i = 0; i < (reduceMotion ? 12 : 46); i++) {
+      puffs.push({
+        x: cap.left + cap.width * (0.15 + Math.random() * 0.7), y: cap.top + cap.height * 0.03,
+        vx: (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 50, r: 0.8 + Math.random() * 2.2, life: 0.9 + Math.random() * 0.8,
+      });
+    }
+    posted = true;
+    drafting = false;
+    letter.posted = santaDate();
+    setSantaLetter(letter);
+    status.textContent = 'Your letter is posted.';
+    await wait(reduceMotion ? 300 : 520);
+    if (street.hidden) return;
+    // golden sparkles rise from the slot into the sky, and one becomes a shooting star
+    sparkleChime();
+    for (let i = 0; i < (reduceMotion ? 14 : 44); i++) {
+      const max = 1.2 + Math.random() * 1.2;
+      sparks.push({
+        x: s.x + (Math.random() - 0.5) * s.w, y: s.y - 4, vx: (Math.random() - 0.5) * 40, vy: -(110 + Math.random() * 200) * (reduceMotion ? 0.5 : 1),
+        r: 0.8 + Math.random() * 1.8, life: max, max, ph: Math.random() * 6, hot: Math.random() < 0.3,
+      });
+    }
+    await wait(reduceMotion ? 600 : 1100);
+    if (street.hidden) return;
+    if (!reduceMotion) {
+      comet = { at: performance.now(), ms: 1400, x0: s.x, y0: Math.max(40, s.box.top - 60), x1: innerWidth + 40, y1: 30, trail: [] };
+      if (s.x > innerWidth * 0.6) { comet.x1 = -40; }
+      whooshSound();
+      await wait(900);
+      if (street.hidden) return;
+    }
+    doneBox.hidden = false;
+    if (!reduceMotion) doneBox.animate([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 600, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    $('santaStreetStory').focus({ preventScroll: true });
+  }
+  $('santaStreetClose').addEventListener('click', () => closeStreet(true));
+  $('santaStreetHome').addEventListener('click', () => closeStreet(false));
+  $('santaStreetStory').addEventListener('click', () => {
+    const saved = getSantaLetter() || letter;
+    closeStreet(true);
+    card.hidden = false;
+    showStory(saved);
+  });
+  document.addEventListener('keydown', e => {
+    if (street.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeStreet(true); }
+    if (e.key === 'Tab') {                                  // keep the focus in the street
+      const items = [...street.querySelectorAll('button')].filter(b => !b.closest('[hidden]') && b.offsetParent);
+      if (!items.length) return;
+      const i = items.indexOf(document.activeElement);
+      e.preventDefault();
+      items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus({ preventScroll: true });
+    }
+  });
+
+  /* ---------- The story picture (the same system as the receipt and the poem) ---------- */
+  const view = $('santaCanvas'), viewCtx = view.getContext('2d');
+  const waitNote = $('santaWait'), zoomOpen = $('santaZoomOpen');
+  const swatches = [...card.querySelectorAll('.receipt-swatch')];
+  let bg = getReceiptBg(), ground = null, blob = null, storyRun = 0, assets = null;
+  const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  const viewK = () => view.width / STORY_W;
+  const paint = k => paintSantaStory(ground, assets, bg, k);
+  function fit() {
+    if (card.hidden || views.story.hidden) return;
+    const narrow = window.innerWidth < 900;
+    const maxH = narrow ? window.innerHeight - 72 : window.innerHeight * 0.92;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const maxW = Math.min(window.innerWidth - 24, window.innerWidth < 640 ? Infinity : 720) - padX;
+    for (let pass = 0; pass < 2; pass++) {
+      const chrome = card.scrollHeight - view.offsetHeight;
+      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
+      view.style.height = `${h}px`;
+      view.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+    const k = storyScale(view.offsetHeight);
+    if (Math.abs(k - viewK()) < 1e-6) return;
+    view.width = Math.round(STORY_W * k);
+    view.height = Math.round(STORY_H * k);
+    if (ground && assets) viewCtx.drawImage(paint(k), 0, 0);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  async function drawStory(saved, fade) {
+    const run = ++storyRun;
+    await receiptFontsReady();
+    await Promise.all(['38px "Homemade Apple"', '24px "Courier Prime"', 'bold 30px "Courier Prime"'].map(f => document.fonts.load(f).catch(() => {})));
+    if (bg === 'shop') await loadRoomImage();
+    ground = await storyGround(bg);
+    if (!assets) {
+      const [l, e, holly, flake] = await Promise.all([
+        letterCanvas(saved, 1200), envelopeCanvas(saved, 1100),
+        svgImage(flatSVG('sticker-holly', () => stickerSVG('holly', t, [288, 288]))),
+        svgImage(flatSVG('sticker-snowflake', () => stickerSVG('snowflake', t, [288, 288]))),
+      ]);
+      assets = { letter: l, envelope: e, holly, flake };
+    }
+    if (run !== storyRun) return;
+    const picture = paint(1);
+    blob = new Promise(resolve => picture.toBlob(resolve, 'image/png'));
+    const shown = paint(viewK());
+    waitNote.hidden = true;
+    zoomOpen.hidden = false;
+    if (!fade || reduceMotion) { viewCtx.drawImage(shown, 0, 0); return; }
+    const before = copyCanvas(view), start = performance.now();
+    const stepFade = now => {
+      if (run !== storyRun) return;
+      const a = Math.min(1, (now - start) / 250);
+      viewCtx.globalAlpha = 1;
+      viewCtx.drawImage(before, 0, 0);
+      viewCtx.globalAlpha = a;
+      viewCtx.drawImage(shown, 0, 0);
+      viewCtx.globalAlpha = 1;
+      if (a < 1) requestAnimationFrame(stepFade);
+    };
+    requestAnimationFrame(stepFade);
+  }
+  let storyLetter = null;
+  function showStory(saved) {
+    storyLetter = saved;
+    assets = null;
+    bg = getReceiptBg();
+    showBg();
+    showView('story');
+    tab.setAttribute('aria-expanded', 'true');
+    card.classList.add('is-printed');
+    waitNote.hidden = false;
+    zoomOpen.hidden = true;
+    viewCtx.clearRect(0, 0, view.width, view.height);
+    ground = null;
+    fit();
+    card.scrollTop = 0;
+    drawStory(saved, false);
+    $('santaSaveStory').focus({ preventScroll: true });
+  }
+  $('santaStoryBack').addEventListener('click', () => {
+    storyRun++;
+    card.classList.remove('is-printed');
+    const saved = getSantaLetter();
+    if (saved && saved.posted) showPosted(saved); else { showView('make'); goTo(step); }
+  });
+  swatches.forEach(s => s.addEventListener('click', () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    setReceiptBg(bg);
+    showBg();
+    if (!views.story.hidden && storyLetter) drawStory(storyLetter, true);
+  }));
+  zoomOpen.addEventListener('click', () => { if (ground && assets) storyZoom.open(paint, zoomOpen); });
+  $('santaSaveStory').addEventListener('click', async () => {
+    const png = await blob;
+    if (!png) return;
+    const name = `letter-to-santa-${currentDay}.png`;
+    const file = new File([png], name, { type: 'image/png' });
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        status.textContent = 'Saved for your story.';
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(png);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    status.textContent = 'Saved for your story.';
+  });
+}
+
+
 /* ---------- 10u. Send a gift (from day 15) ----------
    A paper tab, "send a gift" (with our bow icon): pick a book, wrap it, write a letter, seal it, and get a
    link. There is no server: everything travels inside the link itself (?gift=…), as a small
@@ -9296,6 +11147,7 @@ setupLightsOut(currentDay);        // lights out: a flashlight escape room (day 
 setupCracker(currentDay);          // a Christmas cracker to pull (day 14+)
 setupPresentSender(currentDay);    // send a gift: a book and a letter, by link (day 15+)
 setupSpinePoetry(currentDay);      // book spine poetry: stack books into a poem (day 16+)
+setupSantaLetter(currentDay);      // a letter to Santa: typewriter, stickers, envelope, post box (day 17+)
 setupPresentReceiver(currentDay);  // …and opening one (?gift=…, any day)
 setupSoundToggle();
 buildCalendar(currentDay);

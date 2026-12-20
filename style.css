@@ -123,6 +123,23 @@
   --paper-blush: #f2ddd6;
   --envelope: #ece1c9;
   --envelope-inside: #c9b690;
+  /* A letter to Santa (day 17): the typewriter's paper, the letter papers, the stickers, the street */
+  --typewriter-paper: #efe4d1;           /* sampled from the paper in typewriter.webp */
+  --typewriter-shade: #ddcdb6;
+  --letter-cream: #f7efdd;
+  --candy-red: #b8323d;
+  --kraft-paper: #c9a87c;
+  --santa-blue: #dce7ee;
+  --santa-ice: #8fb3cc;
+  --sticker-edge: #fffaf0;               /* the die-cut white edge round each sticker */
+  --holly: #2f5d3a;
+  --holly-dark: #1e3f27;
+  --cat-ginger: #d4853f;
+  --cat-pad: #e7a7a1;
+  --postmark-ink: #2b2a3a;
+  --street-lamp: rgb(255 186 110 / 0.32);
+  --postbox-cream: #f1e3c4;
+  --slot-glow: rgb(255 223 158 / 0.55);
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -1613,7 +1630,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
     "above above"
     "pad   tab"
     "pad   receipt"
-    "pad   gift";
+    "pad   gift"
+    "pad   letter";
   align-items: start;
   column-gap: 14px;
   row-gap: 4px;
@@ -4213,7 +4231,8 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .calendar.is-fanned .tab-stack { visibility: visible; transition-delay: 0s; }
   .tab-stack > .note-tab,
   .tab-stack > .receipt-tab,
-  .tab-stack > .present-tab {
+  .tab-stack > .present-tab,
+  .tab-stack > .santa-tab {
     position: relative;
     left: auto;
     bottom: auto;
@@ -4226,7 +4245,8 @@ body.is-lights-out .present-spot { visibility: hidden; }
   /* out one after another, from the bottom, 60ms apart */
   .calendar.is-fanned .tab-stack > .note-tab,
   .calendar.is-fanned .tab-stack > .receipt-tab,
-  .calendar.is-fanned .tab-stack > .present-tab {
+  .calendar.is-fanned .tab-stack > .present-tab,
+  .calendar.is-fanned .tab-stack > .santa-tab {
     opacity: 1;
     translate: 0 0;
     transition-delay: calc(var(--i, 0) * 60ms);
@@ -4236,10 +4256,12 @@ body.is-lights-out .present-spot { visibility: hidden; }
 @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
   .tab-stack > .note-tab,
   .tab-stack > .receipt-tab,
-  .tab-stack > .present-tab { translate: none; }
+  .tab-stack > .present-tab,
+  .tab-stack > .santa-tab { translate: none; }
   .calendar.is-fanned .tab-stack > .note-tab,
   .calendar.is-fanned .tab-stack > .receipt-tab,
-  .calendar.is-fanned .tab-stack > .present-tab { transition-delay: 0s; }
+  .calendar.is-fanned .tab-stack > .present-tab,
+  .calendar.is-fanned .tab-stack > .santa-tab { transition-delay: 0s; }
 }
 
 /* ---------- Send a gift: "Decorate their tree" (optional step) ----------
@@ -4531,4 +4553,639 @@ body.is-lights-out .present-spot { visibility: hidden; }
     translate: -50% 0;
     max-height: calc(100svh - 72px - env(safe-area-inset-bottom));
   }
+}
+
+
+/* ---------- A letter to Santa (day 17+) ----------
+   The tab is a little cream envelope under the gift tag. The card is the receipt card's paper;
+   the typewriter is the real picture, with each key's cap copied over itself so it can press
+   down (script.js 10w places them from assets/typewriter-keys.json). */
+.santa-tab {
+  grid-area: letter;
+  position: relative;
+  justify-self: start;
+  margin-top: 10px;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  rotate: -1deg;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 8px var(--paper-shadow));
+  transition: translate 0.25s var(--ease);
+}
+.santa-tab[hidden] { display: none; }
+.santa-tab:hover { translate: 0 -3px; }
+.santa-tab:active { translate: 0 0; }
+.santa-tab:focus-visible { outline: 1px solid var(--cream); outline-offset: 4px; }
+.santa-tab__paper {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 14px;
+  background: var(--envelope);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  border-radius: 2px;
+}
+.santa-tab.is-cued { animation: santa-tab-in 0.9s var(--ease) 0.4s backwards; }
+@keyframes santa-tab-in {
+  0%   { translate: 0 8px; rotate: 3deg; opacity: 0; }
+  40%  { opacity: 1; }
+  100% { translate: 0 0; rotate: -1deg; }
+}
+
+.note.santa-card { width: min(680px, calc(100vw - 24px)); }
+.santa-hint { margin: 6px 0 0; text-align: center; font-style: italic; font-size: 0.9375rem; color: var(--ink-70); }
+
+/* --- 1. The typewriter --- */
+.typewriter {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 560px, calc((100svh - 300px) * 757 / 683));
+  aspect-ratio: 757 / 683;
+  margin: 4px auto 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* the machine, with its own paper cut out: our sheet shows there instead */
+.typewriter__machine {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+  mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0 0, 57.8% 0;
+  mask-position: 0 0, 57.8% 0;
+  -webkit-mask-size: 100% 100%, 57.8% 23.8%;
+  mask-size: 100% 100%, 57.8% 23.8%;
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.typewriter__sheet {
+  position: absolute;
+  z-index: 1;
+  left: 24.57%;
+  width: 57.46%;
+  top: 0.59%;
+  height: 23.7%;
+  overflow: hidden;
+  background: var(--typewriter-paper);
+  box-shadow: inset 0 -10px 10px -8px var(--typewriter-shade), inset 0 8px 10px -8px var(--typewriter-shade);
+  clip-path: polygon(1.6% 0, 98.85% 0, 100% 100%, 0 100%);   /* the paper polygon from the JSON */
+}
+.typewriter__text { position: absolute; inset: 0; width: 100%; height: 100%; }
+.typewriter__caret {
+  position: absolute;
+  height: 2px;
+  background: var(--ink);
+  opacity: 0.35;
+}
+.typewriter.is-focused .typewriter__caret { opacity: 1; animation: caret-blink 1.06s steps(1) infinite; }
+@keyframes caret-blink { 50% { opacity: 0; } }
+.typewriter__input {
+  position: absolute;
+  z-index: 4;
+  left: 24.57%;
+  width: 57.46%;
+  top: 0;
+  height: 24%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  font-size: 16px;               /* no zoom on iPhone when it takes the focus */
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+  cursor: text;
+}
+.typewriter__keys { position: absolute; inset: 0; z-index: 3; }
+.tw-key {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: calc(var(--r) * 2cqw);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* the key's well, seen as the cap goes down */
+.tw-key::before,
+.tw-key__cap {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--cap) * 2cqw);
+  height: calc(var(--cap) * 2cqw);
+  margin: calc(var(--cap) * -1cqw) 0 0 calc(var(--cap) * -1cqw);
+  border-radius: 50%;
+}
+.tw-key::before { background: var(--ink); opacity: 0.55; }
+.tw-key__cap {
+  display: grid;
+  place-items: center;
+  background-image: url("assets/objects/typewriter.webp");
+  background-size: 100cqw auto;
+  background-position: calc((var(--cap) - var(--x)) * 1cqw) calc((var(--cap) - var(--y) * 0.9022) * 1cqw);
+}
+.tw-key__label {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: calc(var(--cap) * 0.9cqw);
+  line-height: 1;
+  color: var(--ink);
+  opacity: 0.92;
+}
+.tw-key.is-held .tw-key__cap { translate: 0 2px; filter: brightness(0.86); }
+.tw-key--space {
+  left: calc(var(--x1) * 1%);
+  top: calc(var(--y1) * 1%);
+  width: calc((var(--x2) - var(--x1)) * 1%);
+  height: calc((var(--y2) - var(--y1)) * 1%);
+  aspect-ratio: auto;
+  translate: none;
+  border-radius: 999px;
+}
+.tw-key--space::before,
+.tw-key--space .tw-key__cap {
+  inset: 0;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 999px;
+}
+.tw-key--space .tw-key__cap { background-position: calc(var(--x1) * -1cqw) calc(var(--y1) * -0.9022cqw); }
+
+/* --- 2. Decorate --- */
+.santa-decorate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 230px);
+  gap: 20px;
+  align-items: start;
+}
+.santa-desk { padding: 6px; }
+.santa-letter {
+  position: relative;
+  width: min(100%, calc((100svh - 300px) * 0.75));
+  aspect-ratio: 3 / 4;
+  margin: 0 auto;
+  box-shadow: 0 2px 4px var(--paper-shadow), 0 12px 24px var(--paper-shadow);
+  rotate: -1deg;
+}
+.santa-letter.is-target { outline: 2px dashed var(--ink-30); outline-offset: 5px; }
+.santa-letter__paper,
+.santa-letter__text,
+.santa-letter__stickers { position: absolute; inset: 0; width: 100%; height: 100%; }
+.santa-letter__paper svg { display: block; width: 100%; height: 100%; }
+.santa-letter__text { pointer-events: none; }
+.santa-letter__stamp {
+  position: absolute;
+  aspect-ratio: 1;
+  mix-blend-mode: multiply;
+  opacity: 0.88;
+  pointer-events: none;
+}
+.santa-letter__stamp canvas { display: block; width: 100%; height: 100%; }
+.santa-sticker {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.santa-sticker:active { cursor: grabbing; }
+.santa-sticker svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.santa-sticker.is-selected { outline: 1.5px dashed var(--ink-70); outline-offset: 2px; border-radius: 4px; }
+.santa-sticker:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; }
+.santa-sticker__scale,
+.santa-sticker__turn {
+  position: absolute;
+  display: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+/* a bigger place to touch than the dot itself */
+.santa-sticker__scale::before,
+.santa-sticker__turn::before { content: ""; position: absolute; inset: -12px; }
+.santa-sticker.is-selected .santa-sticker__scale,
+.santa-sticker.is-selected .santa-sticker__turn { display: block; }
+.santa-sticker__scale { right: -12px; bottom: -12px; cursor: nwse-resize; }
+.santa-sticker__turn { left: 50%; top: -30px; margin-left: -10px; cursor: grab; }
+.santa-sticker__turn::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 10px; margin-left: -0.75px; background: var(--ink); }
+.santa-sticker-ghost { position: fixed; z-index: 60; translate: -50% -50%; pointer-events: none; rotate: -6deg; }
+.santa-sticker-ghost svg { display: block; width: 100%; height: 100%; }
+
+.santa-tools .present-field__label:first-child { margin-top: 0; }
+.santa-chip::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--ink-30);
+}
+.santa-count { font-family: var(--font-mono); font-style: normal; font-size: 0.8125rem; }
+.santa-palette { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin-top: 4px; }
+.santa-palette__item {
+  min-width: 0;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  transition: background-color 0.15s var(--ease), scale 0.15s var(--ease);
+}
+.santa-palette__item svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.santa-palette__item:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.santa-palette__item:active { scale: 0.94; }
+.santa-palette__item:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 1px; }
+.santa-palette__item[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.santa-selected { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 8px; font-size: 0.875rem; }
+.santa-selected[hidden] { display: none; }
+.santa-selected__name { font-style: italic; }
+.santa-selected__how { color: var(--ink-70); font-size: 0.8125rem; }
+.santa-nice { display: flex; align-items: center; gap: 10px; }
+.santa-nice__range { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--stamp-red); }
+.santa-nice__value { min-width: 9ch; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--stamp-red); }
+
+/* --- 3. The envelope --- */
+.santa-fold {
+  position: relative;
+  height: clamp(240px, 46svh, 400px);
+  perspective: 1400px;
+}
+.santa-fold__letter {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: 94%;
+  aspect-ratio: 3 / 4;
+  transform-style: preserve-3d;
+  z-index: 2;
+}
+.santa-fold__panel { position: absolute; left: 0; width: 100%; height: calc(100% / 3); transform-style: preserve-3d; }
+.santa-fold__panel--0 { top: 0; transform-origin: 50% 100%; }
+.santa-fold__panel--1 { top: calc(100% / 3); }
+.santa-fold__panel--2 { top: calc(200% / 3); transform-origin: 50% 0; }
+.santa-fold__face,
+.santa-fold__back { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.santa-fold__face { display: block; box-shadow: 0 6px 14px var(--paper-shadow); }
+.santa-fold__back { transform: rotateX(180deg); filter: brightness(0.94); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.05); }
+.santa-env {
+  position: absolute;
+  inset: auto 0 3% 0;            /* low in the stage: the open flap needs the room above it */
+  margin: 0 auto;
+  width: min(86%, calc(clamp(240px, 46svh, 400px) * 1.08));
+  aspect-ratio: 7 / 4;
+  z-index: 1;
+}
+.santa-env__back { position: absolute; inset: 0; perspective: 1000px; transform-style: preserve-3d; }
+.santa-env__back[hidden] { display: none; }
+.santa-env__inside { position: absolute; inset: 0; background: var(--envelope-inside); }
+.santa-env__letter {
+  position: absolute;
+  left: 8%;
+  width: 84%;
+  top: 12%;
+  height: 65%;
+  visibility: hidden;
+  box-shadow: 0 1px 3px var(--paper-shadow);
+}
+.santa-env__pocket { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 -1px 1px rgb(0 0 0 / 0.08)); }
+.santa-env__flap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 58%;
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+  transform: translateZ(-1px) rotateX(180deg);
+}
+.santa-env__flap-out,
+.santa-env__flap-in {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.santa-env__flap-out { background: var(--envelope); filter: brightness(0.97); }
+.santa-env__flap-in { background: var(--envelope-inside); transform: rotateX(180deg); filter: brightness(0.92); }
+/* turned over, the envelope sits in the middle of the stage (the flap needed the room above) */
+.santa-fold.is-front .santa-env { inset: 0; margin: auto; height: fit-content; }
+.santa-env-front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  background: var(--envelope);
+  box-shadow: 0 2px 4px var(--paper-shadow), 0 14px 28px var(--paper-shadow);
+}
+.santa-env-front[hidden] { display: none; }
+.santa-env-front__to {
+  position: absolute;
+  left: 13.1%;
+  top: 46%;
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 5.43cqw;
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.santa-env-front__to span { display: block; }
+.santa-env-front__to span + span { margin-left: 6.6cqw; }
+.santa-env-front__stamp { position: absolute; left: 78.8%; top: 6.4%; width: 16%; rotate: 3deg; filter: drop-shadow(0 1px 2px rgb(20 10 20 / 0.3)); }
+.santa-env-front__stamp svg { display: block; width: 100%; height: auto; }
+.santa-env-front__postmark { position: absolute; left: 56%; top: 10%; width: 51.4%; height: auto; mix-blend-mode: multiply; opacity: 0.82; pointer-events: none; }
+.santa-stamps { display: flex; justify-content: center; gap: 12px; }
+.santa-stamp-pick {
+  width: 62px;
+  padding: 5px;
+  border: 1.5px solid transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), translate 0.15s var(--ease);
+}
+.santa-stamp-pick svg { display: block; width: 100%; height: auto; }
+.santa-stamp-pick:hover { translate: 0 -2px; }
+.santa-stamp-pick[aria-pressed="true"] { border-color: var(--ink); }
+.santa-stamp-pick:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+
+/* --- Posted --- */
+.santa-posted { text-align: center; }
+.santa-posted__date { margin: 4px 0 0; font-style: italic; color: var(--ink-70); }
+.santa-posted__letter { width: min(240px, 70%); margin: 16px auto 6px; rotate: -2deg; }
+.santa-posted__canvas { display: block; width: 100%; height: auto; box-shadow: 0 2px 4px var(--paper-shadow), 0 12px 22px var(--paper-shadow); }
+
+/* --- 4. The street outside: snow, a lamp and the post box --- */
+.santa-street {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  background: var(--crown-midnight);
+  color: var(--cream);
+  touch-action: none;
+  --box-h: 68svh;
+  --box-w: calc(var(--box-h) * 411 / 974);
+}
+.santa-street[hidden] { display: none; }
+.santa-street__sky {
+  position: absolute;
+  inset: -20px;
+  width: calc(100% + 40px);
+  height: calc(100% + 40px);
+  filter: blur(6px) brightness(0.78);
+}
+.santa-street__lamp {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 45% 60% at 8% 22%, var(--street-lamp), transparent 70%);
+  pointer-events: none;
+}
+.santa-street__snow,
+.santa-street__fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#santaSnowBack { z-index: 1; }
+#santaSnowFront { z-index: 3; }
+.santa-street__fx { z-index: 5; }
+.santa-street__box {
+  position: absolute;
+  z-index: 2;
+  left: calc(50% - var(--box-w) / 2);
+  bottom: 13svh;
+  width: var(--box-w);
+  height: var(--box-h);
+  transform-origin: 50% 100%;
+}
+.santa-street__box img { position: relative; z-index: 1; display: block; width: 100%; height: 100%; }
+.santa-street__shadow {
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  bottom: -3%;
+  height: 7%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent);
+}
+/* a little snow banked round its foot */
+.santa-street__drift {
+  position: absolute;
+  z-index: 2;
+  left: -16%;
+  right: -16%;
+  bottom: -1.5%;
+  height: 3.5%;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: var(--icing);
+  filter: blur(1.5px) brightness(0.66);
+}
+/* the snowy pavement the box stands on */
+.santa-street::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: -5%;
+  right: -5%;
+  bottom: -2svh;
+  height: calc(13svh + 2svh + 1.5%);
+  border-radius: 50% 50% 0 0 / 3svh 3svh 0 0;
+  background: var(--icing);
+  filter: blur(3px) brightness(0.62);
+}
+@media (max-width: 639px) { .santa-street::before { height: calc(20svh + 2svh + 1.5%); } }
+.santa-street__plate {
+  position: absolute;
+  z-index: 2;
+  left: 34%;
+  width: 32%;
+  top: 35.6%;
+  height: 7%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
+  font-family: var(--font-sign);
+  font-size: calc(var(--box-w) * 0.038);
+  letter-spacing: 0.14em;
+  line-height: 1;
+  color: var(--postbox-cream);
+  opacity: 0.88;
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.6), 0 1px 0 rgb(255 255 255 / 0.16);   /* pressed into the metal */
+  white-space: nowrap;
+}
+.santa-street__slot {
+  position: absolute;
+  z-index: 4;
+  aspect-ratio: 4 / 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--slot-glow), transparent);
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+  pointer-events: none;
+}
+.santa-street__slot.is-on { opacity: 1; }
+.santa-street__envelope {
+  position: absolute;
+  z-index: 6;
+  left: calc(50% - min(240px, 54vw) / 2);
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  width: min(240px, 54vw);
+}
+.santa-street__env {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 7 / 4;
+  padding: 0;
+  border: 0;
+  background: none;
+  rotate: -3deg;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 12px 16px rgb(0 0 0 / 0.5));
+  -webkit-tap-highlight-color: transparent;
+}
+.santa-street__env.is-held { cursor: grabbing; }
+.santa-street__env:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 6px; }
+.santa-street__hint {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: calc(72px + min(240px, 54vw) * 4 / 7 + 18px + env(safe-area-inset-bottom));
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.125rem;
+  color: var(--cream-85);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+.santa-street__hint[hidden] { display: none; }
+.santa-street .santa-street__post {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  color: var(--cream-85);
+}
+.santa-street .santa-street__post:hover { color: var(--cream); }
+.santa-street .santa-street__post:focus-visible { outline-color: var(--cream); }
+.santa-street__post[hidden] { display: none; }
+.santa-street__done { position: absolute; inset: 0; z-index: 7; pointer-events: none; text-align: center; }
+.santa-street__done[hidden] { display: none; }
+.santa-street__msg {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--edge-top) + 1svh);
+  width: min(calc(100vw - 2 * var(--edge) - 96px), 620px);   /* clear of the ✕ */
+  translate: -50% 0;
+  margin: 0;
+  font-family: var(--font-sign);
+  font-size: clamp(1.25rem, 3.4vw, 2rem);
+  line-height: 1.2;
+  text-wrap: balance;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.7);
+}
+.santa-street__msg .bow-icon { width: 0.8em; height: 0.8em; vertical-align: 0; }
+.santa-street__actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 14px;
+  pointer-events: auto;
+}
+.santa-street__btn {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid var(--cream-70);
+  border-radius: 2px;
+  background: var(--plum);
+  color: var(--cream);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), scale 0.12s var(--ease);
+}
+.santa-street__btn:hover { background: var(--cream); color: var(--ink); }
+.santa-street__btn:active { scale: 0.97; }
+.santa-street__btn--main { background: var(--cream); color: var(--ink); }
+.santa-street__btn--main:hover { background: var(--paper); }
+.santa-street__btn:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 3px; }
+.santa-street__close {
+  position: absolute;
+  z-index: 8;
+  top: var(--edge-top);
+  right: var(--edge);
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--cream-85);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+.santa-street__close:hover { color: var(--cream); }
+.santa-street__close:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
+
+@media (max-width: 899px) {
+  .note.santa-card {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    translate: -50% 0;
+    max-height: calc(100svh - 72px - env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 639px) {
+  .santa-decorate { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .santa-letter { width: min(100%, calc((100svh - 360px) * 0.75), 300px); }
+  .santa-tab__paper { min-height: 40px; font-size: 1rem; }
+  .santa-street { --box-h: 60svh; }
+  .santa-street__box { bottom: 20svh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .santa-tab.is-cued { animation: none; }
+  .typewriter.is-focused .typewriter__caret { animation: none; }
 }
