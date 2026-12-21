@@ -8297,7 +8297,7 @@ function setupSpinePoetry(currentDay) {
    story picture show exactly the same thing; text is drawn on canvas (web fonts). */
 const SANTA_KEY = 'librairie-de-noel:santa-letter';
 const SANTA_INTRO = 'Dear Santa,';
-const SANTA_COLS = 34, SANTA_ROWS = 14, SANTA_BELL_COL = 30, SANTA_MIN_CHARS = 10, SANTA_MAX_STICKERS = 12;
+const SANTA_COLS = 34, SANTA_ROWS = 14, SANTA_BELL_COL = 30, SANTA_MAX_STICKERS = 12;
 const SANTA_PAPERS = { cream: 'cream with holly', candy: 'candy cane', kraft: 'kraft', snow: 'snowy blue' };
 const SANTA_STICKERS = { holly: 'holly', star: 'star', cane: 'candy cane', snowflake: 'snowflake', book: 'little book', gingerbread: 'gingerbread man', bow: 'bow', paw: 'cat paw', eiffel: 'Eiffel Tower', tree: 'tiny tree' };
 const SANTA_NICE = ['VERY NICE', 'NICE', 'MOSTLY NICE', 'A LITTLE NAUGHTY', 'NAUGHTY (BUT CUTE)'];
@@ -8683,6 +8683,12 @@ async function envelopeCanvas(letter, width) {
   o.textBaseline = 'alphabetic';
   o.fillText('Père Noël,', ENV_TO.x, ENV_TO.y);
   o.fillText('Pôle Nord', ENV_TO.x + 46, ENV_TO.y + ENV_TO.gap);
+  if (letter.from) {                                   // the sender, small, bottom left (the letter covers the top in the story)
+    o.font = '20px "Courier Prime"';
+    o.globalAlpha = 0.8;
+    o.fillText(`from: ${letter.from}`, 44, 372);
+    o.globalAlpha = 1;
+  }
   return c;
 }
 
@@ -8888,6 +8894,8 @@ function getSantaLetter() {
       stamp: SANTA_STAMPS[d.stamp] ? d.stamp : 'tree',
       date: typeof d.date === 'string' ? d.date : santaDate(),
       posted: typeof d.posted === 'string' ? d.posted : '',
+      from: typeof d.from === 'string' ? d.from.replace(/\s+/g, ' ').slice(0, 20) : '',
+      wish: typeof d.wish === 'string' ? d.wish.replace(/\s+/g, ' ').slice(0, 60) : '',
     };
   } catch { return null; }
 }
@@ -8923,7 +8931,7 @@ function setupSantaLetter(currentDay) {
   const NEXT = { type: 'pull the paper out →', decorate: 'fold it up →', envelope: 'post it →' };
   const back = $('santaBack'), next = $('santaNext');
   const fine = window.matchMedia('(pointer: fine)');
-  const blank = () => ({ text: '', paper: 'cream', stickers: [], nice: 1, stamp: 'tree', date: '', posted: '' });
+  const blank = () => ({ text: '', paper: 'cream', stickers: [], nice: 1, stamp: 'tree', date: '', posted: '', from: '', wish: '' });
   let letter = blank();
   let step = 0, drafting = false, from = null;
   const anim = (el, frames, o) => el.animate(frames, { fill: 'forwards', easing: 'cubic-bezier(0.22, 1, 0.36, 1)', ...o }).finished.catch(() => {});
@@ -9453,7 +9461,8 @@ function setupSantaLetter(currentDay) {
       if (letter.stamp === kind) return;
       letter.stamp = kind;
       showStampChoice();
-      if (front) stampFront(true);
+      if (!front) return;
+      if (signShown) turnOver().then(() => stampFront(true)); else stampFront(true);
     });
     return b;
   });
@@ -9471,6 +9480,7 @@ function setupSantaLetter(currentDay) {
     const to = presentEl('p', 'santa-env-front__to');
     to.append(presentEl('span', '', 'Père Noël,'), presentEl('span', '', 'Pôle Nord'));
     el.append(to, stamp, mark);
+    if (l.from) el.append(presentEl('p', 'santa-env-front__from', `from: ${l.from}`));
     return el;
   }
   async function stampFront(again) {
@@ -9493,6 +9503,57 @@ function setupSantaLetter(currentDay) {
     presentNoise(0.07, x => (1 - x) ** 3, 'lowpass', 1100, 0.7, 0.12);
     await anim(mark, [{ scale: '1.12', opacity: 0.2 }, { scale: '1', opacity: 0.82 }], { duration: 200 });
   }
+  // The back of the envelope: "from" and a one-line wish, typed (the key sounds, no machine)
+  const sign = $('santaSign'), fromField = $('santaFrom'), wishField = $('santaWish'), turnButton = $('santaTurn');
+  let signShown = false, turning = false;
+  const oneLine = v => v.replace(/[\r\n]+/g, ' ');
+  [[fromField, 'from', 20], [wishField, 'wish', 60]].forEach(([field, key, max]) => {
+    let before = field.value;
+    field.addEventListener('input', () => {
+      const v = oneLine(field.value).slice(0, max);
+      if (v !== field.value) field.value = v;
+      if (v.length < before.length) presentNoise(0.03, x => (1 - x) ** 3, 'highpass', 1500, 0.9, 0.16);
+      else if (v.endsWith(' ')) twSpace();
+      else if (v !== before) twClack();
+      if (v.length === max && before.length < max) twBell();
+      before = v;
+      letter[key] = v.trim();
+      if (front) {
+        const old = front.querySelector('.santa-env-front__from');
+        if (old) old.remove();
+        if (letter.from) front.append(presentEl('p', 'santa-env-front__from', `from: ${letter.from}`));
+      }
+    });
+    field.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      if (field === fromField) wishField.focus({ preventScroll: true });
+      else field.blur();
+    });
+  });
+  // the envelope turns over: front (stamp, address) ↔ back (from, wish)
+  async function turnOver() {
+    const env = foldStage.querySelector('.santa-env');
+    if (!env || !front || turning) return;
+    turning = true;
+    pageSound();
+    const swap = () => {
+      signShown = !signShown;
+      sign.hidden = !signShown;
+      front.hidden = signShown;
+      turnButton.textContent = signShown ? 'turn it back ↻' : 'turn it over to sign it ↻';
+    };
+    if (reduceMotion) swap();
+    else {
+      await anim(env, [{ scale: '1 1' }, { scale: '0 1' }], { duration: 200, easing: 'cubic-bezier(0.5, 0, 1, 1)' });
+      swap();
+      await anim(env, [{ scale: '0 1' }, { scale: '1 1' }], { duration: 240, easing: 'cubic-bezier(0, 0, 0.4, 1)' });
+    }
+    turning = false;
+    if (signShown) fromField.focus({ preventScroll: true });
+  }
+  turnButton.addEventListener('click', turnOver);
+
   async function buildEnvelope() {
     const run = ++foldRun;
     sealed = false;
@@ -9501,6 +9562,12 @@ function setupSantaLetter(currentDay) {
     letter.date = santaDate();
     foldStage.replaceChildren();
     foldStage.classList.remove('is-done', 'is-front');
+    signShown = false;
+    sign.hidden = true;
+    turnButton.hidden = true;
+    turnButton.textContent = 'turn it over to sign it ↻';
+    fromField.value = letter.from;
+    wishField.value = letter.wish;
     const stageW = foldStage.clientWidth || 320;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const flat = await letterCanvas(letter, Math.round(stageW * 0.62 * dpr));
@@ -9537,7 +9604,8 @@ function setupSantaLetter(currentDay) {
     backSide.append(inside, packet, pocket, flap);
     front = envelopeFront(letter);
     front.hidden = true;
-    env.append(backSide, front);
+    backSide.setAttribute('aria-hidden', 'true');
+    env.append(backSide, front, sign);
     foldStage.append(env, fold);
 
     const done = () => {
@@ -9548,6 +9616,7 @@ function setupSantaLetter(currentDay) {
       env.style.opacity = '1';
       sealed = true;
       updateNext();
+      turnButton.hidden = false;
       status.textContent = 'Sealed and stamped. Ready to post.';
     };
     if (reduceMotion) {
@@ -9600,10 +9669,33 @@ function setupSantaLetter(currentDay) {
 
   /* ---------- The steps ---------- */
   const progress = $('santaProgress'), countEl = $('santaCount'), title = $('santaStepTitle');
+  // Nothing typed yet: the paper wiggles in the platen and a little note asks for a few words
+  const nudgeEl = $('santaNudge');
+  let nudgeTimer = 0;
+  function nudge() {
+    presentNoise(0.12, x => Math.sin(Math.PI * x), 'bandpass', 2400, 0.9, 0.06);
+    if (!reduceMotion) {
+      sheet.animate([{ rotate: '0deg' }, { rotate: '-0.9deg' }, { rotate: '0.7deg' }, { rotate: '-0.3deg' }, { rotate: '0deg' }], { duration: 420, easing: 'ease-out' });
+    }
+    status.textContent = 'Write Santa a few words first.';
+    nudgeEl.parentElement.classList.add('is-nudged');
+    clearTimeout(nudgeTimer);
+    nudgeTimer = setTimeout(() => nudgeEl.parentElement.classList.remove('is-nudged'), 3000);
+    focusInput();
+  }
+  // a card closed while "Dear Santa," was still typing itself: start it again
+  function resumeIntro() {
+    if (step !== 0 || pulled || intro) return;
+    if (!(SANTA_INTRO + '\n').startsWith(letter.text) || letter.text === SANTA_INTRO + '\n') return;
+    letter.text = '';
+    drawSheet();
+    loadKeys().then(() => { if (!card.hidden && step === 0 && !letter.text) startIntro(); });
+  }
+
   function updateNext() {
     const name = STEP_NAMES[step];
     next.textContent = NEXT[name];
-    next.disabled = name === 'type' ? ownChars() < SANTA_MIN_CHARS : name === 'envelope' ? !sealed : false;
+    next.disabled = name === 'envelope' ? !sealed : false;   // the paper can always come out
   }
   function goTo(n, { focus = true } = {}) {
     step = n;
@@ -9636,7 +9728,8 @@ function setupSantaLetter(currentDay) {
     const name = STEP_NAMES[step];
     if (name === 'type') {
       finishIntro();
-      if (ownChars() < SANTA_MIN_CHARS) return;
+      if (pulled) return;
+      if (ownChars() === 0) { nudge(); return; }
       pulled = true;
       input.blur();
       twPaperOut();
@@ -9656,6 +9749,11 @@ function setupSantaLetter(currentDay) {
   const views = { make: $('santaMake'), posted: $('santaPosted'), story: $('santaStoryView') };
   const showView = name => Object.entries(views).forEach(([key, el]) => { el.hidden = key !== name; });
   function startNew() {
+    introRun++;                                       // a fresh sheet: nothing left over from the last letter
+    intro = null;
+    pulled = false;
+    clearTimeout(nudgeTimer);
+    nudgeEl.parentElement.classList.remove('is-nudged');
     letter = blank();
     drafting = true;
     shiftOnce = capsLock = false;
@@ -9688,7 +9786,7 @@ function setupSantaLetter(currentDay) {
     await receiptFontsReady();
     await document.fonts.load('38px "Homemade Apple"').catch(() => {});
     const saved = getSantaLetter();
-    if (drafting) { showView('make'); goTo(step); }
+    if (drafting) { showView('make'); goTo(step); resumeIntro(); }
     else if (saved && saved.posted) showPosted(saved);
     else startNew();
   }

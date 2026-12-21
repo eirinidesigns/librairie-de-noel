@@ -4600,7 +4600,13 @@ body.is-lights-out .present-spot { visibility: hidden; }
 }
 
 .note.santa-card { width: min(680px, calc(100vw - 24px)); }
-.santa-hint { margin: 6px 0 0; text-align: center; font-style: italic; font-size: 0.9375rem; color: var(--ink-70); }
+/* the hint under the machine, and the little note that takes its place for 3 s */
+.santa-hints { display: grid; margin-top: 6px; text-align: center; }
+.santa-hints > * { grid-area: 1 / 1; margin: 0; transition: opacity 0.35s var(--ease), translate 0.35s var(--ease); }
+.santa-hint { font-style: italic; font-size: 0.9375rem; color: var(--ink-70); }
+.santa-nudge { font-family: var(--font-hand); font-size: 0.9375rem; line-height: 1.6; color: var(--ink); opacity: 0; translate: 0 4px; pointer-events: none; }
+.santa-hints.is-nudged .santa-hint { opacity: 0; }
+.santa-hints.is-nudged .santa-nudge { opacity: 1; translate: 0 0; }
 
 /* --- 1. The typewriter --- */
 .typewriter {
@@ -4930,6 +4936,54 @@ body.is-lights-out .present-spot { visibility: hidden; }
 .santa-env-front__stamp svg { display: block; width: 100%; height: auto; }
 .santa-env-front__postmark { position: absolute; left: 56%; top: 10%; width: 51.4%; height: auto; mix-blend-mode: multiply; opacity: 0.82; pointer-events: none; }
 .santa-stamps { display: flex; justify-content: center; gap: 12px; }
+.santa-env-front__from {
+  position: absolute;
+  left: 6.3%;
+  bottom: 5%;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 2.86cqw;
+  color: var(--ink);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+/* the back of the envelope, written on */
+.santa-sign {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4%;
+  padding: 6% 7%;
+  container-type: inline-size;
+  background: var(--envelope);
+  box-shadow: 0 2px 4px var(--paper-shadow), 0 14px 28px var(--paper-shadow);
+}
+.santa-sign[hidden] { display: none; }
+.santa-sign__flap { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-opacity: 0.12; stroke-width: 2; pointer-events: none; }
+.santa-sign__row { position: relative; display: flex; align-items: baseline; gap: 2cqw; }
+.santa-sign__row--wish { flex-direction: column; align-items: stretch; gap: 0; }
+.santa-sign__label { flex: none; font-family: var(--font-hand); font-size: max(0.8125rem, 2.6cqw); line-height: 1.7; color: var(--ink-70); }
+.santa-sign__field {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 2px 3px;
+  border: 0;
+  border-bottom: 1px dashed var(--ink-30);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: max(16px, 3cqw);          /* 16px: no zoom on iPhone */
+  line-height: 1.25;
+  color: var(--ink);
+  resize: none;
+  outline: none;
+}
+.santa-sign__field:focus-visible { border-bottom: 1.5px solid var(--ink); }
+.santa-turn { display: block; margin: 10px auto 4px; }
+.santa-turn[hidden] { display: none; }
 .santa-stamp-pick {
   width: 62px;
   padding: 5px;
@@ -5182,6 +5236,10 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .santa-decorate { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .santa-letter { width: min(100%, calc((100svh - 360px) * 0.75), 300px); }
   .santa-tab__paper { min-height: 40px; font-size: 1rem; }
+  /* the envelope a little bigger, so the back holds the three lines of a wish at 16px */
+  .santa-env { width: 100%; }
+  .santa-sign { padding: 4% 5%; gap: 2%; }
+  .santa-sign__field { line-height: 1.2; }
   .santa-street { --box-h: 60svh; }
   .santa-street__box { bottom: 20svh; }
 }

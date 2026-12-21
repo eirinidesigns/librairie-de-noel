@@ -32,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=90">
-  <script src="script.js?v=91" defer></script>
+  <link rel="stylesheet" href="style.css?v=93">
+  <script src="script.js?v=93" defer></script>
 </head>
 <body>
 
@@ -667,7 +667,10 @@
           <label class="visually-hidden" for="santaInput">Your letter to Santa</label>
           <textarea class="typewriter__input" id="santaInput" rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="enter"></textarea>
         </div>
-        <p class="santa-hint">type with your keyboard or tap the keys</p>
+        <div class="santa-hints">
+          <p class="santa-hint">type with your keyboard or tap the keys</p>
+          <p class="santa-nudge" id="santaNudge" aria-hidden="true">write Santa a few words first ♡</p>
+        </div>
       </section>
 
       <section class="santa-step" data-step="decorate" hidden>
@@ -693,7 +696,16 @@
       </section>
 
       <section class="santa-step" data-step="envelope" hidden>
-        <div class="santa-fold" id="santaFold" aria-hidden="true"></div>
+        <div class="santa-fold" id="santaFold"></div>
+        <!-- the back of the envelope: two optional lines, typed (script.js moves this into the envelope) -->
+        <div class="santa-sign" id="santaSign" hidden>
+          <svg class="santa-sign__flap" viewBox="0 0 700 400" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 0 L350 222 L700 0 M0 400 L318 196 M700 400 L382 196"/></svg>
+          <label class="santa-sign__row santa-sign__row--from"><span class="santa-sign__label">from:</span>
+            <input class="santa-sign__field" id="santaFrom" type="text" maxlength="20" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="next"></label>
+          <label class="santa-sign__row santa-sign__row--wish"><span class="santa-sign__label">my wish, in one line:</span>
+            <textarea class="santa-sign__field" id="santaWish" maxlength="60" rows="3" autocomplete="off" spellcheck="false" enterkeyhint="done"></textarea></label>
+        </div>
+        <button class="receipt-card__again santa-turn" id="santaTurn" type="button" hidden>turn it over to sign it ↻</button>
         <p class="present-field__label" id="santaStampLabel">stamp</p>
         <div class="santa-stamps" id="santaStamps" role="group" aria-labelledby="santaStampLabel"></div>
       </section>
