@@ -8938,9 +8938,9 @@ function setupSantaLetter(currentDay) {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
   /* ---------- 1. The typewriter ---------- */
-  const machine = $('santaTypewriter'), sheet = $('santaSheet'), sheetCanvas = $('santaTypeCanvas');
-  const sheetCtx = sheetCanvas.getContext('2d');
-  const caret = $('santaCaret'), keysLayer = $('santaKeys'), input = $('santaInput');
+  const machine = $('santaTypewriter'), keysLayer = $('santaKeys'), input = $('santaInput');
+  // the paper: re-made for every new letter (freshSheet), so nothing of the last one can stay on it
+  let sheet = $('santaSheet'), sheetCanvas = $('santaTypeCanvas'), sheetCtx = sheetCanvas.getContext('2d'), caret = $('santaCaret');
   const keyEls = new Map();
   let keysReady = null, shiftOnce = false, capsLock = false, pulled = false, introRun = 0, intro = null;
   let shift = 0, shiftFrom = 0, shiftAt = 0, shiftFrame = 0, lastLines = 1;
@@ -9054,9 +9054,14 @@ function setupSantaLetter(currentDay) {
     const charW = w * 0.88 / SANTA_COLS, size = charW / 0.6, lineH = size * 1.36;
     return { w, h, charW, size, lineH, x: w * 0.06, base: h - lineH * 0.42 };
   }
+  let sheetRetry = 0;
   function drawSheet() {
     const m = sheetMetrics();
-    if (!m.w) return;
+    if (!m.w) {                                       // not laid out yet: try again next frame
+      cancelAnimationFrame(sheetRetry);
+      if (!card.hidden && step === 0) sheetRetry = requestAnimationFrame(drawSheet);
+      return;
+    }
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.round(m.w * dpr), ch = Math.round(m.h * dpr);
     if (sheetCanvas.width !== cw || sheetCanvas.height !== ch) { sheetCanvas.width = cw; sheetCanvas.height = ch; }
@@ -9084,10 +9089,45 @@ function setupSantaLetter(currentDay) {
     caret.style.width = `${m.charW}px`;
     lastLines = lines.length;
   }
-  new ResizeObserver(() => { if (!card.hidden && step === 0) drawSheet(); }).observe(sheet);
+  const sheetWatch = new ResizeObserver(() => { if (!card.hidden && step === 0) drawSheet(); });
+  sheetWatch.observe(sheet);
+  // A new, empty sheet in the platen: a new element (no transform or animation left from
+  // pulling the last letter out), with the line roll and every pending frame cleared
+  function freshSheet() {
+    cancelAnimationFrame(shiftFrame);
+    cancelAnimationFrame(sheetRetry);
+    shift = shiftFrom = 0;
+    lastLines = 1;
+    const old = sheet;
+    old.getAnimations().forEach(a => a.cancel());
+    sheetWatch.unobserve(old);
+    const el = presentEl('div', 'typewriter__sheet');
+    el.id = 'santaSheet';
+    const c = document.createElement('canvas');
+    c.className = 'typewriter__text';
+    c.id = 'santaTypeCanvas';
+    c.setAttribute('aria-hidden', 'true');
+    const k = presentEl('span', 'typewriter__caret');
+    k.id = 'santaCaret';
+    k.setAttribute('aria-hidden', 'true');
+    el.append(c, k);
+    old.replaceWith(el);
+    sheet = el;
+    sheetCanvas = c;
+    sheetCtx = c.getContext('2d');
+    caret = k;
+    sheetWatch.observe(el);
+  }
 
   // "Dear Santa," types itself, then a new line, and the carriage waits
+  let introTimer = 0;
+  function stopIntro() {
+    introRun++;
+    intro = null;
+    clearTimeout(introTimer);
+  }
   function startIntro() {
+    clearTimeout(introTimer);
     const run = ++introRun;
     const chars = [...SANTA_INTRO, '\n'];
     let i = 0;
@@ -9096,9 +9136,9 @@ function setupSantaLetter(currentDay) {
       if (run !== introRun) return;
       if (i >= chars.length) { intro = null; return; }
       typeChar(chars[i++]);
-      setTimeout(go, chars[i] === '\n' ? 260 : 75 + Math.random() * 70);
+      introTimer = setTimeout(go, chars[i] === '\n' ? 260 : 75 + Math.random() * 70);
     };
-    setTimeout(go, 450);
+    introTimer = setTimeout(go, 450);
   }
   const finishIntro = () => { if (intro) intro.finish(); };
 
@@ -9748,16 +9788,42 @@ function setupSantaLetter(currentDay) {
   /* ---------- The card ---------- */
   const views = { make: $('santaMake'), posted: $('santaPosted'), story: $('santaStoryView') };
   const showView = name => Object.entries(views).forEach(([key, el]) => { el.hidden = key !== name; });
+  // "write another" (and the first letter): every step from a clean state
   function startNew() {
-    introRun++;                                       // a fresh sheet: nothing left over from the last letter
-    intro = null;
+    // typing: the intro and its timers, the paper, the keys, the hidden field
+    stopIntro();
     pulled = false;
     clearTimeout(nudgeTimer);
     nudgeEl.parentElement.classList.remove('is-nudged');
     letter = blank();
     drafting = true;
     shiftOnce = capsLock = false;
-    keyEls.forEach(el => el.classList.remove('is-held'));
+    composing = false;
+    keyEls.forEach(el => { el.classList.remove('is-held'); el.firstChild.getAnimations().forEach(a => a.cancel()); });
+    resetInput();
+    freshSheet();
+    // decorate: no stickers, the first paper, the stamp back to "nice"
+    stickerLayer.replaceChildren();
+    stickerEls.clear();
+    selected = null;
+    tools.hidden = true;
+    // envelope: the fold stopped, the stage empty, the back unsigned
+    foldRun++;
+    foldStage.replaceChildren();
+    foldStage.classList.remove('is-done', 'is-front');
+    front = null;
+    sealed = false;
+    signShown = turning = false;
+    sign.hidden = true;
+    turnButton.hidden = true;
+    fromField.value = wishField.value = '';
+    // the street and the story
+    posting = posted = false;
+    envHolder.replaceChildren();
+    streetEnv = null;
+    storyRun++;
+    assets = null;
+    status.textContent = '';
     showView('make');
     card.classList.remove('is-printed');
     goTo(0);
@@ -9792,8 +9858,7 @@ function setupSantaLetter(currentDay) {
   }
   function close() {
     if (card.hidden) return;
-    introRun++;
-    intro = null;
+    stopIntro();
     foldRun++;
     storyRun++;
     card.hidden = true;
