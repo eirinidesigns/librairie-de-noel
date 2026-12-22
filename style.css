@@ -140,6 +140,16 @@
   --street-lamp: rgb(255 186 110 / 0.32);
   --postbox-cream: #f1e3c4;
   --slot-glow: rgb(255 223 158 / 0.55);
+  /* Three cards for 2027 (day 18): the velvet table, its lights, the inks and the gold of the cards */
+  --tarot-velvet: #5a1a24;
+  --tarot-velvet-light: #8a3040;         /* the pile where the light falls */
+  --tarot-velvet-dark: #22080e;          /* the table's far edges */
+  --tarot-numeral: #6b4e1f;
+  --tarot-gold: #9a7432;                 /* the engraved emblems */
+  --tarot-ink: #3a2a1a;
+  --tarot-ink-soft: #5a4630;
+  --tarot-shine: #ffdf94;                /* the gold sweep as a card lands */
+  --tarot-candle: #ffb057;               /* the candle, out of sight in the corner */
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -1631,7 +1641,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
     "pad   tab"
     "pad   receipt"
     "pad   gift"
-    "pad   letter";
+    "pad   letter"
+    "pad   cards";
   align-items: start;
   column-gap: 14px;
   row-gap: 4px;
@@ -4232,7 +4243,8 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .tab-stack > .note-tab,
   .tab-stack > .receipt-tab,
   .tab-stack > .present-tab,
-  .tab-stack > .santa-tab {
+  .tab-stack > .santa-tab,
+  .tab-stack > .cards-tab {
     position: relative;
     left: auto;
     bottom: auto;
@@ -4246,7 +4258,8 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .calendar.is-fanned .tab-stack > .note-tab,
   .calendar.is-fanned .tab-stack > .receipt-tab,
   .calendar.is-fanned .tab-stack > .present-tab,
-  .calendar.is-fanned .tab-stack > .santa-tab {
+  .calendar.is-fanned .tab-stack > .santa-tab,
+  .calendar.is-fanned .tab-stack > .cards-tab {
     opacity: 1;
     translate: 0 0;
     transition-delay: calc(var(--i, 0) * 60ms);
@@ -4257,11 +4270,13 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .tab-stack > .note-tab,
   .tab-stack > .receipt-tab,
   .tab-stack > .present-tab,
-  .tab-stack > .santa-tab { translate: none; }
+  .tab-stack > .santa-tab,
+  .tab-stack > .cards-tab { translate: none; }
   .calendar.is-fanned .tab-stack > .note-tab,
   .calendar.is-fanned .tab-stack > .receipt-tab,
   .calendar.is-fanned .tab-stack > .present-tab,
-  .calendar.is-fanned .tab-stack > .santa-tab { transition-delay: 0s; }
+  .calendar.is-fanned .tab-stack > .santa-tab,
+  .calendar.is-fanned .tab-stack > .cards-tab { transition-delay: 0s; }
 }
 
 /* ---------- Send a gift: "Decorate their tree" (optional step) ----------
@@ -5246,4 +5261,319 @@ body.is-lights-out .present-spot { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .santa-tab.is-cued { animation: none; }
   .typewriter.is-focused .typewriter__caret { animation: none; }
+}
+
+
+/* ---------- Three cards for 2027 (day 18+) ----------
+   The tab is a small paper card with a printed inner line. The table is full-screen red velvet:
+   the light, the vignette and the candle are radial lights; the fibres are a small tile drawn
+   by script.js (10x), which also draws every card front. */
+.cards-tab {
+  grid-area: cards;
+  position: relative;
+  justify-self: start;
+  margin-top: 10px;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  rotate: 1deg;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 8px var(--paper-shadow));
+  transition: translate 0.25s var(--ease);
+}
+.cards-tab[hidden] { display: none; }
+.cards-tab:hover { translate: 0 -3px; }
+.cards-tab:active { translate: 0 0; }
+.cards-tab:focus-visible { outline: 1px solid var(--cream); outline-offset: 4px; }
+.cards-tab__paper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 15px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+.cards-tab__paper::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--ink-30);
+  border-radius: 2px;
+}
+.cards-tab .bow-icon { width: 1.35em; height: 1.35em; vertical-align: -0.32em; }
+.cards-tab.is-cued { animation: cards-tab-in 0.9s var(--ease) 0.55s backwards; }
+@keyframes cards-tab-in {
+  0%   { translate: 0 8px; rotate: -3deg; opacity: 0; }
+  40%  { opacity: 1; }
+  100% { translate: 0 0; rotate: 1deg; }
+}
+
+.tarot {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  overflow: hidden auto;                 /* only a phone on its side needs to scroll */
+  overscroll-behavior: contain;
+  padding: calc(var(--edge-top) + 44px) var(--edge) calc(var(--edge-bottom) + 8px);
+  background:
+    radial-gradient(ellipse 78% 90% at 46% 44%, transparent 34%, var(--tarot-velvet-dark) 128%),
+    var(--velvet-tile, none) 0 0 / 200px,
+    radial-gradient(circle 95vmax at 10% 4%, var(--tarot-velvet-light), transparent 62%),
+    var(--tarot-velvet);
+  color: var(--cream);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: fade-in 0.45s var(--ease) backwards;
+  --gap: clamp(28px, 5vw, 72px);
+  --card-w: min(280px, calc((100vw - 2 * var(--edge) - 2 * var(--gap)) / 3.2), max(92px, calc((100svh - 330px) / 1.5)));
+  --stack: 1.12;                         /* the deck, before it is dealt */
+}
+.tarot[hidden] { display: none; }
+/* a candle, just out of sight past the bottom right corner */
+.tarot__candle {
+  position: fixed;
+  right: -30vmin;
+  bottom: -34vmin;
+  width: 100vmin;
+  height: 100vmin;
+  background: radial-gradient(circle, var(--tarot-candle), transparent 64%);
+  opacity: 0.26;
+  pointer-events: none;
+  animation: tarot-flicker 5.2s ease-in-out infinite;
+}
+@keyframes tarot-flicker {
+  0%, 100% { opacity: 0.26; scale: 1; }
+  9%  { opacity: 0.2; }
+  14% { opacity: 0.27; }
+  31% { opacity: 0.23; scale: 1.02; }
+  46% { opacity: 0.3; scale: 1.03; }
+  52% { opacity: 0.19; scale: 0.99; }
+  58% { opacity: 0.28; }
+  77% { opacity: 0.24; scale: 1.01; }
+  83% { opacity: 0.3; }
+}
+.tarot__spoken {
+  position: relative;
+  margin: 0 0 clamp(14px, 3svh, 30px);
+  font-family: var(--font-hand);
+  font-size: clamp(0.9375rem, 1.5vw, 1.125rem);
+  line-height: 1.7;
+  text-align: center;
+  text-wrap: balance;
+}
+.tarot__spoken[hidden] { display: none; }
+
+.tarot__row { position: relative; display: flex; align-items: flex-end; gap: var(--gap); }
+.tarot__slot { position: relative; width: var(--card-w); }
+.tarot__label {
+  margin: 0 -14px clamp(16px, 2.6svh, 24px);
+  font-family: var(--font-mono);
+  font-size: clamp(0.8125rem, 1.2vw, 0.9375rem);
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: var(--cream);
+}
+.tarot[data-state="stack"] .tarot__label { visibility: hidden; }
+
+/* A card: dealt in a slight fan (--n is −1, 0, 1); before that, all three lie in one deck */
+.tarot__card,
+.tarot__ghost { border-radius: calc(var(--card-w) * 0.025); }
+.tarot__card {
+  position: relative;
+  z-index: 10;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  translate: 0 calc(max(var(--n), -1 * var(--n)) * 4%);
+  rotate: calc(var(--n) * 5deg);
+  perspective: 1100px;
+  -webkit-tap-highlight-color: transparent;
+}
+.tarot__card:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 6px; }
+.tarot[data-state="stack"] .tarot__card {
+  z-index: calc(11 - max(var(--n), -1 * var(--n)));
+  translate: calc(var(--n) * -1 * (100% + var(--gap))) 0;
+  rotate: calc(var(--n) * 1.6deg);
+  scale: var(--stack);
+}
+.tarot__lift,
+.tarot__inner { display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
+.tarot__lift { transition: translate 0.3s var(--ease); }
+.tarot__inner { position: relative; transition: transform 0.7s cubic-bezier(0.45, 0.05, 0.25, 1); }
+.tarot__card.is-open .tarot__inner { transform: rotateY(180deg); }
+.tarot.is-still .tarot__inner { transition: none; }
+.tarot__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: calc(var(--card-w) * 0.025);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.tarot__face,
+.tarot__ghost {
+  background: var(--tarot-velvet-dark) var(--card-back, none) 50% 50% / 100% 100%;
+  box-shadow: 0 1px 1px rgb(10 2 5 / 0.5), 0 5px 9px rgb(10 2 5 / 0.38), 0 20px 34px rgb(10 2 5 / 0.46);
+}
+.tarot__front { transform: rotateY(180deg); background: var(--paper); }
+.tarot__front canvas { display: block; width: 100%; height: 100%; }
+/* the gold light that runs over a card as it lands */
+.tarot__shine {
+  position: absolute;
+  inset: -10% -20%;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 34%, color-mix(in srgb, var(--tarot-shine) 45%, transparent) 44%, var(--tarot-shine) 50%, color-mix(in srgb, var(--tarot-shine) 45%, transparent) 56%, transparent 66%);
+  mix-blend-mode: multiply;
+}
+.tarot__ghosts { position: absolute; inset: auto 0 0; aspect-ratio: 2 / 3; scale: var(--stack); }
+.tarot__ghost { position: absolute; inset: 0; box-shadow: 0 1px 2px rgb(10 2 5 / 0.5); }
+.tarot:not([data-state="stack"]) .tarot__ghosts { display: none; }
+
+/* The deck is one big button: the cards, and the words under them */
+.tarot__deck {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  bottom: calc(var(--card-w) * -0.09 - 74px);
+  width: calc(var(--card-w) * 1.4);
+  min-width: 200px;
+  height: calc(var(--card-w) * 1.68 + 74px);
+  translate: -50% 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(1.375rem, 2vw, 1.625rem);
+  cursor: pointer;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.tarot__deck[hidden] { display: none; }
+.tarot__deck span { padding: 8px 4px; text-decoration: underline 1px; text-underline-offset: 6px; text-decoration-color: var(--cream-70); transition: opacity 0.25s var(--ease); }
+.tarot__deck:hover span { text-decoration-color: var(--cream); }
+.tarot__deck.is-busy { pointer-events: none; }
+.tarot__deck.is-busy span { opacity: 0; }
+.tarot__deck:focus-visible { outline: none; }
+.tarot__deck:focus-visible span { outline: 1.5px solid var(--cream); outline-offset: 2px; }
+
+/* Under the cards: a hint, then the sentence and the two buttons (the room is kept, so nothing jumps) */
+.tarot__foot { position: relative; display: grid; justify-items: center; width: 100%; min-height: 148px; margin-top: clamp(26px, 4.6svh, 46px); text-align: center; }
+.tarot__foot > * { grid-area: 1 / 1; }
+.tarot__hint { margin: 0; font-style: italic; font-size: 1.125rem; color: var(--cream-85); }
+.tarot__hint[hidden], .tarot__result[hidden] { display: none; }
+.tarot__line {
+  max-width: 34ch;
+  margin: 0 auto;
+  font-style: italic;
+  font-size: clamp(1.375rem, 2.3vw, 1.875rem);
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.tarot__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; margin-top: 20px; }
+.tarot__btn {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid var(--cream-70);
+  border-radius: 2px;
+  background: var(--tarot-velvet-dark);
+  color: var(--cream);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), scale 0.12s var(--ease);
+}
+.tarot__btn:active { scale: 0.97; }
+.tarot__btn--main, .tarot__btn:hover { background: var(--cream); color: var(--ink); }
+.tarot__btn--main:hover { background: var(--paper); }
+.tarot__btn:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 3px; }
+#tarotCopy { min-width: 132px; }
+.tarot__close,
+.tarot__large-close {
+  position: absolute;
+  z-index: 30;
+  top: var(--edge-top);
+  right: var(--edge);
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+.tarot__close:focus-visible,
+.tarot__large-close:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
+
+/* A turned card, large */
+.tarot__large {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tarot-velvet-dark) 88%, transparent);
+  cursor: zoom-out;
+  animation: fade-in 0.2s var(--ease) backwards;
+}
+.tarot__large[hidden] { display: none; }
+.tarot__large canvas { display: block; height: auto; border-radius: 10px; box-shadow: 0 2px 3px rgb(10 2 5 / 0.5), 0 26px 50px rgb(10 2 5 / 0.6); }
+
+/* the first swatch: the table's velvet */
+.receipt-swatch[data-bg="velvet"] { --swatch: var(--tarot-velvet); }
+
+@media (hover: hover) {
+  .tarot__card:not(.is-open):not(:disabled):hover .tarot__lift { translate: 0 -8px; }
+  .tarot__card.is-open { cursor: zoom-in; }
+}
+/* Phones and tablets: the buttons end 64px above the bottom, clear of the Netlify badge */
+@media (max-width: 899px) {
+  .tarot { padding-bottom: calc(72px + env(safe-area-inset-bottom)); --card-w: min(240px, calc((100vw - 2 * var(--edge) - 2 * var(--gap)) / 3.2), max(92px, calc((100svh - 400px) / 1.5))); }
+}
+@media (max-width: 639px) {
+  .tarot {
+    padding-inline: 16px;
+    --gap: 14px;
+    --card-w: min(calc((100vw - 32px - 2 * var(--gap)) / 3.08), max(84px, calc((100svh - 380px) / 1.5)));
+    --stack: 1.55;
+  }
+  .tarot__label { margin-inline: -6px; letter-spacing: 0; }
+  .tarot__foot { min-height: 154px; margin-top: 34px; }
+  .tarot__line { font-size: 1.5rem; max-width: 22em; }
+  .tarot__deck { bottom: calc(var(--card-w) * -0.42 - 74px); height: calc(var(--card-w) * 2.32 + 74px); width: calc(var(--card-w) * 1.7); }
+  .cards-tab__paper { min-height: 40px; font-size: 1rem; }
+  /* seven swatches in one row beside their label */
+  .tarot-card .receipt-swatch { width: 36px; }
+  .tarot-card .receipt-card__bg { column-gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cards-tab.is-cued, .tarot, .tarot__candle { animation: none; }
+  /* no turn: the face fades in over the back */
+  .tarot__inner, .tarot__card.is-open .tarot__inner { transform: none; transition: none; }
+  .tarot__front { transform: none; opacity: 0; transition: opacity 0.4s linear !important; }   /* a soft crossfade is fine here (the rule for all is none) */
+  .tarot__card.is-open .tarot__front { opacity: 1; }
+  .tarot__card:hover .tarot__lift { translate: none; }
 }

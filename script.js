@@ -148,7 +148,7 @@ const DAYS = [
     title: 'A Christmas cracker',
     text: 'Someone left a Christmas cracker on the parcels. In Britain you pull one with a friend at the table: a bang, a paper crown, a terrible joke, and a little fortune for the new year.' },
 
-  // Days 18–21 are interactions we'll build later. For now: title and text only.
+  // Days 19–21 are interactions we'll build later. For now: title and text only.
   // teaser: what the day before says about it ("Tomorrow: …"), when its title shouldn't give it away
   { day: 15, layer: null, interaction: 'send-gift',
     title: 'Send a gift',
@@ -159,9 +159,9 @@ const DAYS = [
   { day: 17, layer: null, interaction: 'santa-letter', teaser: 'something new in the shop',
     title: 'Letter to Santa',
     text: 'The longest night of the year. The old typewriter is out, and there’s a post box on the corner that only takes one kind of letter.' },
-  { day: 18, layer: null, interaction: 'snowstorm', teaser: 'one more surprise in the shop',
-    title: 'A snowstorm',
-    text: 'The wind picks up and the snow comes down hard. A good night to stay inside.' },
+  { day: 18, layer: null, interaction: 'three-cards', teaser: 'one more surprise in the shop',
+    title: 'Three cards for 2027',
+    text: 'The bookseller keeps an old deck in the drawer. Three cards: the book that will find you, where you’ll read it, and who you’ll meet in its pages.' },
   { day: 19, layer: null, interaction: 'carols', teaser: 'a little more magic before Christmas',
     title: 'Carols on the record player',
     text: 'Lower the needle onto the old record, and the shop fills with carols.' },
@@ -4538,6 +4538,8 @@ async function storyGround(bg) {
     c.fillStyle = token('--plum');                                     // #1a1220 at 45%
     c.fillRect(0, 0, STORY_W, STORY_H);
     c.globalAlpha = 1;
+  } else if (bg === 'velvet') {                                         // the card table (day 18)
+    paintVelvet(c, STORY_W, STORY_H);
   } else {
     const light = bg === 'cream';
     c.fillStyle = token(`--story-${bg}`);
@@ -10298,6 +10300,824 @@ function setupSantaLetter(currentDay) {
 }
 
 
+/* ---------- 10x. Three cards for 2027 (from day 18) ----------
+   A paper tab, "draw your cards", opens a red velvet table: shuffle the deck, three cards are
+   dealt (the book, the place, the one you'll meet), turn them over in any order. One reading
+   a day. Every card front is drawn on a canvas over card-front.webp, so the table and the
+   story picture show exactly the same card. */
+const TAROT_KEY = 'librairie-de-noel:cards-2027';
+const TAROT_BG_KEY = 'librairie-de-noel:cards-bg';          // its own choice: velvet unless changed here
+const TAROT_BACK = 'assets/objects/card-back.webp', TAROT_FRONT = 'assets/objects/card-front.webp';
+const TAROT_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const TAROT_DECKS = [                                       // [title, meaning, emblem]
+  { name: 'the book', cards: [
+    ['The slow burn', 'a love story that takes its time', 'candle'],
+    ['The locked room', 'a mystery you won’t put down', 'key'],
+    ['The old friend', 'a classic you finally fall for', 'quill'],
+    ['The doorway', 'a fantasy that swallows whole weekends', 'door'],
+    ['The mirror', 'a memoir that sounds like you', 'mirror'],
+    ['The storm', 'a book that breaks your heart, kindly', 'rain'],
+    ['The small hours', 'a thriller read long past midnight', 'moon'],
+    ['The cottage', 'a cozy one, warm as tea', 'teacup'],
+    ['The map', 'a journey across the world', 'compass'],
+    ['The crown', 'a saga of kings and secrets', 'crown'],
+    ['The seed', 'a slim book that changes your mind', 'sprout'],
+    ['The star', 'the one you’ll press into everyone’s hands', 'star'],
+  ] },
+  { name: 'the place', cards: [
+    ['The night train', 'somewhere between two cities', 'lantern'],
+    ['The bath', 'until the water goes cold', 'bubbles'],
+    ['The window seat', 'rain tapping on the glass', 'window'],
+    ['The park bench', 'under a tree in early spring', 'leaf'],
+    ['The seaside', 'salt on the pages', 'shell'],
+    ['The library', 'a quiet corner with a green lamp', 'desklamp'],
+    ['The café', 'a coffee you forgot to drink', 'coffee'],
+    ['The blanket fort', 'the oldest reading room there is', 'tent'],
+    ['The airport', 'a delay you’ll be grateful for', 'plane'],
+    ['The bed at 2 a.m.', 'just one more chapter', 'pillow'],
+    ['The balcony', 'a summer evening that stays light', 'sun'],
+    ['The bookshop floor', 'reading the first page where you shouldn’t sit', 'books'],
+  ] },
+  { name: 'the one you’ll meet', cards: [
+    ['The stranger with a secret', 'someone who arrives at the worst moment', 'eye'],
+    ['The loyal friend', 'the one who stays', 'heart'],
+    ['The charming villain', 'you’ll hate how much you like them', 'rose'],
+    ['The old mentor', 'a voice you’ll carry for years', 'hourglass'],
+    ['The rival', 'enemies, until suddenly not', 'swords'],
+    ['The ghost', 'gone, but never quite', 'flame'],
+    ['The dreamer', 'head in the clouds, heart in the right place', 'cloud'],
+    ['The thief', 'steals the plot and your heart', 'mask'],
+    ['The lost heir', 'doesn’t know who they are yet', 'ring'],
+    ['The witch in the woods', 'wiser than everyone in the village', 'mushroom'],
+    ['The cat who knows', 'has seen everything, says nothing', 'cat'],
+    ['The one who waits', 'at the end of the story, still there', 'oillamp'],
+  ] },
+];
+
+// The emblems: line engravings in a 100-unit box. [the outline, the fine hatch lines, solid ink]
+const tarotEmblems = (() => {
+  const P = (r, a, x = 50, y = 50) => `${(x + r * Math.cos(a * Math.PI / 180)).toFixed(2)} ${(y + r * Math.sin(a * Math.PI / 180)).toFixed(2)}`;
+  const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+  const ellipse = (x, y, a, b) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0Z`;
+  const arc = (x, y, r, a, b) => `M${P(r, a, x, y)}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${P(r, b, x, y)}`;
+  const rays = (x, y, r1, r2, from, to, n) => Array.from({ length: n }, (_, i) => {
+    const a = from + (to - from) * (n > 1 ? i / (n - 1) : 0);
+    return `M${P(r1, a, x, y)}L${P(i % 2 ? r1 + (r2 - r1) * 0.55 : r2, a, x, y)}`;
+  }).join('');
+  const spark = (x, y, r) => `M${x} ${y - r}Q${x} ${y} ${x + r * 0.72} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r * 0.72} ${y}Q${x} ${y} ${x} ${y - r}Z`;
+  const poly = pts => `M${pts.join('L')}Z`;
+  const bubble = (x, y, r) => [circle(x, y, r), r > 6 ? arc(x, y, r * 0.72, 190, 250) + arc(x, y, r * 0.8, 10, 80) + (r > 11 ? arc(x, y, r * 0.64, 20, 70) : '') : ''];
+  const bubbles = [[40, 60, 22], [68, 38, 13.5], [68, 74, 9], [36, 24, 9], [85, 58, 5], [56, 16, 5], [17, 36, 4], [83, 19, 3.5], [86, 82, 2.5]].map(b => bubble(...b));
+  const book = (x, y, w, h) => `M${x + w} ${y}H${x}C${x - 5} ${y} ${x - 5} ${y + h} ${x} ${y + h}H${x + w}M${x + w - 3} ${y}C${x + w - 6} ${y + h * 0.3} ${x + w - 6} ${y + h * 0.7} ${x + w - 3} ${y + h}`;
+  const fan = Array.from({ length: 9 }, (_, i) => -162 + i * 18);              // the shell's ribs
+  const starPts = Array.from({ length: 10 }, (_, i) => P(i % 2 ? 15.5 : 36, -90 + i * 36, 50, 52));
+
+  return {
+    candle: ['M42 82V45C42 41.5 58 41.5 58 45V82C58 85 42 85 42 82ZM42 47C44 54 46 54 47 49C49 46 51 60 53 53C54 48 57 52 58 47M50 42.5V36M50 37C41 31 45 22 50 12C55 22 59 31 50 37ZM42 78.3A26 6.5 0 1 0 58 78.3M24 85C27 94 73 94 76 85M75.6 82A6.5 6.5 0 1 1 74 88',
+      `M53.6 62V81M55.8 58V81M51.4 68V82M30 86C36 89.6 46 90.4 52 90.4M50 34.5C47.5 31 48.5 28 50 24${rays(50, 25, 17, 24, -200, 20, 11)}`],
+    key: [`${circle(50, 18, 9)}${circle(37.5, 33, 9)}${circle(62.5, 33, 9)}${circle(50, 18, 4.6)}${circle(37.5, 33, 4.6)}${circle(62.5, 33, 4.6)}M43 43.5H57V47.5H43ZM47 47.5V88C47 91.5 53 91.5 53 88V47.5M53 68H67V75H62V78.5H67V86H53`,
+      'M51 50V88M49.4 50V88M57 70V84M59.6 70V84M64.4 70V73M64.4 80.5V84M45 32L50 27.5L55 32', circle(50, 30.5, 1.8)],
+    quill: ['M22 92C36 66 56 40 84 10M84 10C60 11 40 27 36.5 48L40.5 47L34.5 58C34 63 34 66 34.6 71M84 10C87 28 80 42 70 49L69.5 45L63 55C55 61 46 65 37.5 66.6M22 92L25 80.5M22 92L30.5 84',
+      'M74 21L60 20M68 28L51 28M62 35.5L44 38M56 43L40 47.5M50 51L36 57M44.5 59L35 65M75 20.5L83 22M69 27L80 32M63 34.5L74 41.5M57 42L66 50M51 50L58 56.5M45.5 58L49 62.5M14 95C28 90 40 98 54 94C62 92 70 93 78 95'],
+    door: ['M25 88V44C25 25 37 12 50 12C63 12 75 25 75 44V88M32 88V45C32 30 41 20.5 50 20.5C59 20.5 68 30 68 45V88M50 20.5V88M19 88H81L86 94H14ZM32 48H42C45 48 45 51.5 42 51.5H32M68 48H58C55 48 55 51.5 58 51.5H68M32 74H42C45 74 45 77.5 42 77.5H32M68 74H58C55 74 55 77.5 58 77.5H68',
+      `M38 27V46M44 22.5V46M38 53V72M44 53V72M38 79V87M44 79V87M56 22.5V46M62 27V46M56 53V72M62 53V72M56 79V87M62 79V87M25 56H32M25 68H32M25 80H32M68 56H75M68 68H75M68 80H75M27 34L33.4 37M73 34L66.6 37M34 21.5L38.6 27M66 21.5L61.4 27M46.5 12.4L47.4 20.6M53.5 12.4L52.6 20.6${circle(46.8, 62, 2)}${circle(53.2, 62, 2)}`],
+    mirror: [`${ellipse(50, 37, 23, 27)}${ellipse(50, 37, 18, 22)}M45.5 63.6C47 69 44.5 73 45.5 80C46 86 54 86 54.5 80C55.5 73 53 69 54.5 63.6M44 68.5H56${circle(50, 89.5, 3.4)}M42 11.8C42 5 48 7 50 3.5C52 7 58 5 58 11.8`,
+      'M39 44L55 21M42.5 48L60 23M49 50.5L63.5 30M56 50.5L65.5 37M29.5 30L33 31.5M28 38H32M30 47L33.6 45.4M70.5 30L67 31.5M72 38H68M70 47L66.4 45.4M48 72V81M50 72V82M52 72V81'],
+    rain: ['M29 52C14 53 12 36 26 34C25 19 45 13 52 25C63 16 79 25 75 38C89 39 87 52 74 52ZM36 45C31 44 30 38 36 37M52 25C56 28 57 31 56 35',
+      'M34 48.5H72M44 45H69M54 41.5H65M31 60L26 74M42 60L35 80M53 60L48 74M64 60L57 80M75 60L70 74M30 80L27.5 87M50 80L46 91M66 82L63 90', ''],
+    moon: [`M64 10C38 12 21 32 23 54C25 76 45 91 70 86C53 80 41 67 41 48C41 31 50 18 64 10Z${spark(72, 36, 11)}${spark(59, 58, 6.5)}`,
+      `M31 38C28 52 32 68 44 79M34.5 33C31 48 34 64 48 77M38 28C34 42 36 60 50 74M28 47C28 58 32 68 38 75${spark(83, 60, 4.5)}${spark(60, 28, 3)}`, circle(72, 58, 0.9) + circle(84, 42, 0.9) + circle(66, 72, 0.9)],
+    teacup: ['M23 46C23 66 32 76 47 76C62 76 71 66 71 46M23 46A24 5 0 1 0 71 46A24 5 0 1 0 23 46ZM70.6 50C85 46 87 65 66.5 65.5M70 54C78 52 79 61 68 61.5M36 75V79H58V75M14 80H80C74 88 62 90 47 90C32 90 20 88 14 80Z',
+      'M65.5 54C65 62 61.5 68 56 72M62 56C61 63 58.5 67.5 53 72M58.5 57.5C57.5 63 55 68 50 72M30 57C34 61 38 57 42 60M32 64C36 67 39 63 43 66M28 46.6C34 48.6 60 48.6 66 46.6M26 84H68M36 36C30 29 41 25 36 15M47 36C41 28 52 23 47 11M58 36C52 29 63 25 58 15'],
+    compass: [`${circle(50, 56, 35)}${circle(50, 56, 29.5)}${circle(50, 11, 5.5)}M46 16.4V21.3M54 16.4V21.3M50 32L54.6 51.4L74 56L54.6 60.6L50 80L45.4 60.6L26 56L45.4 51.4ZM56.6 49.4L63 43L58 52.2M56.6 62.6L63 69L58 59.8M43.4 62.6L37 69L42 59.8M43.4 49.4L37 43L42 52.2`,
+      `M50 32V80M26 56H74M51.5 40V54M53 46V55M50 57.5H66M48.5 72V58M47 66V57M50 54.5H34${rays(50, 56, 30.5, 34, 0, 345, 24)}`, circle(50, 56, 1.6)],
+    crown: [`M21 73L14 36L33 55L50 24L67 55L86 36L79 73ZM21 73C35 78 65 78 79 73V83C65 88 35 88 21 83Z${circle(13.5, 31.5, 4)}${circle(50, 18.5, 5)}${circle(86.5, 31.5, 4)}M50 48L55 57L50 66L45 57Z`,
+      `M25.5 72L21 50M29.5 73L26 55M33.5 74L31.5 60M74.5 72L79 50M70.5 73L74 55M66.5 74L68.5 60M47.5 57H52.5M50 48V66${ellipse(35, 81, 2.6, 2)}${ellipse(50, 82, 3.4, 2.4)}${ellipse(65, 81, 2.6, 2)}${rays(50, 18.5, 9, 14, -160, -20, 7)}`],
+    sprout: ['M50 82C51 66 48.5 56 50 40M50 55C36 56 23 45 21 27C38 27 50 38 50 55ZM50 44C49 28 60 15 80 14C81 32 68 45 50 44ZM22 83C32 75 68 75 78 83',
+      'M50 55C42 45 32 35 25 30.5M50 44C58 33 68 23 76 18M42 47L40.5 38M36 41L34 33.5M44 50L35 50M38 44L29 43.5M57 35L58 25M63.5 28.5L65 20.5M58.5 33.5L68 35M65 27L74 28.5M16 88H32M40 88H46M56 88H64M70 88H84M50 82C49 90 42 90 38 96M50 82C51 90 58 91 63 96M50 82V97M28 92.5H34M68 92.5H76'],
+    star: [`${poly(starPts)}`,
+      `${starPts.map(p => `M50 52L${p}`).join('')}${rays(50, 52, 24, 38, -54, 234, 5)}M52 47L55 34M54 46L57 40M59 51L72 46.5M59 48L66 45M55 58L64 71M52.5 60L58.5 69M46 60L36 73M44 57L37 66M42 50L27 44M44 47L35 43`],
+    lantern: ['M35 25C35 3 65 3 65 25M39 25C41 17 59 17 61 25M34 25H66V31H34ZM37 31C29 42 29 60 37 70M63 31C71 42 71 60 63 70M33 70H67V76H33ZM28 76H72V84H28ZM50 64C42 58 46 50 50 40C54 50 58 58 50 64ZM50 64V70M45 70V66H55V70',
+      `M31.6 44H68.4M31.6 57H68.4M37 80H63M66 38C70 47 70 55 66 64M63.5 36C67 46 67 56 63.5 66M46 9.5H54M50 60C48 57 49 54 50 50${rays(50, 50, 27, 37, -24, 24, 5)}${rays(50, 50, 27, 37, 156, 204, 5)}`],
+    bubbles: [bubbles.map(b => b[0]).join(''), bubbles.map(b => b[1]).join('')],
+    window: ['M25 12H75V76H25ZM31 18H69V70H31ZM50 18V70M31 43H69M18 76H82V82H18ZM25 95C21 95 21 84 25 84C32 82.4 41 82.4 47 84C50.6 84 50.6 95 47 95C41 96.6 32 96.6 25 95ZM53 95C49.4 95 49.4 84 53 84C59 82.4 68 82.4 75 84C79 84 79 95 75 95C68 96.6 59 96.6 53 95Z',
+      'M40 21L36 31M46.5 23L42 34M38 34L35.5 40M59 21L55 31M65.5 24L61 35M57 34L54.5 40M39 46L35 56M46.5 48L42 60M38 60L35.5 66M58 46L54 57M65.5 48L61 60M57 60L54.5 66M26 87C29 88 30 89 31 91M46 87C43 88 42 89 41 91M54 87C57 88 58 89 59 91M74 87C71 88 70 89 69 91'],
+    leaf: ['M60 9C80 30 80 56 43 76C17 47 32 20 60 9ZM60 9C56 36 50 58 30 93',
+      'M56.6 28L46 21M54.4 38L37 28M51 49L30 39M47 60L30 52M57.4 27L68.5 23.5M55.4 37L71.6 34M52 48L72 46.6M48 59L65 58.6M61 30.4L70 28.4M59 41L71.6 39.4M56 52.6L69.6 52M51 63L60 63'],
+    shell: [`M${P(48, fan[0], 50, 78)}${fan.slice(1).map((a, i) => `Q${P(56, a - 9, 50, 78)} ${P(48, a, 50, 78)}`).join('')}L58 80L64 90H36L42 80L${P(48, fan[0], 50, 78)}`,
+      `${fan.slice(1, -1).map(a => `M${P(8, a, 50, 78)}L${P(47, a, 50, 78)}`).join('')}${arc(50, 78, 37, -160, -20)}${arc(50, 78, 27, -158, -22)}${arc(50, 78, 17, -156, -24)}M42 84H58M40 87H60`],
+    desklamp: [`M17 42C19 24 33 17 50 17C67 17 81 24 83 42ZM22 42V46H78V42M47.5 46V72M52.5 46V72M33 82C33 74 42 72 50 72C58 72 67 74 67 82M28 82H72V89H28Z${circle(50, 13, 3)}`,
+      `M76 39C74 30 68 25 60 22M71 39C69.5 32 65 27 58 23.5M66 39C64.5 33 61 28.5 55 25M24 39C25.5 33 29 28.5 34 26M50 48V70M64 46V56${circle(64, 58.4, 1.8)}M34 50L30 60M42 50L40 60M25 50L19 59M75 50L81 59M34 85.5H66M60 77C62 78 63 79.5 63.4 81`],
+    coffee: [`${circle(45, 54, 37)}${circle(45, 54, 24)}${circle(45, 54, 20)}M66.4 43.4C73 35.6 82 42 77 50C75 53 72.4 54 69 53.8M67.9 47C72 43 76 45.6 73.4 49C72.4 50.4 70.8 50.8 69 50.6M45 68C32 58.5 32 47.5 39 46.4C42.6 46 45 49 45 51C45 49 47.4 46 51 46.4C58 47.5 58 58.5 45 68Z`,
+      `${arc(45, 54, 33, 20, 130)}${arc(45, 54, 30, 30, 118)}${arc(45, 54, 27, 40, 106)}${arc(45, 54, 33, 190, 250)}${arc(45, 54, 17.6, 200, 262)}M45 64C38 58.5 37.6 52.5 40 51.6M45 60C42 57.6 41.4 55.4 42.6 55`],
+    tent: ['M50 24L13 82H87ZM50 24V9L66 14L50 19M50 36C47 56 41 72 33 82M50 36C53 56 59 72 67 82M50 77C46 73 42 73 38.6 74.6V84C42 82.4 46 82.4 50 86C54 82.4 58 82.4 61.4 84V74.6C58 73 54 73 50 77ZM50 77V86',
+      `M46 38L24 78M44.6 48L30 80M42 60L33.6 77M54 38L76 78M55.4 48L70 80M58 60L66.4 77M8 86H34M66 86H92M41.6 77.4L47 79M41.6 80L47 81.6M58.4 77.4L53 79M58.4 80L53 81.6${spark(22, 34, 5)}${spark(80, 32, 6)}${spark(30, 18, 3.4)}`, circle(50, 24, 1.4)],
+    plane: ['M10 48L90 14L62 76L42 58ZM90 14L42 58L44 82L53.4 67.8M90 14L53.4 67.8',
+      'M80 19.6L24 47.6M74 24.6L31 50.6M82 27L58.6 69M79 36L61 72M44 76L48 63M8 92C16 84 24 96 32 88C37 83 36 78 42 86M58 86C64 92 72 92 78 86M20 30C24 27 28 27 31 30M66 8C69 6 72 6 74 8'],
+    pillow: [`M18 60C11 53 16 47 24 52C40 47 60 47 76 52C84 47 89 53 82 60C86 68 86 76 82 83C89 91 84 97 76 91C60 96 40 96 24 91C16 97 11 91 18 83C14 76 14 68 18 60ZM56 6C39 8 32 21 36 32C40 43 54 46 64 38C52 38 46 31 46 22C46 14 50 9 56 6Z${spark(72, 20, 8)}`,
+      `M24 58C30 60 33 63 34 67M23 62C27 63 29.6 65.4 30 69M76 58C70 60 67 63 66 67M77 62C73 63 70.4 65.4 70 69M25 86C30 84 33 81 34 77M75 86C70 84 67 81 66 77M41 73C46 78 54 78 59 73M44 69C48 72 52 72 56 69M38.6 20C36.6 27 39 34 46 38M42 15C39 23 41 31 49 37${spark(22, 30, 5.5)}${spark(82, 38, 3.4)}`],
+    sun: [`${circle(50, 50, 18)}${Array.from({ length: 8 }, (_, i) => `M${P(21, i * 45 - 8)}L${P(41, i * 45)}L${P(21, i * 45 + 8)}`).join('')}${Array.from({ length: 8 }, (_, i) => `M${P(22, i * 45 + 22.5)}Q${P(29, i * 45 + 14)} ${P(33, i * 45 + 22.5)}T${P(43, i * 45 + 22.5)}`).join('')}M40.6 48C42.6 50.4 45.6 50.4 47 48M53 48C54.4 50.4 57.4 50.4 59.4 48M43 57C46 61.4 54 61.4 57 57`,
+      `${Array.from({ length: 8 }, (_, i) => `M${P(21.5, i * 45)}L${P(37, i * 45)}M${P(21.5, i * 45 + 4)}L${P(31, i * 45 + 2.4)}`).join('')}M40 44.6C42 43 45 43 47 44.4M53 44.4C55 43 58 43 60 44.6M50 48L48.6 54H51M62.6 55C61 60 57.6 63 53.6 64.6M64.6 53C63.6 58 61 61.6 58 63.8`],
+    books: [`${book(20, 72, 62, 16)}${book(26, 58, 50, 14)}${book(17, 43, 56, 15)}M52 43C46 36 36 34 28 36V20C36 18 46 20 52 27C58 20 68 18 76 20V36C68 34 58 36 52 43ZM52 27V43M12 88H90`,
+      'M27 72V88M30 72V88M69 72V88M34 58V72M66 58V72M24 43V58M27 43V58M61 43V58M44 80H58M44 65H56M36 50.5H50M33 24.6C38 24 43 25.6 47.6 29M33 28.6C38 28 43 29.6 47.6 33M33 32.4C38 31.8 43 33.4 47.6 36.8M71 24.6C66 24 61 25.6 56.4 29M71 28.6C66 28 61 29.6 56.4 33M71 32.4C66 31.8 61 33.4 56.4 36.8'],
+    eye: [`M8 52C26 26 74 26 92 52C74 76 26 76 8 52ZM12 44C30 18 70 18 88 44${circle(50, 51, 16)}${circle(50, 51, 7)}`,
+      `${rays(50, 51, 8.6, 15, 0, 337.5, 16)}${rays(50, 56, 38, 50, -146, -34, 11)}${rays(50, 46, 29, 37, 48, 132, 7)}M16 53C20 49 25 45.6 30 43.6M17 55C22 60 27 63 33 65M84 53C80 49 75 45.6 70 43.6M83 55C78 60 73 63 67 65`, `${circle(50, 51, 4.6)}`],
+    heart: ['M50 88C18 66 10 47 17 33C25 19 44 21 50 37C56 21 75 19 83 33C90 47 82 66 50 88ZM50 80C25 62 18 47 23 37C29 27 43 30 50 47',
+      `M78 40C80 50 74 60 63 70M74 38C76 48 70 58 58 69M70 36.6C72 46 66 56 54 67M66 36.6C67 45 62 53 53 62M61 38.6C62 44 58 50 53 55M27 44C27 48 29 52 32 56${rays(50, 37, 17, 29, -112, -68, 5)}`],
+    rose: ['M50 31C45 27 51 21 56 26C61 33 49 40 42 33C35 23 48 11 60 17C72 25 65 43 50 45C33 46 28 27 38 16M33 24C22 37 34 55 50 54C67 55 78 38 67 23M50 54C53 68 47 80 50 96M51.4 62L58.6 58.6L51 67.6M49 77L41.4 73.6L48.6 82.6M50.6 73C60 61 74 61 81 67C72 78 60 79 50.6 73ZM49 87C40 78 27 77 19 83C27 93 40 94 49 87ZM41 52C38 57 34 59 30 59C32 55 33 52 35 49M59 52C62 57 66 59 70 59C68 55 67 52 65 49',
+      'M50.6 73C60 70 70 68 77 67.6M60 70L62 65M66 68.6L69 64.4M61 70L65 74.6M67.6 68.6L71 72M49 87C40 85 30 83 23 83.4M40 85L38 80.6M33 84L30.6 80.6M39 85L35 89.6M36 40C40 46 46 49 52 49.6M39 38.6C42 43 46 45.6 50 46.6M64 34C62.6 40 58 46 52 49.6M68 32C67 40 62 47 55 51M46 21C50 17.6 54 18 57 20'],
+    hourglass: ['M27 9H73V16H27ZM27 84H73V91H27ZM35 16C35 38 47.4 43 47.4 50C47.4 57 35 62 35 84M65 16C65 38 52.6 43 52.6 50C52.6 57 65 62 65 84M29.6 16V84M70.4 16V84M38 31C44 34 56 34 62 31M37 82C42 68 58 68 63 82',
+      'M40 34.6L60 34.6M42 37.6H58M44.4 40.6H55.6M46.6 43.6H53.4M50 48V70M44 76H56M41.4 79H58.6M47 73H53M32 12.5H68M32 87.5H68M38 20C38 24 38.8 27 40 29.6M61.6 78C61 72 59 67 57 64M28 26H31.4M28 74H31.4M69 26H72M69 74H72'],
+    swords: ['S'],                                     // two of the same sword, one passing behind (below)
+    flame: ['M50 85C26 80 21 57 36 41C44 32 49 22 45 6C64 18 81 42 76 63C73 77 64 84 50 85ZM50 79C38 74 37 61 46 52C51 47 53 41 51 35C62 45 68 59 63 69C60.6 75 56 78 50 79ZM50 79V94',
+      `M71 52C73 62 69 72 62 78M67 47C71 59 68 69 62 75.6M32 54C27 63 29 72 36 78M36 50C31 59 32 68 38 75M55 26C61 33 65 39 67.6 44.6M52 72C48 69 48 63 52 58M56 70C54 66 54.6 62 55.6 58M42 95H58M22 30C16 36 24 40 18 47M82 26C88 32 80 36 86 43${spark(26, 18, 4.4)}${spark(74, 14, 4)}`],
+    cloud: [`M27 56C11 57 9 38 24 36C22 19 44 11 53 25C65 14 83 24 78 40C93 41 91 56 77 56ZM37 48C30 47 30 38 38 38C44 38 44 46 39 45M53 25C58 29 59 34 57 39${spark(32, 74, 7)}${spark(51, 86, 8)}${spark(70, 73, 7)}`,
+      `M34 52.4H74M50 48.6H70M60 45H69M32 56V66M51 56V77M70 56V65${spark(42, 68, 2.4)}${spark(61, 69, 2.4)}`],
+    mask: ['M9 38C24 26 40 31 50 39C60 31 76 26 91 38C94 56 83 72 69 70C58 68 55 57 50 57C45 57 42 68 31 70C17 72 6 56 9 38ZM21 48C28 40 40 43 43 53C35 60 25 58 21 48ZM79 48C72 40 60 43 57 53C65 60 75 58 79 48ZM50 39C46 32 47 26 50 18C53 26 54 32 50 39Z',
+      `M42 34C38 29 38 25 40 20C44 25 46 29 47 34M58 34C62 29 62 25 60 20C56 25 54 29 53 34M10 44C1 54 9 64 2 76M12 50C6 60 13 68 8 80M90 44C99 54 91 64 98 76M88 50C94 60 87 68 92 80M16 56C19 61 23 64.6 28 66M20 57C23 61 27 63 32 63.6M84 56C81 61 77 64.6 72 66M80 57C77 61 73 63 68 63.6M16 40C22 36 29 35 36 37M84 40C78 36 71 35 64 37M47 45H53M47.6 48.4H52.4M48.4 51.8H51.6`],
+    ring: [`${circle(50, 66, 27)}${circle(50, 66, 21.5)}M35 11H65L75 23L50 42L25 23ZM25 23H75M35 11L41 23L50 42L59 23L65 11M41 23L50 11L59 23M41 40L38 35M59 40L62 35`,
+      `${arc(50, 66, 24.2, 15, 100)}${arc(50, 66, 24.2, 175, 235)}M62 25L52 38M66 25L55 36.4M70 25L60 33M61 13L68 21M31 25L44 34.6${rays(50, 23, 31, 41, -164, -128, 3)}${rays(50, 23, 31, 41, -52, -16, 3)}`],
+    mushroom: [`M12 49C13 24 34 11 50 11C66 11 87 24 88 49C76 57 24 57 12 49ZM41 55C42 68 40 78 34 87C44 93 56 93 66 87C60 78 58 68 59 55M39.6 64C46 70 54 70 60.4 64${ellipse(36, 30, 6, 5)}${ellipse(60, 25, 5, 4)}${ellipse(71, 42, 5, 4)}${ellipse(25, 44, 3.6, 3)}${ellipse(50, 43, 4.4, 3.6)}M72 78C73 68 88 68 90 78ZM78 78C78 84 78 87 76 90M84 78C84 84 84 87 86 90`,
+      'M24 54L40 58M32 55L41.4 61M68 55L58.6 61M76 54L60 58M40 55.4L43 62M50 55.6V67M46 55.6L46.6 66M54 55.6L53.4 66M60 55.4L57 62M55 72C55 80 57 85 60 89M52 72C52 80 53 86 55 90M80 30C83 35 84.6 40 84.6 45M76 27C79 31 81 35 81.6 38M10 91C16 88 22 90 28 91M20 91L17 82M23 91L25 80M26 91L31 84'],
+    cat: ['M37 36L34 12L45 22C48 21 52 21 55 22L66 12L63 36C64 45 58 51 50 51C42 51 36 45 37 36ZM42 49C30 60 25 76 30 92H70C75 76 70 60 58 49M69 91C88 94 94 76 84 65C78 59 70 65 75 71C78 74 82 71 80 68M44 92V74M56 92V74M44 92C41 88 37 88 35 92M56 92C59 88 63 88 65 92M41 35C43 31.6 47 32 48.4 35.6C46 38 43 38 41 35ZM59 35C57 31.6 53 32 51.6 35.6C54 38 57 38 59 35ZM48.4 41H51.6L50 43ZM50 43C49.6 45.6 47.6 46.4 46 45.4M50 43C50.4 45.6 52.4 46.4 54 45.4',
+      'M41 41L25 38M41 43L26 45M59 41L75 38M59 43L74 45M37.6 18L42 24.4M62.4 18L58 24.4M47 24V28.6M50 23.4V29M53 24V28.6M34 66C32 73 32 80 33 87M37 63C35 71 35 80 36 86M66 66C68 73 68 80 67 87M63 63C65 71 65 80 64 86M45 57L48 61M50 57V62M55 57L52 61M84 72C88 77 86 84 80 86.6', 'M44.6 32.6V37M55.4 32.6V37'],
+    oillamp: ['M42 48C31 40 39 28 43 21V7H57V21C61 28 69 40 58 48ZM39 48H61V54H39ZM29 64C29 54 71 54 71 64C71 74 59 75 55 79H45C41 75 29 74 29 64ZM45 79C46 86 34 85 32 92H68C66 85 54 86 55 79M50 46C43.6 41 47 35 50 27C53 35 56.4 41 50 46Z',
+      `M61 51H67${circle(69.4, 51, 2.2)}M30 65C38 69 62 69 70 65M62 59.6C66 62 66 67 60 70M58 58.6C61.6 62 61 67 56 71M50 43C48.6 40.6 49 38 50 35M43 12H57M45 51H55M38 88.6H62M59 27C62 32 62.6 37 60 42${rays(50, 34, 24, 33, -34, 34, 5)}${rays(50, 34, 24, 33, 146, 214, 5)}`],
+  };
+})();
+function tarotEmblemSVG(name, ink, px) {
+  const fine = d => (d ? `<path d="${d}" stroke-width="0.85" opacity="0.8"/>` : '');
+  let body;
+  if (name === 'swords') {
+    const sword = '<path d="M46.4 60V13L50 4L53.6 13V60ZM36 58C39 65 61 65 64 58C61 60.6 39 60.6 36 58ZM47.6 63.6V79M52.4 63.6V79M46.4 79H53.6"/><circle cx="50" cy="83" r="3.8"/><path d="M50 12V58M47.6 67L52.4 65M47.6 70.4L52.4 68.4M47.6 73.8L52.4 71.8M47.6 77.2L52.4 75.2M52 20V56" stroke-width="0.85" opacity="0.8"/>';
+    // the sword behind stops at the blade in front of it
+    body = `<mask id="m"><rect width="100" height="100" fill="#fff"/><path d="M45.4 0H54.6V60H45.4Z" fill="#000" transform="rotate(42 50 48)"/></mask>
+      <g mask="url(#m)"><g transform="rotate(-42 50 48)">${sword}</g></g><g transform="rotate(42 50 48)">${sword}</g>`;
+    body = `<g transform="translate(-15 -11) scale(1.3)" stroke-width="1.23">${body}</g>`;
+  } else {
+    const [line, hatch, solid] = tarotEmblems[name];
+    body = `<path d="${line}"/>${fine(hatch)}${solid ? `<path d="${solid}" fill="${ink}"/>` : ''}`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 100 100" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+}
+
+// One card front, drawn `width` px wide (all the places are % of the card)
+const tarotImages = {};
+function tarotImage(src) {
+  if (!tarotImages[src]) {
+    tarotImages[src] = new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(img));
+      img.onerror = () => { delete tarotImages[src]; resolve(null); };
+      img.src = src;
+    });
+  }
+  return tarotImages[src];
+}
+async function tarotFontsReady() {
+  await receiptFontsReady();
+  await Promise.all(['40px Gloock', 'italic 40px "Instrument Serif"', '24px "Courier Prime"'].map(f => document.fonts.load(f, 'Aé’').catch(() => {})));
+}
+async function tarotFront(deck, index, width) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const [title, meaning, emblem] = TAROT_DECKS[deck].cards[index];
+  const [paper, art] = await Promise.all([
+    tarotImage(TAROT_FRONT), svgImage(flatSVG(`tarot-${emblem}`, () => tarotEmblemSVG(emblem, token('--tarot-gold'), 700))), tarotFontsReady(),
+  ]);
+  const W = Math.round(width), H = Math.round(width * 1.5);
+  const c = sizedCanvas(W, H);
+  const o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  if (paper) o.drawImage(paper, 0, 0, W, H);
+  else { o.fillStyle = token('--paper'); o.fillRect(0, 0, W, H); }
+  if (art) { const s = W * 0.42; o.drawImage(art, W / 2 - s / 2, H * 0.4 - s / 2, s, s); }
+
+  o.textAlign = 'center';
+  o.textBaseline = 'alphabetic';
+  const wide = text => o.measureText(text).width;
+  // lines centred on y by the height of their capitals (or of the x-height letters)
+  const middle = (lines, y, lineH, sample) => {
+    const m = o.measureText(sample);
+    const top = y - (lines.length - 1) * lineH / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+    lines.forEach((line, i) => o.fillText(line, W / 2, top + i * lineH));
+  };
+  // the most even way to break a text in two
+  const halves = text => {
+    const words = text.split(' ');
+    let best = [text], score = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      const w = Math.max(...pair.map(wide));
+      if (w < score) { score = w; best = pair; }
+    }
+    return best;
+  };
+  // one line if it fits at a good size, else two, as large as they go
+  const fit = (text, font, [most, single, least], maxW) => {
+    for (let s = most; s >= single; s -= 0.001) { o.font = font(s * W); if (wide(text) <= maxW) return { size: s * W, lines: [text] }; }
+    for (let s = most; ; s -= 0.001) {
+      o.font = font(s * W);
+      const lines = halves(text);
+      if (s <= least || Math.max(...lines.map(wide)) <= maxW) return { size: s * W, lines };
+    }
+  };
+
+  // the numeral, inside its circle
+  o.fillStyle = token('--tarot-numeral');
+  let n = 0.07;
+  o.font = `${n * W}px Gloock`;
+  while (n > 0.03 && wide(TAROT_NUMERALS[index]) > W * 0.112) { n -= 0.001; o.font = `${n * W}px Gloock`; }
+  middle([TAROT_NUMERALS[index]], H * 0.103, 0, 'X');
+
+  o.fillStyle = token('--tarot-ink');
+  const t = fit(title.toUpperCase(), s => `${s}px Gloock`, [0.082, 0.068, 0.05], W * 0.64);
+  middle(t.lines, H * 0.64, t.size * 1.12, 'H');
+
+  o.fillStyle = token('--tarot-ink-soft');
+  const m = fit(meaning, s => `italic ${s}px "Instrument Serif"`, [0.062, 0.058, 0.045], W * 0.62);
+  middle(m.lines, H * 0.77, m.size * 1.12, 'x');
+
+  // the deck's name on the banner, tracked
+  o.fillStyle = token('--tarot-numeral');
+  o.textAlign = 'left';
+  const name = [...TAROT_DECKS[deck].name.toUpperCase()];
+  let b = 0.032;
+  const nameW = s => { o.font = `${s * W}px "Courier Prime"`; return name.reduce((sum, ch) => sum + wide(ch) + s * W * 0.14, -s * W * 0.14); };
+  while (b > 0.02 && nameW(b) > W * 0.34) b -= 0.0005;
+  let x = W / 2 - nameW(b) / 2;
+  const base = H * 0.913 + o.measureText('H').actualBoundingBoxAscent / 2;
+  name.forEach(ch => { o.fillText(ch, x, base); x += wide(ch) + b * W * 0.14; });
+  return c;
+}
+
+/* --- The velvet: a tile of short fibres, for the table (CSS) and the story --- */
+let velvetTile = null;
+function tarotVelvetTile() {
+  if (velvetTile) return velvetTile;
+  const S = 256, c = sizedCanvas(S, S), o = c.getContext('2d');
+  const r = seededRandom(2027);
+  for (let i = 0; i < 9000; i++) {
+    const x = r() * S, y = r() * S, len = 1.5 + r() * 3.5, lean = (r() - 0.5) * 1.6;
+    o.strokeStyle = r() < 0.5 ? `rgb(255 170 170 / ${0.02 + r() * 0.07})` : `rgb(12 0 4 / ${0.05 + r() * 0.16})`;
+    o.lineWidth = 0.7;
+    o.beginPath();
+    for (const [dx, dy] of [[0, 0], [0, -S]]) { o.moveTo(x + dx, y + dy); o.lineTo(x + dx + lean, y + dy + len); }   // wraps at the bottom
+    o.stroke();
+  }
+  velvetTile = c;
+  return c;
+}
+// The same table as a picture: the light from the top left, the fibres, the candle, dark edges
+function paintVelvet(c, w, h) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  c.fillStyle = token('--tarot-velvet');
+  c.fillRect(0, 0, w, h);
+  const glow = (x, y, rad, col, a, end = 0) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, rgbaFromHex(col, a));
+    g.addColorStop(1, rgbaFromHex(col, end));
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  };
+  glow(w * 0.2, h * 0.12, h * 0.62, token('--tarot-velvet-light'), 0.72);
+  glow(w, h, h * 0.34, token('--tarot-candle'), 0.2);
+  c.fillStyle = c.createPattern(tarotVelvetTile(), 'repeat');
+  c.fillRect(0, 0, w, h);
+  const v = c.createRadialGradient(w * 0.46, h * 0.44, h * 0.24, w / 2, h / 2, h * 0.66);
+  v.addColorStop(0, rgbaFromHex(token('--tarot-velvet-dark'), 0));
+  v.addColorStop(1, rgbaFromHex(token('--tarot-velvet-dark'), 0.86));
+  c.fillStyle = v;
+  c.fillRect(0, 0, w, h);
+}
+
+function tarotSentence([a, b, c]) {
+  const low = (deck, i) => TAROT_DECKS[deck].cards[i][0].toLowerCase();
+  return `In 2027, ${low(0, a)} finds you in ${low(1, b)}, and you meet ${low(2, c)}.`;
+}
+
+/* --- The story picture: the three cards in a gentle fan --- */
+function paintTarotStory(ground, fronts, sentence, bg, k = 1) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const light = bg === 'cream';
+  const c = sizedCanvas(Math.round(STORY_W * k), Math.round(STORY_H * k));
+  const o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(ground, 0, 0, c.width, c.height);
+  o.scale(k, k);
+  const place = (img, cx, cy, w, deg) => {
+    const h = w * 1.5;
+    o.save();
+    o.translate(cx, cy);
+    o.rotate(deg * Math.PI / 180);
+    // cut to the card's rounded corners first, so the shadow follows them
+    const cut = sizedCanvas(w * k, h * k), p = cut.getContext('2d');
+    p.imageSmoothingQuality = 'high';
+    p.beginPath();
+    p.roundRect(0, 0, cut.width, cut.height, cut.width * 0.025);
+    p.clip();
+    p.drawImage(img, 0, 0, cut.width, cut.height);
+    // one wide shadow on the cloth, one tight at the edge
+    [[60, 34, 0.5], [10, 5, 0.42]].forEach(([blur, y, a]) => {
+      o.shadowColor = `rgb(10 2 5 / ${light ? a * 0.6 : a})`;
+      o.shadowBlur = blur * k;
+      o.shadowOffsetY = y * k;
+      o.drawImage(cut, -w / 2, -h / 2, w, h);
+    });
+    o.restore();
+  };
+  // wide enough apart that the middle card covers only the others' frames, never their words
+  place(fronts[0], 229, 806, 334, -6);
+  place(fronts[2], 851, 806, 334, 6);
+  place(fronts[1], 540, 782, 368, 0);
+
+  const text = token(light ? '--ink' : '--cream');
+  const tracked = (str, size, y, tr) => {
+    o.font = `${size}px "Courier Prime"`;
+    o.fillStyle = text;
+    o.textAlign = 'left';
+    o.textBaseline = 'alphabetic';
+    const w = [...str].reduce((sum, ch) => sum + o.measureText(ch).width + tr, -tr);
+    let x = STORY_W / 2 - w / 2;
+    [...str].forEach(ch => { o.fillText(ch, x, y); x += o.measureText(ch).width + tr; });
+  };
+  tracked('MY 2027 READING SPREAD · LIBRAIRIE DE NOËL', 24, 300, 5);
+
+  // the sentence: the fewest lines, as even as they go
+  o.fillStyle = text;
+  o.textAlign = 'center';
+  o.font = 'italic 60px "Instrument Serif"';
+  const words = sentence.split(' ');
+  const wrap = max => {
+    const lines = [''];
+    words.forEach(w => {
+      const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${w}` : w;
+      if (o.measureText(next).width > max && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = next;
+    });
+    return lines;
+  };
+  let max = 860;
+  const least = wrap(max).length;
+  while (max > 300 && wrap(max - 10).length === least && wrap(max - 10).every(l => o.measureText(l).width <= max)) max -= 10;
+  const lines = wrap(max), lineH = 72;
+  lines.forEach((line, i) => o.fillText(line, STORY_W / 2, 1316 - (lines.length - 1) * lineH / 2 + i * lineH));
+
+  o.font = '30px "Courier Prime"';
+  o.fillText('draw yours → librairiedenoel.netlify.app', STORY_W / 2, 1600);
+  o.globalAlpha = 0.65;
+  tracked('DESIGNED BY @EIRINIDESIGNS', 16, 1644, 3);
+  o.globalAlpha = 1;
+  return c;
+}
+
+/* --- Sounds: cards on cloth --- */
+const cardTick = (peak = 0.12, delay = 0) => presentNoise(0.022, x => (1 - x) ** 3, 'bandpass', 2300 + Math.random() * 900, 1.1, peak, delay);
+const cardSlide = (delay = 0) => { presentNoise(0.2, x => Math.sin(Math.PI * x) * (1 - x * 0.6), 'bandpass', 2600, 0.8, 0.09, delay); presentThump(0.05, 130, 60, delay + 0.15); };
+const cardTurn = () => { presentNoise(0.16, x => Math.sin(Math.PI * x), 'bandpass', 1900, 0.9, 0.08); cardTick(0.1, 0.5); };
+function cardChime(step) {                                  // each card a little higher than the last
+  const out = soundOut();
+  if (!out) return;
+  const ctx = sound.ctx, root = [784, 880, 1047][step] || 784;
+  [1, 1.5, 2, 3].forEach((n, i) => {
+    const t = ctx.currentTime + 0.02 + i * 0.07;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = root * n;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.045 / (i + 1), t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + 1.6);
+  });
+}
+
+// Today's reading: {when, cards: [book, place, person], open: [true, …]}, or null.
+// "when" holds the date and the shop's day, so a ?day= preview gets its own
+const tarotToday = currentDay => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}/${currentDay}`; };
+let tarotKept = null;                                       // private mode: it lasts this visit
+function getReading(currentDay) {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(TAROT_KEY) || 'null'); } catch { /* private mode, or not ours */ }
+  d = d || tarotKept;
+  if (!d || d.when !== tarotToday(currentDay) || !Array.isArray(d.cards) || d.cards.length !== 3) return null;
+  if (!d.cards.every(i => Number.isInteger(i) && i >= 0 && i < 12)) return null;
+  return { when: d.when, cards: d.cards, open: [0, 1, 2].map(i => !!(d.open && d.open[i])) };
+}
+function setReading(reading) {
+  tarotKept = reading;
+  try { localStorage.setItem(TAROT_KEY, JSON.stringify(reading)); } catch { /* private mode */ }
+}
+
+function setupTarot(currentDay) {
+  const $ = id => document.getElementById(id);
+  const table = $('tarot'), tab = $('cardsTab');
+  if (!table || currentDay < 18) return;
+  tab.hidden = false;
+  {
+    // the same one-time cue as the other tabs, once the note is folded away
+    const noteTab = $('noteTab');
+    const cue = () => { if (!reduceMotion) tab.classList.add('is-cued'); };
+    requestAnimationFrame(() => {
+      if (!noteTab.hidden) return cue();
+      const watch = new MutationObserver(() => { if (!noteTab.hidden) { watch.disconnect(); cue(); } });
+      watch.observe(noteTab, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  }
+  const row = $('tarotRow'), deckButton = $('tarotDeck'), hint = $('tarotHint'), spoken = $('tarotSpoken');
+  const result = $('tarotResult'), line = $('tarotLine'), status = $('tarotStatus');
+  const large = $('tarotLarge'), card = $('tarotCard');
+  const cards = [...table.querySelectorAll('.tarot__card')];
+  const ghosts = $('tarotGhosts');
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let reading = null, busy = false, run = 0, from = null;
+  const allOpen = () => reading && reading.open.every(Boolean);
+  const nameOf = i => { const [title, meaning] = TAROT_DECKS[i].cards[reading.cards[i]]; return `${TAROT_DECKS[i].name}: ${title}, ${meaning}`; };
+
+  // the rest of the deck, under the three: only seen while it is shuffled
+  for (let i = 0; i < 8; i++) ghosts.append(presentEl('span', 'tarot__ghost'));
+  table.style.setProperty('--velvet-tile', `url(${tarotVelvetTile().toDataURL()})`);
+
+  // The pictures are only fetched when they are about to be needed
+  let ready = null;
+  function preload() {
+    if (!ready) {
+      ready = Promise.all([tarotImage(TAROT_BACK), tarotImage(TAROT_FRONT), tarotFontsReady()]);
+      table.style.setProperty('--card-back', `url("${TAROT_BACK}")`);
+    }
+    return ready;
+  }
+  ['pointerenter', 'focus', 'pointerdown'].forEach(type => tab.addEventListener(type, preload, { once: true }));
+
+  // The fronts, drawn at twice the screen's own pixels: they are shown tilted
+  let frontW = 0;
+  async function drawFronts() {
+    if (!reading) return;
+    const w = Math.min(1000, Math.round(cards[0].offsetWidth * 2 * Math.min(2, window.devicePixelRatio || 1)));
+    if (!w || w === frontW) return;
+    frontW = w;
+    const mine = reading;
+    const fronts = await Promise.all(mine.cards.map((index, deck) => tarotFront(deck, index, w)));
+    if (mine !== reading || w !== frontW) return;
+    fronts.forEach((c, i) => {
+      c.setAttribute('aria-hidden', 'true');
+      cards[i].querySelector('.tarot__front').replaceChildren(c, presentEl('span', 'tarot__shine'));
+    });
+  }
+  window.addEventListener('resize', () => { if (!table.hidden) requestAnimationFrame(drawFronts); });
+
+  function label(i) {
+    cards[i].setAttribute('aria-label', reading && reading.open[i] ? `${nameOf(i)}. See it large` : `${TAROT_DECKS[i].name}: a card, face down. Turn it over`);
+  }
+  function setState(state) {
+    table.dataset.state = state;                             // stack → dealt → done
+    const stack = state === 'stack';
+    deckButton.hidden = !stack;
+    cards.forEach((c, i) => {
+      c.disabled = stack;
+      c.classList.toggle('is-open', !stack && reading.open[i]);
+      label(i);
+    });
+    hint.hidden = state !== 'dealt';
+    result.hidden = state !== 'done';
+    if (state === 'done') line.textContent = tarotSentence(reading.cards);
+  }
+
+  // --- Shuffle: the deck splits in two, the halves riffle into each other, and square up ---
+  async function shuffle() {
+    if (busy || table.dataset.state !== 'stack') return;
+    busy = true;
+    const mine = ++run;
+    reading = { when: tarotToday(currentDay), cards: [0, 1, 2].map(() => Math.floor(Math.random() * 12)), open: [false, false, false] };
+    frontW = 0;
+    const drawn = drawFronts();
+    if (!reduceMotion) {
+      deckButton.classList.add('is-busy');
+      const deck = [...ghosts.children, cards[0], cards[2], cards[1]];      // from the bottom up
+      const w = cards[1].offsetWidth * parseFloat(getComputedStyle(cards[1]).scale || 1);
+      cardSlide();
+      const ms = 1250;
+      const moves = deck.map((el, i) => {
+        const side = i % 2 ? 1 : -1, rest = getComputedStyle(el);
+        const home = el.classList.contains('tarot__card') ? [parseFloat(rest.translate) || 0, parseFloat(rest.rotate) || 0] : [0, 0];
+        if (el.classList.contains('tarot__card')) home[0] = -(+el.dataset.n) * slotStep();
+        const own = el.classList.contains('tarot__card') ? 1 : 1 / (parseFloat(getComputedStyle(ghosts).scale) || 1);   // the ghosts' box is scaled as a whole
+        const at = (x, y, r) => ({ translate: `${home[0] + x * own}px ${y * own}px`, rotate: `${r}deg` });
+        const back = 0.36 + i * 0.042;
+        el.style.zIndex = i + 1;
+        return el.animate([
+          { ...at(0, 0, home[1]), offset: 0, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
+          { ...at(side * w * 0.56, -i * 1.4, side * 7), offset: 0.26 },
+          { ...at(side * w * 0.56, -i * 1.4, side * 7), offset: back - 0.02, easing: 'cubic-bezier(0.4, 0, 0.3, 1)' },
+          { ...at(side * w * 0.05, -4 - i * 0.6, side * 2.4), offset: Math.min(0.9, back + 0.1) },
+          { ...at(side * w * 0.035, -2, side * 1.6), offset: 0.91, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
+          { ...at(0, 0, home[1]), offset: 1 },
+        ], { duration: ms });
+      });
+      deck.forEach((el, i) => cardTick(0.1 + Math.random() * 0.05, (0.4 + i * 0.042) * ms / 1000));
+      presentThump(0.07, 150, 60, 1.16);
+      await Promise.all(moves.map(m => m.finished.catch(() => {})));
+      if (mine !== run) return;
+      await wait(160);
+    }
+    await drawn;
+    if (mine !== run) return;
+    await deal(mine);
+  }
+  const slotStep = () => cards[1].closest('.tarot__slot').offsetLeft - cards[0].closest('.tarot__slot').offsetLeft;
+
+  // --- Deal: from the deck to the three places ---
+  async function deal(mine) {
+    setReading(reading);                                     // today's cards are drawn
+    const before = cards.map(c => ({ x: -(+c.dataset.n) * slotStep(), scale: getComputedStyle(c).scale, rotate: getComputedStyle(c).rotate }));
+    deckButton.classList.remove('is-busy');
+    setState('dealt');
+    status.textContent = 'Three cards are on the table, face down. Turn them over in any order.';
+    if (!reduceMotion) {
+      const moves = [0, 1, 2].map((i, n) => {
+        const c = cards[i], end = getComputedStyle(c), b = before[i];
+        c.style.zIndex = String(4 - n);
+        cardSlide(0.05 + n * 0.19);
+        return c.animate([
+          { translate: `${b.x}px 0px`, rotate: b.rotate, scale: b.scale },
+          { translate: `${b.x * 0.45}px -26px`, rotate: `${(+c.dataset.n) * 9}deg`, scale: '1.06', offset: 0.5 },
+          { translate: end.translate === 'none' ? '0px 0px' : end.translate, rotate: end.rotate, scale: '1' },
+        ], { duration: 560, delay: n * 190, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+      });
+      [...row.querySelectorAll('.tarot__label'), hint].forEach(el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 640, fill: 'backwards' }));
+      await Promise.all(moves.map(m => m.finished.catch(() => {})));
+      if (mine !== run) return;
+    }
+    cards.forEach(c => { c.style.zIndex = ''; });
+    busy = false;
+    if (!row.contains(document.activeElement)) cards[0].focus({ preventScroll: true });
+  }
+
+  // --- Turn a card over ---
+  async function turn(i) {
+    if (!reading || table.dataset.state === 'stack') return;  // (a card can be turned while the others still land)
+    if (reading.open[i]) { openLarge(i); return; }
+    const mine = run;
+    reading.open[i] = true;
+    setReading(reading);
+    const step = reading.open.filter(Boolean).length - 1;
+    const c = cards[i];
+    c.classList.add('is-open');
+    label(i);
+    status.textContent = `${nameOf(i)}.`;
+    cardTurn();
+    if (!reduceMotion) {
+      c.querySelector('.tarot__lift').animate([{ translate: '0 0', scale: '1' }, { translate: '0 -14px', scale: '1.05', offset: 0.45 }, { translate: '0 0', scale: '1' }], { duration: 700, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
+      const shine = c.querySelector('.tarot__shine');
+      if (shine) shine.animate([{ translate: '-130% 0', opacity: 1 }, { translate: '130% 0', opacity: 1 }], { duration: 900, delay: 480, easing: 'cubic-bezier(0.4, 0, 0.3, 1)' });
+    }
+    setTimeout(() => cardChime(step), reduceMotion ? 100 : 560);
+    if (!allOpen()) return;
+    await wait(reduceMotion ? 300 : 1300);
+    if (mine !== run || table.hidden || !allOpen()) return;
+    const held = document.activeElement;
+    setState('done');
+    spoken.hidden = true;
+    status.textContent = line.textContent;
+    if (!reduceMotion) {
+      line.animate([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      $('tarotActions').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 700, fill: 'backwards' });
+    }
+    if (held && held !== document.body && large.hidden) $('tarotStory').focus({ preventScroll: true });
+  }
+  cards.forEach((c, i) => c.addEventListener('click', () => turn(i)));
+  deckButton.addEventListener('click', shuffle);
+
+  // --- A turned card, large (its small line is hard to read on a phone) ---
+  let largeFrom = null;
+  async function openLarge(i) {
+    largeFrom = cards[i];
+    const w = Math.min(innerWidth * 0.82, (innerHeight - 120) / 1.5, 480);
+    const c = await tarotFront(i, reading.cards[i], w * Math.min(2, Math.max(1.5, window.devicePixelRatio || 1)));
+    c.style.width = `${Math.round(w)}px`;
+    c.setAttribute('role', 'img');
+    c.setAttribute('aria-label', nameOf(i));
+    large.querySelector('.tarot__large-card').replaceChildren(c);
+    large.hidden = false;
+    if (!reduceMotion) c.animate([{ scale: '0.86', opacity: 0 }, { scale: '1', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    cardSlide();
+    $('tarotLargeClose').focus({ preventScroll: true });
+  }
+  function closeLarge() {
+    if (large.hidden) return false;
+    large.hidden = true;
+    if (largeFrom) largeFrom.focus({ preventScroll: true });
+    return true;
+  }
+  large.addEventListener('click', closeLarge);
+
+  // --- The table ---
+  async function open() {
+    if (!table.hidden) return;
+    if (!table.contains(document.activeElement) && !card.contains(document.activeElement)) from = document.activeElement;
+    const mine = ++run;
+    busy = false;
+    await preload();
+    if (mine !== run) return;
+    reading = getReading(currentDay);
+    cards.forEach(c => { c.style.zIndex = ''; });
+    deckButton.classList.remove('is-busy');
+    table.hidden = false;
+    tab.setAttribute('aria-expanded', 'true');
+    frontW = 0;
+    spoken.hidden = !allOpen();
+    if (!reading) {
+      setState('stack');
+      if (reduceMotion) { shuffle(); return; }              // no shuffle: the cards are already dealt
+      deckButton.focus({ preventScroll: true });
+      return;
+    }
+    table.classList.add('is-still');                         // already open: nothing turns again
+    setState(allOpen() ? 'done' : 'dealt');
+    await drawFronts();
+    requestAnimationFrame(() => table.classList.remove('is-still'));
+    if (mine !== run) return;
+    (allOpen() ? $('tarotStory') : cards[reading.open.indexOf(false)]).focus({ preventScroll: true });
+  }
+  function close() {
+    if (table.hidden) return;
+    run++;
+    busy = false;
+    large.hidden = true;
+    [...cards, ...ghosts.children].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+    table.hidden = true;
+    tab.setAttribute('aria-expanded', 'false');
+    (from && from.isConnected && from.offsetParent ? from : tab).focus({ preventScroll: true });
+  }
+  tab.addEventListener('click', open);
+  $('tarotClose').addEventListener('click', close);
+  document.addEventListener('keydown', e => {
+    if (table.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); if (!closeLarge()) close(); }
+    if (e.key === 'Tab') {                                   // the focus stays at the table
+      e.preventDefault();
+      const scope = large.hidden ? table : large;
+      const items = [...scope.querySelectorAll('button')].filter(b => !b.disabled && !b.closest('[hidden]'));
+      const i = items.indexOf(document.activeElement);
+      items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus({ preventScroll: true });
+    }
+  });
+
+  // --- Copy ---
+  const copyButton = $('tarotCopy');
+  let copied = 0;
+  copyButton.addEventListener('click', () => {
+    const title = i => TAROT_DECKS[i].cards[reading.cards[i]][0].toLowerCase();
+    const text = `my 2027 reading spread 🔮\nthe book: ${title(0)} · the place: ${title(1)} · who I'll meet: ${title(2)}\nlibrairiedenoel.netlify.app`;
+    const done = () => {
+      copyButton.textContent = 'copied ✓';
+      status.textContent = 'Reading copied.';
+      clearTimeout(copied);
+      copied = setTimeout(() => { copyButton.textContent = 'copy reading'; }, 2000);
+    };
+    const byHand = () => {                                   // older in-app browsers
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+      document.body.append(field);
+      field.select();
+      field.setSelectionRange(0, text.length);
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { /* below */ }
+      field.remove();
+      copyButton.focus({ preventScroll: true });
+      if (ok) done(); else status.textContent = 'Couldn’t copy, sorry.';
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, byHand);
+    else byHand();
+  });
+
+  // --- The story picture (the same system as the others; velvet comes first) ---
+  const view = $('tarotCanvas'), viewCtx = view.getContext('2d');
+  const waitNote = $('tarotWait'), zoomOpen = $('tarotZoomOpen');
+  const swatches = [...card.querySelectorAll('.receipt-swatch')];
+  const BGS = ['velvet', ...RECEIPT_BGS];
+  let bg = 'velvet', ground = null, blob = null, storyRun = 0, fronts = null;
+  try { const b = localStorage.getItem(TAROT_BG_KEY); if (BGS.includes(b)) bg = b; } catch { /* private mode */ }
+  const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  const paint = k => paintTarotStory(ground, fronts, tarotSentence(reading.cards), bg, k);
+  function fit() {
+    if (card.hidden) return;
+    const maxH = window.innerWidth < 900 ? window.innerHeight - 72 : window.innerHeight * 0.92;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const maxW = Math.min(window.innerWidth - 24, window.innerWidth < 640 ? Infinity : 720) - padX;
+    for (let pass = 0; pass < 2; pass++) {
+      const chrome = card.scrollHeight - view.offsetHeight;
+      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
+      view.style.height = `${h}px`;
+      view.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+    const k = storyScale(view.offsetHeight);
+    if (Math.abs(k - view.width / STORY_W) < 1e-6) return;
+    view.width = Math.round(STORY_W * k);
+    view.height = Math.round(STORY_H * k);
+    if (ground && fronts) viewCtx.drawImage(paint(k), 0, 0);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  async function drawStory(fade) {
+    const mine = ++storyRun;
+    await preload();
+    const g = await storyGround(bg);
+    if (!fronts) fronts = await Promise.all(reading.cards.map((index, deck) => tarotFront(deck, index, 832)));
+    if (mine !== storyRun) return;
+    ground = g;
+    const picture = paint(1);
+    blob = new Promise(resolve => picture.toBlob(resolve, 'image/png'));
+    const shown = paint(view.width / STORY_W);
+    waitNote.hidden = true;
+    zoomOpen.hidden = false;
+    if (!fade || reduceMotion) { viewCtx.drawImage(shown, 0, 0); return; }
+    const before = copyCanvas(view), start = performance.now();
+    const stepFade = now => {
+      if (mine !== storyRun) return;
+      const a = Math.min(1, (now - start) / 250);
+      viewCtx.globalAlpha = 1;
+      viewCtx.drawImage(before, 0, 0);
+      viewCtx.globalAlpha = a;
+      viewCtx.drawImage(shown, 0, 0);
+      viewCtx.globalAlpha = 1;
+      if (a < 1) requestAnimationFrame(stepFade);
+    };
+    requestAnimationFrame(stepFade);
+  }
+  $('tarotStory').addEventListener('click', () => {
+    const back = from;
+    close();
+    from = back;
+    card.hidden = false;
+    tab.setAttribute('aria-expanded', 'true');
+    fronts = null;
+    ground = null;
+    blob = null;
+    waitNote.hidden = false;
+    zoomOpen.hidden = true;
+    viewCtx.clearRect(0, 0, view.width, view.height);
+    showBg();
+    fit();
+    card.scrollTop = 0;
+    drawStory(false);
+    $('tarotSave').focus({ preventScroll: true });
+  });
+  function closeStory(toTable) {
+    if (card.hidden) return;
+    storyRun++;
+    card.hidden = true;
+    tab.setAttribute('aria-expanded', 'false');
+    if (toTable) open();
+    else (from && from.isConnected && from.offsetParent ? from : tab).focus({ preventScroll: true });
+  }
+  $('tarotBack').addEventListener('click', () => closeStory(true));
+  $('tarotCardClose').addEventListener('click', () => closeStory(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) closeStory(false); });
+  document.addEventListener('pointerdown', e => {
+    if (card.hidden || card.contains(e.target) || tab.contains(e.target) || storyZoom.contains(e.target)) return;
+    closeStory(false);
+  });
+  swatches.forEach(s => s.addEventListener('click', () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    try { localStorage.setItem(TAROT_BG_KEY, bg); } catch { /* fine: just this visit */ }
+    showBg();
+    drawStory(true);
+  }));
+  zoomOpen.addEventListener('click', () => { if (ground && fronts) storyZoom.open(paint, zoomOpen); });
+  $('tarotSave').addEventListener('click', async () => {
+    const png = await blob;
+    if (!png) return;
+    const name = 'my-2027-reading-spread.png';
+    const file = new File([png], name, { type: 'image/png' });
+    const storyStatus = $('tarotStoryStatus');
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        storyStatus.textContent = 'Saved for your story.';
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(png);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    storyStatus.textContent = 'Saved for your story.';
+  });
+}
+
+
 /* ---------- 10u. Send a gift (from day 15) ----------
    A paper tab, "send a gift" (with our bow icon): pick a book, wrap it, write a letter, seal it, and get a
    link. There is no server: everything travels inside the link itself (?gift=…), as a small
@@ -11311,6 +12131,7 @@ setupCracker(currentDay);          // a Christmas cracker to pull (day 14+)
 setupPresentSender(currentDay);    // send a gift: a book and a letter, by link (day 15+)
 setupSpinePoetry(currentDay);      // book spine poetry: stack books into a poem (day 16+)
 setupSantaLetter(currentDay);      // a letter to Santa: typewriter, stickers, envelope, post box (day 17+)
+setupTarot(currentDay);            // three cards for 2027: shuffle, deal, turn (day 18+)
 setupPresentReceiver(currentDay);  // …and opening one (?gift=…, any day)
 setupSoundToggle();
 buildCalendar(currentDay);
