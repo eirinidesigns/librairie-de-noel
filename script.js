@@ -148,7 +148,7 @@ const DAYS = [
     title: 'A Christmas cracker',
     text: 'Someone left a Christmas cracker on the parcels. In Britain you pull one with a friend at the table: a bang, a paper crown, a terrible joke, and a little fortune for the new year.' },
 
-  // Days 19–21 are interactions we'll build later. For now: title and text only.
+  // Days 20–21 are interactions we'll build later. For now: title and text only.
   // teaser: what the day before says about it ("Tomorrow: …"), when its title shouldn't give it away
   { day: 15, layer: null, interaction: 'send-gift',
     title: 'Send a gift',
@@ -162,9 +162,9 @@ const DAYS = [
   { day: 18, layer: null, interaction: 'three-cards', teaser: 'one more surprise in the shop',
     title: 'Three cards for 2027',
     text: 'The bookseller keeps an old deck in the drawer. Three cards: the book that will find you, where you’ll read it, and who you’ll meet in its pages.' },
-  { day: 19, layer: null, interaction: 'carols', teaser: 'a little more magic before Christmas',
-    title: 'Carols on the record player',
-    text: 'Lower the needle onto the old record, and the shop fills with carols.' },
+  { day: 19, layer: null, interaction: 'carol-line', teaser: 'a little more magic before Christmas',
+    title: 'The carol line',
+    text: 'The telephone works again! The operator says there’s a carol line tonight: lift the receiver and dial a number.' },
   { day: 20, layer: null, interaction: 'santa-calls', teaser: 'Christmas Eve in the shop',
     title: 'Santa calls',
     text: 'The telephone is ringing. Who would call a bookshop this late on a winter night?' },
@@ -551,15 +551,18 @@ const sound = { ctx: null, master: null, on: true };
 try { sound.on = localStorage.getItem(SOUND_KEY) !== 'off'; } catch { /* blocked: default on */ }
 
 // The output to connect a sound to, or null when sound is off / not possible
-function soundOut() {
-  if (!sound.on) return null;
+const soundOut = () => (sound.on ? openSound() : null);
+// The same, open even while the sound is off (then silent): for the carol line, whose
+// carol goes on underneath, so it is heard as soon as the sound is turned on
+function openSound() {
   try {
     if (!sound.ctx) {
       sound.ctx = new (window.AudioContext || window.webkitAudioContext)();
       sound.master = sound.ctx.createGain();
+      sound.master.gain.value = sound.on ? 1 : 0;
       sound.master.connect(sound.ctx.destination);
     }
-    if (sound.ctx.state === 'suspended') sound.ctx.resume();
+    if (sound.ctx.state !== 'running' && !document.hidden) sound.ctx.resume().catch(() => {});
     return sound.master;
   } catch { return null; }
 }
@@ -2811,7 +2814,7 @@ function setupRecordPlayer(currentDay) {
   const load = () => { audio.src = PLAYER_TRACKS[track]; };
   // Play only when the record is on, the sound is on and the tab is visible
   function syncAudio() {
-    const want = playing && sound.on && !document.hidden;
+    const want = playing && sound.on && !document.hidden && !phoneUp;
     if (want && audio.paused) {
       if (!audio.getAttribute('src')) load();
       audio.volume = PLAYER_VOLUME;
@@ -2834,6 +2837,7 @@ function setupRecordPlayer(currentDay) {
   }
   audio.addEventListener('ended', () => { track = (track + 1) % PLAYER_TRACKS.length; load(); syncAudio(); });
   document.addEventListener('visibilitychange', syncAudio);
+  document.addEventListener('phone:line', syncAudio);       // it waits while someone is on the telephone (10q2)
   // The speaker toggle (top right) flips sound.on in its own click handler: check after it
   document.getElementById('soundToggle').addEventListener('click', () => setTimeout(syncAudio));
 
@@ -5115,7 +5119,7 @@ function setupReceipt(currentDay) {
 
 
 /* ---------- 10q. The telephone (from day 12) ----------
-   Not ringing yet. Click it (its own pixels): the receiver lifts off its cradle, a soft
+   Days 12–18: not ringing yet; from day 19 it opens the carol line (10q2). Click it (its own pixels): the receiver lifts off its cradle, a soft
    dial tone hums, a slip says the line is quiet tonight; 2s later the receiver goes back
    down with a little clack. The Santa call (day 20) will build on this. */
 
@@ -5146,14 +5150,29 @@ function setupPhone(currentDay) {
 
   // The receiver turns around its right end, where the cord is
   receiver.style.transformOrigin = '100% 50%';
+  const up = 'translateY(-35%) rotate(-7deg)';
   let busy = false;
+  // From day 19 the receiver stays up until they hang up
+  const line = currentDay >= 19 ? setupCarolLine(base, lower) : null;
+  let held = null;
+  function lower() {
+    const down = () => { receiver.style.transform = ''; clack(); busy = false; };
+    if (reduceMotion || !held) { down(); return Promise.resolve(); }
+    const drop = receiver.animate([{ transform: up }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.55, 0, 0.75, 0.2)', fill: 'forwards' });
+    return drop.finished.catch(() => {}).then(() => { held.cancel(); drop.cancel(); held = null; down(); });
+  }
   function pickUp() {
     if (busy) return;                                     // one call at a time
     busy = true;
+    if (line) {
+      if (reduceMotion) receiver.style.transform = up;
+      else held = receiver.animate([{ transform: 'none' }, { transform: up }], { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+      line.open();
+      return;
+    }
     dialTone();
     openSlip();
     if (reduceMotion) { busy = false; return; }
-    const up = 'translateY(-35%) rotate(-7deg)';
     const lift = receiver.animate([{ transform: 'none' }, { transform: up }],
       { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
     setTimeout(() => {
@@ -5235,6 +5254,446 @@ function setupPhone(currentDay) {
   inner.addEventListener('pointermove', e => inner.classList.toggle('is-over-phone', over(e)));
   inner.addEventListener('pointerleave', () => inner.classList.remove('is-over-phone'));
   inner.addEventListener('click', e => { if (over(e)) { e.stopPropagation(); pickUp(); } }, true);
+}
+
+
+/* ---------- 10q2. The carol line (from day 19) ----------
+   The telephone works again. Lift the receiver: a dial tone, and the dial comes up close, in
+   three layers (base, the wheel that turns, and the centre card with the finger stop on top).
+   Drag a hole round to the stop and let go: the wheel runs back with its rrrr, one click per
+   pulse. 1–5 ring through to a carol on a music box, made here note by note (no sound files);
+   6–0 are busy. The numbers below come from assets/dial.json: % of the dial's picture, and
+   angles in degrees (0 = 3 o'clock, positive = clockwise). */
+
+const DIAL = {
+  cx: 51.25, cy: 51.71, stop: 24.7, reach: 7.4,              // reach: how far from a hole's centre still counts as inside (%)
+  digits: [                                                  // [digit, angle, x, y]
+    [1, -34.7, 77.53, 33.52], [2, -62.8, 65.86, 23.29], [3, -89.9, 51.3, 19.75], [4, -116.9, 36.79, 23.21],
+    [5, -144.2, 25.33, 33.01], [6, -171.8, 19.63, 47.15], [7, 160.4, 21.15, 62.42], [8, 132.8, 29.54, 75.15],
+    [9, 105.8, 42.55, 82.46], [0, 78.7, 57.51, 83.05],
+  ],
+};
+const DIAL_BACK = 300;                                       // the wheel runs back at 300° a second
+const DIAL_ENOUGH = 0.85;                                    // this far round, the digit counts
+
+// The five carols, all in the public domain: the melody alone, one bar between bars.
+// A note is its name and octave, then its length in beats (none = 1); r is a rest.
+const CAROLS = [
+  { title: 'Silent Night', bpm: 118, tune: `
+    G4:1.5 A4:.5 G4 | E4:3 | G4:1.5 A4:.5 G4 | E4:3 | D5:2 D5 | B4:3 | C5:2 C5 | G4:3 |
+    A4:2 A4 | C5:1.5 B4:.5 A4 | G4:1.5 A4:.5 G4 | E4:3 | A4:2 A4 | C5:1.5 B4:.5 A4 | G4:1.5 A4:.5 G4 | E4:3 |
+    D5:2 D5 | F5:1.5 D5:.5 B4 | C5:3 | E5:3 | C5:1.5 G4:.5 E4 | G4:1.5 F4:.5 D4 | C4:3` },
+  { title: 'Jingle Bells', bpm: 204, tune: `
+    G4 E5 D5 C5 | G4:3 G4:.5 G4:.5 | G4 E5 D5 C5 | A4:4 | A4 F5 E5 D5 | B4:4 | G5 G5 F5 D5 | E5:4 |
+    G4 E5 D5 C5 | G4:4 | G4 E5 D5 C5 | A4:3 A4 | A4 F5 E5 D5 | G5 G5 G5 G5 | A5 G5 F5 D5 | C5:2 G5:2 |
+    E5 E5 E5:2 | E5 E5 E5:2 | E5 G5 C5:1.5 D5:.5 | E5:4 | F5 F5 F5:1.5 F5:.5 | F5 E5 E5 E5:.5 E5:.5 | E5 D5 D5 E5 | D5:2 G5:2 |
+    E5 E5 E5:2 | E5 E5 E5:2 | E5 G5 C5:1.5 D5:.5 | E5:4 | F5 F5 F5:1.5 F5:.5 | F5 E5 E5 E5:.5 E5:.5 | G5 G5 F5 D5 | C5:4` },
+  { title: 'Deck the Halls', bpm: 120, tune: `
+    C5:1.5 Bb4:.5 A4 G4 | F4 G4 A4 F4 | G4:.5 A4:.5 Bb4:.5 G4:.5 A4:1.5 G4:.5 | F4 E4 F4:2 |
+    C5:1.5 Bb4:.5 A4 G4 | F4 G4 A4 F4 | G4:.5 A4:.5 Bb4:.5 G4:.5 A4:1.5 G4:.5 | F4 E4 F4:2 |
+    G4:1.5 A4:.5 Bb4 G4 | A4:1.5 Bb4:.5 C5 G4 | A4:.5 B4:.5 C5 D5:.5 E5:.5 F5 | E5 D5 C5:2 |
+    C5:1.5 Bb4:.5 A4 G4 | F4 G4 A4 F4 | D5:.5 D5:.5 D5:.5 D5:.5 C5:1.5 Bb4:.5 | A4 G4 F4:2` },
+  { title: 'We Wish You a Merry Christmas', bpm: 136, tune: `
+    D4 | G4 G4:.5 A4:.5 G4:.5 F#4:.5 | E4 E4 E4 | A4 A4:.5 B4:.5 A4:.5 G4:.5 | F#4 D4 D4 |
+    B4 B4:.5 C5:.5 B4:.5 A4:.5 | G4 E4 D4:.5 D4:.5 | E4 A4 F#4 | G4:2 D4 |
+    G4 G4 G4 | F#4:2 F#4 | G4 F#4 E4 | D4:2 A4 | B4 A4 G4 | D5 D4 D4:.5 D4:.5 | E4 A4 F#4 | G4:2 D4 |
+    G4 G4:.5 A4:.5 G4:.5 F#4:.5 | E4 E4 E4 | A4 A4:.5 B4:.5 A4:.5 G4:.5 | F#4 D4 D4 |
+    B4 B4:.5 C5:.5 B4:.5 A4:.5 | G4 E4 D4:.5 D4:.5 | E4 A4 F#4 | G4:2` },
+  { title: 'O Christmas Tree', bpm: 92, tune: `
+    C4:.5 | F4:.75 F4:.25 F4 G4 | A4:.75 A4:.25 A4:1.5 A4:.5 | G4:.5 A4:.5 Bb4 E4 | G4 F4 r:.5 C4:.5 |
+    F4:.75 F4:.25 F4 G4 | A4:.75 A4:.25 A4:1.5 A4:.5 | G4:.5 A4:.5 Bb4 E4 | G4 F4 r:.5 C5:.5 |
+    C5:.5 A4:.5 D5:1.5 C5:.5 | C5:.5 Bb4:.5 Bb4:1.5 Bb4:.5 | Bb4:.5 G4:.5 C5:1.5 Bb4:.5 | Bb4:.5 A4:.5 A4 r:.5 C4:.5 |
+    F4:.75 F4:.25 F4 G4 | A4:.75 A4:.25 A4:1.5 A4:.5 | G4:.5 A4:.5 Bb4 E4 | G4 F4:2` },
+];
+// The tune as [{hz, at, length}], in seconds. A music box's comb is small and high: one octave up
+function carolNotes({ bpm, tune }) {
+  const steps = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  let at = 0;
+  const notes = [];
+  tune.split(/[\s|]+/).filter(Boolean).forEach(token => {
+    const [name, beats] = token.split(':');
+    const length = (beats ? +beats : 1) * 60 / bpm;
+    const n = name.match(/^([A-G])([#b]?)(\d)$/);
+    if (n) {
+      const midi = 12 * (+n[3] + 1) + steps[n[1]] + (n[2] === '#' ? 1 : n[2] === 'b' ? -1 : 0) + 12;
+      notes.push({ hz: 440 * 2 ** ((midi - 69) / 12), at, length });
+    }
+    at += length;
+  });
+  return { notes, length: at };
+}
+
+let phoneUp = false;                                         // the record player keeps quiet while the receiver is up
+
+// phone: the telephone's picture in the room; lower(): the receiver goes back down
+function setupCarolLine(phone, lower) {
+  const $ = id => document.getElementById(id);
+  const line = $('carolLine'), dial = $('carolDial'), wheel = $('carolWheel'), slip = $('carolSlip');
+  const status = $('carolStatus'), hang = $('carolHang'), muted = $('carolMuted'), air = $('carolAir');
+  const rows = [...slip.querySelectorAll('.carol__row')];
+  const maxOf = angle => (DIAL.stop - angle + 360) % 360;
+  let state = 'down';                                        // down → ready → calling → playing (or busy) → ready
+  let rot = 0, drag = null, spinning = false, run = 0, from = null, notesTimer = 0;
+
+  // The digits, printed on the base (they show through the holes), and over each hole a real
+  // button: a keyboard or a screen reader dials with it, a finger just starts its drag there
+  DIAL.digits.forEach(([digit, , x, y]) => {
+    const print = presentEl('span', 'carol__digit');
+    print.textContent = digit;
+    const hole = presentEl('button', 'carol__hole');
+    hole.type = 'button';
+    const carol = CAROLS[digit - 1];
+    hole.setAttribute('aria-label', `Dial ${digit}${carol ? `, ${carol.title}` : ''}`);
+    [print, hole].forEach(el => { el.style.left = `${x}%`; el.style.top = `${y}%`; });
+    $('carolDigits').append(print);
+    $('carolHoles').append(hole);
+    hole.addEventListener('click', e => { if (e.detail === 0) dialByKey(digit); });   // 0 = not a mouse or a finger
+  });
+
+  const images = [...dial.querySelectorAll('img')];
+  let loaded = null;
+  const load = () => (loaded = loaded || Promise.all(images.map(img => { img.src = img.dataset.src; return img.decode().catch(() => {}); })));
+  setTimeout(load, 4000);                                    // ready before the first call, after the room itself
+
+  /* --- The sounds --- */
+  // Everything on the line is kept here, so hanging up can cut it
+  let lineNodes = [], toneNodes = [];
+  function cut(nodes) {
+    nodes.forEach(({ gain, sources }) => {
+      const t = sound.ctx.currentTime;
+      if (gain) { gain.gain.cancelScheduledValues(t); gain.gain.setTargetAtTime(0, t, 0.015); }
+      sources.forEach(s => { s.onended = null; try { s.stop(t + 0.1); } catch { /* already over */ } });
+    });
+    nodes.length = 0;
+  }
+  // Two notes together, on and off as asked: every tone a telephone makes
+  function tones(freqs, spans, peak, nodes) {
+    const out = openSound();
+    if (!out) return;
+    const ctx = sound.ctx, t0 = ctx.currentTime, bus = ctx.createGain(), gain = ctx.createGain();
+    gain.gain.value = 0;
+    spans.forEach(([on, off]) => {
+      gain.gain.setValueAtTime(0, t0 + on);
+      gain.gain.linearRampToValueAtTime(peak, t0 + on + 0.015);
+      gain.gain.setValueAtTime(peak, t0 + off);
+      gain.gain.linearRampToValueAtTime(0, t0 + off + 0.02);
+    });
+    gain.connect(bus).connect(out);
+    const sources = freqs.map(f => {
+      const osc = ctx.createOscillator();
+      osc.frequency.value = f;
+      osc.connect(gain);
+      osc.start(t0);
+      osc.stop(t0 + spans[spans.length - 1][1] + 0.1);
+      return osc;
+    });
+    nodes.push({ gain: bus, sources });
+  }
+  const dialTone = () => { cut(toneNodes); tones([350, 440], [[0.05, 12]], 0.014, toneNodes); };
+  const stopTick = () => { presentNoise(0.03, x => (1 - x) ** 4, 'bandpass', 3400, 2.2, 0.3); presentNoise(0.05, x => (1 - x) ** 3, 'bandpass', 1500, 3, 0.16, 0.008); };
+  const lineClick = (delay = 0) => presentNoise(0.025, x => (1 - x) ** 3, 'bandpass', 1900, 1, 0.22, delay);
+  // The wheel running back: the governor's rrrr, then one soft click for each pulse
+  function runBackSound(seconds, pulses) {
+    presentNoise(seconds, (x) => (0.35 + 0.65 * Math.abs(Math.sin(Math.PI * x * seconds * 34))) * Math.min(1, x * 20, (1 - x) * 14), 'bandpass', 950, 1.1, 0.075);
+    for (let i = 0; i < pulses; i++) presentNoise(0.02, x => (1 - x) ** 3, 'bandpass', 2100, 1.6, 0.2, seconds * (i + 0.5) / pulses);
+    presentNoise(0.035, x => (1 - x) ** 3, 'bandpass', 1300, 1.4, 0.18, seconds);
+  }
+  // Do something at a moment of the sound's own clock (it waits when the tab is hidden)
+  function after(seconds, act) {
+    const mine = run, go = () => { if (mine === run) act(); };
+    const out = openSound();
+    if (!out) { setTimeout(go, seconds * 1000); return; }
+    const ctx = sound.ctx, osc = ctx.createOscillator(), none = ctx.createGain();
+    none.gain.value = 0;
+    osc.connect(none).connect(out);
+    osc.onended = go;
+    osc.start();
+    osc.stop(ctx.currentTime + seconds);
+    lineNodes.push({ gain: null, sources: [osc] });
+  }
+
+  // The music box, heard through the receiver: 60% goes through a telephone's narrow band
+  let room = null, crackle = null;
+  function musicBox(carol, delay) {
+    const { notes, length } = carolNotes(carol);
+    const out = openSound();
+    if (!out) return length;
+    const ctx = sound.ctx, rate = ctx.sampleRate, start = ctx.currentTime + delay, sources = [];
+    if (!room) {                                             // a small room: fading noise as the reverb's echo
+      room = ctx.createBuffer(2, Math.round(rate * 1.1), rate);
+      for (let c = 0; c < 2; c++) {
+        const d = room.getChannelData(c);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3.2;
+      }
+      crackle = ctx.createBuffer(1, rate * 3, rate);         // the line: a breath of hiss and a few soft pops
+      const d = crackle.getChannelData(0);
+      let pop = 0;
+      for (let i = 0; i < d.length; i++) {
+        if (Math.random() < 5 / rate) pop = 0.4 + Math.random() * 0.6;
+        d[i] = (Math.random() * 2 - 1) * (0.07 + pop);
+        pop *= 0.985;
+      }
+    }
+    const gain = ctx.createGain(), mix = ctx.createGain(), echo = ctx.createConvolver(), wet = ctx.createGain();
+    const low = ctx.createBiquadFilter(), high = ctx.createBiquadFilter(), phoneMix = ctx.createGain(), clean = ctx.createGain();
+    echo.buffer = room;
+    wet.gain.value = 0.22;
+    low.type = 'highpass';  low.frequency.value = 300;
+    high.type = 'lowpass';  high.frequency.value = 3400;
+    phoneMix.gain.value = 0.6;
+    clean.gain.value = 0.4;
+    mix.connect(gain);
+    mix.connect(echo).connect(wet).connect(gain);
+    gain.connect(low).connect(high).connect(phoneMix).connect(out);
+    gain.connect(clean).connect(out);
+    notes.forEach(({ hz, at }) => {
+      const t = start + at, detune = (Math.random() - 0.5) * 9;   // each tooth of the comb a hair off
+      [[1, 0.17, 1.2], [3, 0.03, 0.45]].forEach(([times, peak, decay]) => {
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.frequency.value = hz * times;
+        osc.detune.value = detune;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(peak, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(peak / 1000, t + decay);
+        osc.connect(g).connect(mix);
+        osc.start(t);
+        osc.stop(t + decay + 0.02);
+        sources.push(osc);
+      });
+    });
+    const hiss = ctx.createBufferSource(), hissGain = ctx.createGain();
+    hiss.buffer = crackle;
+    hiss.loop = true;
+    hissGain.gain.value = 0.035;
+    hiss.connect(hissGain).connect(low);
+    hiss.start(ctx.currentTime + Math.max(0, delay - 0.6));
+    hiss.stop(start + length + 1.1);
+    sources.push(hiss);
+    lineNodes.push({ gain, sources }, { gain: hissGain, sources: [] });
+    return length;
+  }
+
+  /* --- The slip --- */
+  let said = '';
+  function say(text = '') {
+    said = text;
+    const quiet = !sound.on && text !== 'busy';
+    muted.hidden = !quiet;
+    status.hidden = quiet;
+    status.textContent = text === 'busy' ? 'the operator is on her break ☕ try 1–5' : text;
+  }
+  function setState(next, playing = null) {
+    state = next;
+    line.dataset.state = next;
+    hang.hidden = next !== 'calling' && next !== 'playing';
+    rows.forEach((row, i) => {
+      row.classList.toggle('is-playing', i === playing);
+      if (i === playing) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current');
+    });
+  }
+  muted.addEventListener('click', () => {
+    $('soundToggle').click();
+    line.focus({ preventScroll: true });                     // the button has gone
+  });
+  $('soundToggle').addEventListener('click', () => { if (state !== 'down') say(said); });
+
+  /* --- The call --- */
+  function dropCall() {
+    run++;
+    if (sound.ctx) { cut(lineNodes); cut(toneNodes); }
+    clearInterval(notesTimer);
+    if (hang.contains(document.activeElement)) line.focus({ preventScroll: true });
+  }
+  function dialled(digit) {
+    dropCall();
+    const carol = CAROLS[digit - 1];
+    if (!carol) {
+      setState('busy');
+      say('busy');
+      tones([400], [0, 1, 2, 3].map(i => [0.25 + i * 0.75, 0.625 + i * 0.75]), 0.03, lineNodes);
+      after(3.3, () => setState('ready'));
+      return;
+    }
+    setState('calling');
+    say('ringing…');
+    // ring ring … ring ring, somebody picks up, the line crackles, and the box begins
+    tones([400, 450], [[0.45, 0.85], [1.05, 1.45], [2.45, 2.85], [3.05, 3.45]], 0.03, lineNodes);
+    after(3.95, () => {
+      lineClick();
+      const length = musicBox(carol, 0.75);
+      after(0.75, () => {
+        setState('playing', digit - 1);
+        say(`on the line: ${carol.title.replace('O ', 'O\u00a0')}`);
+        if (!reduceMotion) { floatNote(); notesTimer = setInterval(() => { if (!document.hidden) floatNote(); }, 620); }
+      });
+      after(0.75 + length + 0.9, () => {                     // the last note rings out; the line drops
+        dropCall();
+        lineClick();
+        setState('ready');
+        say();
+        dialTone();
+      });
+    });
+  }
+
+  // A small gold note from the telephone in the room. On phones the dial covers it:
+  // then they rise from behind the dial
+  function phoneSpot() {
+    const p = phone.getBoundingClientRect(), x = p.left + p.width / 2, y = p.top + p.height * 0.2;
+    const covered = [dial, slip].some(el => { const r = el.getBoundingClientRect(); return x > r.left - 10 && x < r.right + 10 && y > r.top - 10 && y < r.bottom + 10; });
+    return covered || x < 10 || x > innerWidth - 10 ? null : { x, y, r: p.width };
+  }
+  function floatNote() {
+    const spot = phoneSpot(), d = dial.getBoundingClientRect();
+    const x = spot ? spot.x + (Math.random() - 0.5) * spot.r * 0.7 : d.left + d.width * (0.2 + Math.random() * 0.6);
+    const y = spot ? spot.y : d.top + d.height * 0.09;
+    const n = presentEl('span', 'carol__note');
+    n.textContent = Math.random() < 0.5 ? '♪' : '♫';
+    n.style.cssText = `left:${x}px;top:${y}px;font-size:${17 + Math.random() * 8}px`;
+    air.append(n);
+    const up = spot ? 110 + Math.random() * 70 : 60 + Math.random() * 30, side = (Math.random() - 0.5) * 60;
+    n.animate([
+      { opacity: 0, transform: 'translate(-50%, 0) rotate(-8deg)' },
+      { opacity: 0.95, offset: 0.2 },
+      { opacity: 0.8, transform: `translate(calc(-50% + ${side}px), ${-up * 0.6}px) rotate(8deg)`, offset: 0.62 },
+      { opacity: 0, transform: `translate(calc(-50% + ${side * 0.6}px), ${-up}px) rotate(-4deg)` },
+    ], { duration: 3400, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)', fill: 'both' }).onfinish = () => n.remove();
+  }
+
+  /* --- The wheel --- */
+  const turnTo = deg => { rot = deg; wheel.style.transform = `rotate(${deg}deg)`; };
+  function pointer(e) {                                      // where on the dial, in %, and at what angle round its centre
+    const r = dial.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+    return { x, y, angle: Math.atan2(y - DIAL.cy, x - DIAL.cx) * 180 / Math.PI };
+  }
+  const holeAt = ({ x, y }) => DIAL.digits.find(([, , hx, hy]) => Math.hypot(x - hx, y - hy) <= DIAL.reach);
+  // Steadily back to rest; a counted digit sends its pulses (1 = one click … 0 = ten)
+  function runBack(digit) {
+    spinning = true;
+    const counted = digit !== null, pulses = counted ? digit || 10 : 0, start = rot, t0 = performance.now(), mine = run;
+    const seconds = Math.max(start / DIAL_BACK, pulses * 0.07, 0.02);
+    if (start > 4 || counted) runBackSound(seconds, pulses);
+    const step = now => {
+      const p = reduceMotion ? 1 : Math.min(1, (now - t0) / 1000 / seconds);
+      turnTo(start * (1 - Math.max(0, p)));
+      if (p < 1) { requestAnimationFrame(step); return; }
+      spinning = false;
+      if (counted && mine === run && state !== 'down') dialled(digit);
+    };
+    requestAnimationFrame(step);
+  }
+  dial.addEventListener('pointerdown', e => {
+    if (drag || spinning || e.button || !e.isPrimary) return;
+    const at = pointer(e), hole = holeAt(at);
+    if (!hole) return;
+    drag = { id: e.pointerId, digit: hole[0], max: maxOf(hole[1]), angle: at.angle, turned: 0, peak: 0, atStop: false };
+    try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
+    line.classList.add('is-dialling');
+  });
+  dial.addEventListener('pointermove', e => {
+    if (!drag) { dial.classList.toggle('is-over-hole', !spinning && !!holeAt(pointer(e))); return; }
+    if (e.pointerId !== drag.id) return;
+    const { angle } = pointer(e);
+    drag.turned += ((angle - drag.angle + 540) % 360) - 180;   // the short way round, added up
+    drag.angle = angle;
+    turnTo(clamp(drag.turned, 0, drag.max));
+    if (rot > 3) { if (sound.ctx) cut(toneNodes); }          // the tone stops as soon as you dial
+    drag.peak = Math.max(drag.peak, rot);
+    if (rot >= drag.max && !drag.atStop) { drag.atStop = true; stopTick(); }
+    else if (rot < drag.max - 8) drag.atStop = false;
+  });
+  function letGo(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { digit, max, peak } = drag;
+    drag = null;
+    line.classList.remove('is-dialling');
+    const counts = e.type !== 'pointercancel' && peak >= max * DIAL_ENOUGH;
+    if (!counts && (state === 'ready' || state === 'busy')) say('drag the hole round to the stop');
+    runBack(counts ? digit : null);
+  }
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => dial.addEventListener(type, letGo));
+
+  // From the keyboard: the whole dial by itself, round to the stop and back
+  function dialByKey(digit) {
+    if (drag || spinning || state === 'down') return;
+    const max = maxOf(DIAL.digits.find(([d]) => d === digit)[1]);
+    if (sound.ctx) cut(toneNodes);
+    spinning = true;
+    const mine = run, t0 = performance.now(), ms = reduceMotion ? 1 : 180 + max * 2.1;
+    const step = now => {
+      if (state === 'down') { spinning = false; turnTo(0); return; }
+      const p = clamp((now - t0) / ms, 0, 1);
+      if (!reduceMotion) turnTo(max * (p < 0.5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2));
+      if (p < 1) { requestAnimationFrame(step); return; }
+      stopTick();
+      setTimeout(() => runBack(mine === run ? digit : null), 90);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* --- Up and down --- */
+  function light() {                                         // the room goes dark around the dial; the telephone stays lit
+    const spot = phoneSpot();
+    line.classList.toggle('has-spot', !!spot);
+    if (!spot) return;
+    line.style.setProperty('--spot-x', `${spot.x}px`);
+    line.style.setProperty('--spot-y', `${spot.y + spot.r * 0.25}px`);
+    line.style.setProperty('--spot-r', `${spot.r * 0.85}px`);
+  }
+  window.addEventListener('resize', () => { if (!line.hidden) requestAnimationFrame(light); });
+  function open() {                                          // called as the receiver lifts
+    from = document.activeElement;
+    run++;
+    phoneUp = true;
+    document.dispatchEvent(new CustomEvent('phone:line'));
+    dialTone();
+    const mine = run;
+    Promise.all([load(), new Promise(resolve => setTimeout(resolve, reduceMotion ? 0 : 480))]).then(() => {
+      if (mine !== run) return;
+      turnTo(0);
+      line.hidden = false;
+      document.body.classList.add('is-on-phone');            // the speaker switch comes above the dark
+      line.scrollTop = 0;
+      setState('ready');
+      say();
+      light();
+      line.focus({ preventScroll: true });
+    });
+  }
+  function close() {
+    if (line.hidden) return;
+    dropCall();
+    setState('down');
+    drag = null;
+    line.classList.remove('is-dialling');
+    line.hidden = true;
+    document.body.classList.remove('is-on-phone');
+    air.replaceChildren();
+    phoneUp = false;
+    if (from && from.isConnected && from !== document.body) from.focus({ preventScroll: true });
+    lower().then(() => document.dispatchEvent(new CustomEvent('phone:line')));
+  }
+  hang.addEventListener('click', close);
+  $('carolClose').addEventListener('click', close);
+  document.addEventListener('keydown', e => {
+    if (line.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Tab') {                                   // the focus stays with the telephone
+      e.preventDefault();
+      const items = [...line.querySelectorAll('button'), $('soundToggle')].filter(b => !b.closest('[hidden]'));
+      const i = items.indexOf(document.activeElement);
+      items[i < 0 ? (e.shiftKey ? items.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus({ preventScroll: true });
+      return;
+    }
+    if (/^[0-9]$/.test(e.key) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); dialByKey(+e.key); }
+  });
+  // Another tab, or the phone locked: the call waits, and goes on when they are back
+  document.addEventListener('visibilitychange', () => {
+    if (state === 'down' || !sound.ctx) return;
+    (document.hidden ? sound.ctx.suspend() : sound.ctx.resume()).catch(() => {});
+  });
+  return { open };
 }
 
 
@@ -12124,7 +12583,7 @@ setupPoinsettias(currentDay);      // two étoiles de Noël on the sill (day 7+)
 setupGlobe(currentDay);            // spin the globe: a Christmas tradition (day 8+)
 setupTree(currentDay);             // the tree waits for its star; parcels not to peek at (day 9+)
 setupReceipt(currentDay);          // print your reading receipt (day 11+)
-setupPhone(currentDay);            // the telephone: not ringing yet (day 12+)
+setupPhone(currentDay);            // the telephone: not ringing yet (day 12+), the carol line (day 19+)
 setupNowShowing(currentDay);       // now showing: guess the book behind the film (day 12+)
 setupLightsOut(currentDay);        // lights out: a flashlight escape room (day 13+)
 setupCracker(currentDay);          // a Christmas cracker to pull (day 14+)

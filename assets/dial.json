@@ -1,0 +1,77 @@
+{
+ "size": [
+  920,
+  920
+ ],
+ "note": "all positions in % of the 920x920 dial images; angles in degrees, 0 = 3 o'clock, positive = clockwise (screen)",
+ "centre": [
+  51.25,
+  51.71
+ ],
+ "holeRadiusPct": 5.0,
+ "holeRingRadiusPct": 31.96,
+ "fingerStopAngle": 24.7,
+ "digits": [
+  {
+   "digit": "1",
+   "angle": -34.7,
+   "x": 77.53,
+   "y": 33.52
+  },
+  {
+   "digit": "2",
+   "angle": -62.8,
+   "x": 65.86,
+   "y": 23.29
+  },
+  {
+   "digit": "3",
+   "angle": -89.9,
+   "x": 51.3,
+   "y": 19.75
+  },
+  {
+   "digit": "4",
+   "angle": -116.9,
+   "x": 36.79,
+   "y": 23.21
+  },
+  {
+   "digit": "5",
+   "angle": -144.2,
+   "x": 25.33,
+   "y": 33.01
+  },
+  {
+   "digit": "6",
+   "angle": -171.8,
+   "x": 19.63,
+   "y": 47.15
+  },
+  {
+   "digit": "7",
+   "angle": 160.4,
+   "x": 21.15,
+   "y": 62.42
+  },
+  {
+   "digit": "8",
+   "angle": 132.8,
+   "x": 29.54,
+   "y": 75.15
+  },
+  {
+   "digit": "9",
+   "angle": 105.8,
+   "x": 42.55,
+   "y": 82.46
+  },
+  {
+   "digit": "0",
+   "angle": 78.7,
+   "x": 57.51,
+   "y": 83.05
+  }
+ ],
+ "unusedHoleAngle": 51.7
+}

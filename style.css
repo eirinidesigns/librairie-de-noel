@@ -150,6 +150,9 @@
   --tarot-ink-soft: #5a4630;
   --tarot-shine: #ffdf94;                /* the gold sweep as a card lands */
   --tarot-candle: #ffb057;               /* the candle, out of sight in the corner */
+  /* The carol line (day 19): the dark round the dial, the marker on the carol that is playing */
+  --line-dark: color-mix(in srgb, var(--dark-room) 80%, transparent);
+  --marker: color-mix(in srgb, var(--gold) 50%, transparent);
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -5576,4 +5579,158 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .tarot__front { transform: none; opacity: 0; transition: opacity 0.4s linear !important; }   /* a soft crossfade is fine here (the rule for all is none) */
   .tarot__card.is-open .tarot__front { opacity: 1; }
   .tarot__card:hover .tarot__lift { translate: none; }
+}
+
+
+/* ---------- The carol line (day 19+) ----------
+   The telephone's dial, close up, over the darkened room; the telephone itself stays lit
+   (a round hole in the dark, placed by script.js). Beside it, a typed slip with the numbers. */
+.carol {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  overflow: hidden auto;                 /* only a phone on its side needs to scroll */
+  overscroll-behavior: contain;
+  padding: calc(var(--edge-top) + 8px) calc(var(--edge) + 20px) calc(var(--edge-bottom) + 8px) max(22vw, var(--edge));
+  background: var(--line-dark);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  animation: fade-in 0.4s var(--ease) backwards;
+  --dial: min(540px, calc(100svh - 150px), calc(78vw - 460px));
+}
+.carol[hidden] { display: none; }
+.carol:focus { outline: none; }
+.carol.has-spot { background: radial-gradient(circle at var(--spot-x) var(--spot-y), transparent var(--spot-r), var(--line-dark) calc(var(--spot-r) * 2.6)); }
+.carol__set { position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(28px, 4vw, 56px); margin: auto; }
+.carol__dial {
+  position: relative;
+  flex: none;
+  width: var(--dial);
+  aspect-ratio: 1;
+  container-type: inline-size;
+  border-radius: 50%;
+  touch-action: none;                    /* the finger turns the wheel, never the page */
+  filter: drop-shadow(0 18px 26px var(--paper-shadow));
+}
+.carol__dial.is-over-hole { cursor: grab; }
+.carol.is-dialling, .carol.is-dialling .carol__dial { cursor: grabbing; }
+.carol__layer,
+.carol__print { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.carol__wheel { transform-origin: 51.25% 51.71%; will-change: transform; }   /* the axle, from dial.json */
+.carol__digit {
+  position: absolute;
+  translate: -50% -50%;
+  font-family: var(--font-sign);
+  font-size: 4.5cqw;
+  line-height: 1;
+  color: var(--ink);
+}
+.carol__hole {
+  position: absolute;
+  width: 13%;
+  height: 13%;
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: inherit;
+  pointer-events: auto;
+  touch-action: none;
+}
+.carol__hole:focus-visible { outline: 2px solid var(--cream); outline-offset: -1px; }
+.carol__name {
+  position: absolute;
+  left: 50.1%;
+  top: 50.1%;
+  width: 29%;
+  translate: -50% -50%;
+  font-family: var(--font-mono);
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.25;
+  color: var(--ink);
+  pointer-events: none;
+}
+.carol__name span { display: block; }
+.carol__name span:first-child { font-size: 3.7cqw; font-weight: 700; letter-spacing: 0.12em; margin-right: -0.12em; white-space: nowrap; }
+.carol__name span:last-child { margin-top: 0.7em; font-size: 2.9cqw; letter-spacing: 0.08em; }
+
+.carol__slip {
+  flex: none;
+  width: 344px;
+  padding: 22px 20px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  rotate: 1.2deg;
+  box-shadow: 0 10px 24px var(--paper-shadow);
+}
+.carol__title { padding-bottom: 12px; border-bottom: 1px dashed var(--ink-30); font: inherit; font-weight: 700; }
+.carol__list { list-style: none; padding: 0; margin: 12px 0 8px; }
+.carol__row { margin: 0 -8px; padding: 5px 8px; letter-spacing: -0.02em; white-space: nowrap; }
+.carol__row.is-playing { background: var(--marker); font-weight: 700; }
+/* the foot always keeps its room, so nothing jumps when the button comes */
+.carol__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-top: 1px dashed var(--ink-30); }
+.carol__status { flex: 1; font-size: 0.875rem; text-wrap: balance; }
+.carol__status[hidden], .carol__muted[hidden], .carol__hang[hidden] { display: none; }
+.carol__muted, .carol__hang { min-height: 44px; font-family: var(--font-mono); cursor: pointer; }
+.carol__muted { flex: 1; padding: 0; border: 0; background: none; color: var(--ink); font-size: 0.875rem; line-height: 1.3; text-align: left; text-decoration: underline 1px; text-underline-offset: 3px; }
+.carol__hang { flex: none; padding: 8px 14px; border: 1px solid var(--ink); border-radius: 2px; background: var(--ink); color: var(--paper); font-size: 0.875rem; transition: scale 0.12s var(--ease); }
+.carol__hang:active { scale: 0.97; }
+.carol__muted:focus-visible, .carol__hang:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; }
+
+.carol__close {
+  position: absolute;
+  z-index: 2;
+  top: var(--edge-top);
+  right: var(--edge);
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+.carol__close:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
+/* the speaker switch stays in reach above the dark, under the ✕; the rest of the top line steps aside */
+.is-on-phone .hud--top { z-index: 41; }
+.is-on-phone .hud--top .brand,
+.is-on-phone .hud--top .counter { visibility: hidden; }
+/* the little gold notes that rise from the telephone: lamplight, not lettering */
+.carol__air { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.carol__note { position: absolute; font-family: var(--font-serif); line-height: 1; color: var(--gold); text-shadow: 0 0 10px var(--lamp-core); opacity: 0; }
+
+@media (min-width: 900px) and (max-width: 1099px) {
+  .carol { padding-inline: var(--edge); --dial: min(calc(100svh - 150px), 42vw); }
+}
+/* Phones and tablets: the slip under the dial; it ends 64px above the bottom, clear of the Netlify badge */
+@media (max-width: 899px) {
+  .carol {
+    padding: calc(var(--edge-top) + 34px) 12px calc(72px + env(safe-area-inset-bottom));
+    --dial: min(560px, calc(100vw - 24px), max(270px, calc(100svh - 380px)));
+  }
+  .carol__set { flex-direction: column; gap: 16px; }
+}
+@media (max-width: 639px) {
+  .carol__set { width: 100%; }
+  .carol__slip { width: min(100%, 330px); padding: 14px 18px 6px; }
+  .carol__title { padding-bottom: 8px; }
+  .carol__list { margin: 6px 0 4px; }
+  .carol__row { padding-block: 2px; }
+  .carol__foot { min-height: 50px; }
+}
+/* a phone on its side: beside each other again */
+@media (max-width: 899px) and (max-height: 500px) and (orientation: landscape) {
+  .carol { padding-top: 12px; padding-right: 112px; --dial: max(270px, calc(100svh - 84px)); }
+  .carol__set { flex-direction: row; gap: 24px; }
+  .carol__slip { width: 330px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carol { animation: none; }
 }
