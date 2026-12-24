@@ -32,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=111">
-  <script src="script.js?v=116" defer></script>
+  <link rel="stylesheet" href="style.css?v=112">
+  <script src="script.js?v=117" defer></script>
 </head>
 <body>
 
@@ -129,6 +129,10 @@
       <path d="M18.3 14.6C18.5 16.4 19.1 17.3 20.9 17.6C19.1 18 18.5 18.9 18.2 20.7C17.9 18.9 17.3 18 15.6 17.7C17.4 17.3 18 16.4 18.3 14.6Z"/>
     </symbol>
     <!-- three cards in a fan, pen-drawn; a tiny star on the one in front -->
+    <symbol id="icon-album" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 6.4C9.8 4.9 6.4 4.5 2.9 5.1l.2 13.3c3.4-.6 6.6-.2 8.9 1.3 2.3-1.5 5.5-1.9 8.9-1.3l.2-13.3c-3.5-.6-6.9-.2-9.1 1.3Zm0 0v13.3"/>
+      <path d="M5.4 8.3 9.3 8.5l-.1 4.4-3.9-.2ZM14.8 9.1l3.6-.4M14.8 12l3.6-.4M14.8 14.9l2.4-.3"/>
+    </symbol>
     <symbol id="icon-cards" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M8.9 4.6C11 4.4 13.1 4.4 15.2 4.7C15.4 8.6 15.4 12.6 15.1 16.6C13 16.8 11 16.8 8.8 16.6C8.6 12.6 8.6 8.6 8.9 4.6Z"/>
       <path d="M8.5 7.9L7.3 5.4C5.4 6.1 3.5 7 1.6 8.1C3.1 11.6 4.8 15.1 6.7 18.6C8.1 18.1 9.4 17.5 10.6 16.9"/>
@@ -218,6 +222,10 @@
     <!-- From day 18: a small paper card, opens the three cards for 2027 (on phones: the top of the fan) -->
     <button class="cards-tab" id="cardsTab" type="button" aria-haspopup="dialog" aria-expanded="false" hidden>
       <span class="cards-tab__paper"><span>draw your cards <svg class="bow-icon" aria-hidden="true" focusable="false"><use href="#icon-cards"/></svg></span></span>
+    </button>
+    <!-- Day 21: a page of the album, opens the season's scrapbook (first of the tabs; on phones: the top of the fan) -->
+    <button class="season-tab" id="seasonTab" type="button" aria-haspopup="dialog" aria-expanded="false" hidden>
+      <span class="season-tab__paper"><span>your season ✦ <svg class="bow-icon" aria-hidden="true" focusable="false"><use href="#icon-album"/></svg></span></span>
     </button>
     </div>
   </footer>
@@ -377,6 +385,55 @@
       </div>
     </div>
     <p class="visually-hidden" id="telegramStoryStatus" role="status"></p>
+  </aside>
+
+  <!-- ============ YOUR SEASON AT THE BOOKSHOP (day 21) ============
+       The scrapbook page (drawn by script.js, 10z), the bookseller's last note, and its story picture. -->
+  <section class="season" id="season" role="dialog" aria-label="Your season at the bookshop" tabindex="-1" hidden>
+    <div class="season__inner">
+      <div class="season__album">
+        <button class="note__close season__close" id="seasonClose" type="button" aria-label="Close">✕</button>
+        <h2 class="season__title">Your season at the bookshop</h2>
+        <canvas class="season__page" id="seasonPage" width="1000" height="1000" role="img" aria-label="A scrapbook page"></canvas>
+        <p class="season__wait" aria-hidden="true">gluing in the last pages…</p>
+        <div class="season__actions">
+          <button class="telegram__btn telegram__btn--main" id="seasonStory" type="button">save for your story</button>
+          <button class="telegram__btn" id="seasonCopy" type="button">copy</button>
+        </div>
+      </div>
+      <div class="season__thanks" id="seasonThanks">
+        <p>Thank you for keeping me company these twenty-one nights. The lights will stay on — come back whenever you need a quiet place to read. Joyeux Noël.</p>
+        <p class="season__sign">— the bookseller</p>
+      </div>
+      <p class="season__made"><a href="https://www.instagram.com/eirinidesigns/" target="_blank" rel="noopener">made with love by @eirinidesigns · 21 nights in Paris</a></p>
+      <p class="visually-hidden" id="seasonStatus" role="status"></p>
+    </div>
+  </section>
+  <aside class="note receipt-card season-card is-printed" id="seasonCard" role="dialog" aria-label="Your season, as a story picture" tabindex="-1" hidden>
+    <button class="note__close" id="seasonCardClose" type="button" aria-label="Close">✕</button>
+    <div class="receipt-card__out">
+      <div class="receipt-preview">
+        <canvas class="receipt-preview__canvas" id="seasonCanvas" width="1080" height="1920" role="img" aria-label="Your season at the bookshop, as a story picture"></canvas>
+        <p class="receipt-preview__wait" id="seasonWait" aria-hidden="true">turning to your page…</p>
+        <button class="receipt-preview__zoom" id="seasonZoomOpen" type="button" aria-label="See it full size" hidden></button>
+      </div>
+      <div class="receipt-card__bg">
+        <span class="receipt-card__bg-label" id="seasonBgLabel">background</span>
+        <div class="receipt-card__swatches" role="group" aria-labelledby="seasonBgLabel">
+          <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
+          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="receipt-card__actions">
+        <button class="receipt-card__save" id="seasonSave" type="button">save for your story</button>
+        <button class="receipt-card__again" id="seasonBack" type="button">back</button>
+      </div>
+    </div>
+    <p class="visually-hidden" id="seasonStoryStatus" role="status"></p>
   </aside>
 
   <!-- ============ THE ORNAMENT WORKSHOP (day 10+) ============

@@ -163,6 +163,16 @@
   --moon-halo: rgb(247 239 217 / 0.5);
   --sleigh-ink: #0d0b1c;
   --room-dusk: rgb(8 4 12 / 0.15);
+  /* Your season (day 21): the album page and its age, the photo corners, the washi tapes, a dried sprig */
+  --album: #efe3c8;
+  --album-age: #a07c48;
+  --album-corner: #57303a;
+  --washi-1: #b5626a;
+  --washi-2: #6f8a72;
+  --washi-3: #c39a58;
+  --dried-leaf: #6d7350;
+  --dried-leaf-dark: #4c5239;
+  --book-page: #dcc6a2;                  /* the page she turns, in the lamplight */
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -1452,6 +1462,8 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .scene__inner.is-over-player,
 .scene__inner.is-over-globe,
 .scene__inner.is-over-globe .fog,
+.scene__inner.is-over-reader,
+.scene__inner.is-over-reader .fog,
 .scene__inner.is-over-gifts,
 .scene__inner.is-over-phone,
 .scene__inner.is-over-phone .fog { cursor: pointer; }
@@ -4257,7 +4269,8 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .tab-stack > .receipt-tab,
   .tab-stack > .present-tab,
   .tab-stack > .santa-tab,
-  .tab-stack > .cards-tab {
+  .tab-stack > .cards-tab,
+  .tab-stack > .season-tab {
     position: relative;
     left: auto;
     bottom: auto;
@@ -4272,7 +4285,8 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .calendar.is-fanned .tab-stack > .receipt-tab,
   .calendar.is-fanned .tab-stack > .present-tab,
   .calendar.is-fanned .tab-stack > .santa-tab,
-  .calendar.is-fanned .tab-stack > .cards-tab {
+  .calendar.is-fanned .tab-stack > .cards-tab,
+  .calendar.is-fanned .tab-stack > .season-tab {
     opacity: 1;
     translate: 0 0;
     transition-delay: calc(var(--i, 0) * 60ms);
@@ -4284,12 +4298,14 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .tab-stack > .receipt-tab,
   .tab-stack > .present-tab,
   .tab-stack > .santa-tab,
-  .tab-stack > .cards-tab { translate: none; }
+  .tab-stack > .cards-tab,
+  .tab-stack > .season-tab { translate: none; }
   .calendar.is-fanned .tab-stack > .note-tab,
   .calendar.is-fanned .tab-stack > .receipt-tab,
   .calendar.is-fanned .tab-stack > .present-tab,
   .calendar.is-fanned .tab-stack > .santa-tab,
-  .calendar.is-fanned .tab-stack > .cards-tab { transition-delay: 0s; }
+  .calendar.is-fanned .tab-stack > .cards-tab,
+  .calendar.is-fanned .tab-stack > .season-tab { transition-delay: 0s; }
 }
 
 /* ---------- Send a gift: "Decorate their tree" (optional step) ----------
@@ -6057,4 +6073,182 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .telegram__sign.is-on { transition: none; }
   .telegram, .telegram .telegram__paper, .call, .phone-hint, .sleigh__fore, .sleigh__hind { animation: none; }
   .sleigh__glow { display: block; position: absolute; inset: -60% -8%; background: radial-gradient(ellipse, var(--lamp-core), transparent 66%); opacity: 0.5; }
+}
+
+
+/* ---------- The reader (day 21) ----------
+   Her picture, the page that turns, and the book and hands over it, in one box that breathes. */
+.reader {
+  position: absolute;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  animation: reader-breathe 4.5s ease-in-out infinite;
+}
+.reader[hidden] { display: none; }
+.reader.is-new { animation: arrive 2.6s var(--ease) 0.6s backwards, reader-breathe 4.5s ease-in-out 3.2s infinite; }
+@keyframes reader-breathe { 50% { transform: scaleY(1.004); } }
+.reader__leaf { position: absolute; width: 0; height: 0; transform-origin: 0 0; }
+.reader__page,
+.reader__page-edge {
+  position: absolute;
+  background: var(--book-page);
+  transform-origin: 0 0;
+  transform-style: preserve-3d;
+}
+.reader__page { left: 0; top: 0; width: 50px; height: 70px; opacity: 0; box-shadow: 0 2px 5px var(--paper-shadow); }
+.reader__page-edge { left: 49.5px; top: 0; width: 50.5px; height: 70px; border-radius: 0 3px 3px 0; box-shadow: inset 9px 0 12px -10px var(--paper-shadow), 0 2px 5px var(--paper-shadow); }
+.reader-hint { animation-delay: 0s; animation-duration: 0.5s; }
+
+/* ---------- Your season at the bookshop (day 21) ---------- */
+.season-tab {
+  grid-area: season;
+  position: relative;
+  justify-self: start;
+  margin-top: 12px;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  rotate: -1deg;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 8px var(--paper-shadow));
+  transition: translate 0.25s var(--ease);
+}
+.season-tab[hidden] { display: none; }
+.season-tab:hover { translate: 0 -3px; }
+.season-tab:active { translate: 0 0; }
+.season-tab:focus-visible { outline: 1px solid var(--cream); outline-offset: 4px; }
+.season-tab__paper {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 15px;
+  background: var(--album);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.season-tab__paper::before {                  /* held by a bit of washi tape */
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 34px;
+  height: 11px;
+  translate: -50% 0;
+  rotate: -3deg;
+  background: var(--washi-1);
+  opacity: 0.85;
+}
+.season-tab .bow-icon { width: 1.35em; height: 1.35em; vertical-align: -0.32em; }
+@media (min-width: 640px) {
+  .calendar.has-season {
+    grid-template-areas:
+      "above above"
+      "pad   season"
+      "pad   tab"
+      "pad   receipt"
+      "pad   gift"
+      "pad   letter"
+      "pad   cards";
+  }
+}
+
+.season {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--edge-top) + 8px) var(--edge) calc(var(--edge-bottom) + 8px);
+  background: var(--line-dark);
+  animation: fade-in 0.4s var(--ease) backwards;
+  transition: background-color 1.6s var(--ease);
+}
+.season[hidden] { display: none; }
+.season:focus { outline: none; }
+.season.is-merry { background: color-mix(in srgb, var(--dark-room) 34%, transparent); }
+.season__inner { width: min(100%, 820px); margin: 0 auto; padding-bottom: 12px; }
+.season__album {
+  position: relative;
+  background: var(--album);
+  color: var(--ink);
+  box-shadow: 0 2px 4px var(--paper-shadow), 0 22px 50px var(--paper-shadow);
+  animation: telegram-in 0.6s var(--ease) backwards;
+}
+.season__close { z-index: 1; }
+.season__title {
+  padding: 26px 56px 8px;
+  font-family: var(--font-hand);
+  font-size: 1.5rem;
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: balance;
+}
+.season__page { display: block; width: 100%; height: auto; transition: opacity 0.6s var(--ease); }
+.is-waiting .season__page { opacity: 0; }
+.season__wait { position: absolute; inset: 40% 0 auto; font-family: var(--font-mono); text-align: center; }
+.season:not(.is-waiting) .season__wait { display: none; }
+.season__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; padding: 14px 16px 24px; }
+.season__actions .telegram__btn:disabled { opacity: 0.4; cursor: default; }
+.season__thanks {
+  position: relative;
+  width: min(100% - 24px, 560px);
+  margin: 46px auto 0;
+  padding: 38px 40px 30px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 1.125rem;
+  line-height: 1.9;
+  rotate: 0.8deg;
+  text-wrap: pretty;
+  box-shadow: 0 2px 4px var(--paper-shadow), 0 16px 36px var(--paper-shadow);
+}
+.season__thanks::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 104px;
+  height: 26px;
+  translate: -50% 0;
+  rotate: -3deg;
+  background: var(--tape);
+}
+.season__sign { margin-top: 14px; text-align: right; }
+.season__made { margin-top: 26px; text-align: center; font-style: italic; font-size: 1rem; }
+.season__made a {
+  display: inline-block;
+  padding: 11px 18px;
+  background: var(--paper);                   /* its own slip, readable over the room when the dark lifts */
+  color: var(--ink);
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  rotate: -0.6deg;
+  box-shadow: 0 1px 3px var(--paper-shadow), 0 8px 18px var(--paper-shadow);
+}
+.season__made a:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
+/* the thank-you: every light in the shop a little brighter for a moment */
+.scene.is-merry .light:not(.is-off) { scale: 1.14; filter: brightness(1.45) saturate(1.15); transition-duration: 1.6s; }
+.scene.is-merry:not(.lights-off) .glow-group { filter: brightness(1.4); transition-duration: 1.6s; }
+
+@media (max-width: 899px) {
+  /* the clear edges keep the album, when it scrolls, out of the speaker's row and off the badge */
+  .season { padding-block: 8px; border-block: solid transparent; border-width: calc(var(--edge-top) + 64px) 0 calc(64px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 639px) {
+  .season { padding-inline: 12px; }
+  .season__title { padding: 22px 46px 4px; font-size: 1.125rem; }
+  .season__thanks { padding: 32px 22px 22px; font-size: 0.9375rem; }
+  .season__made { font-size: 0.9375rem; }
+  .season-tab__paper { min-height: 40px; font-size: 1rem; }
+}
+@media (max-height: 500px) and (min-width: 640px) { .season { border-top-width: 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .reader, .reader.is-new, .season, .season__album { animation: none; }
+  .season, .season__page { transition: none; }
 }

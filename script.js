@@ -66,6 +66,9 @@ const LAYERS = {
   'armchair-midnight': { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
   'armchair-mustard':  { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
   'armchair-plum':     { x: 57.531, y: 58.136, w: 19.488, h: 33.102, v: 21, alt: '' },
+  // The reader (day 21), over any velvet, and her book and hands again on top: a page turns between them (10y)
+  reader:        { x: 59.491, y: 51.912, w: 16.440, h: 36.231, v: 1, alt: 'A young woman in glasses and a warm jumper, curled up in the armchair under a blanket, reading.' },
+  'reader-book': { x: 62.345, y: 63.804, w: 6.347, h: 7.510, v: 1, alt: '' },
   // The flashlight (day 13), lying on the book stack left of the armchair (see 10s)
   flashlight:   { x: 53.668, y: 74.374, w: 4.775, h: 4.103, v: 24, alt: 'A small flashlight lying on the books by the armchair.' },
   recordplayer: { x: 1.592,  y: 55.981, w: 19.682, h: 44.159, v: 21, alt: 'An old record player with its lid open, on a wooden cabinet.' },
@@ -148,7 +151,6 @@ const DAYS = [
     title: 'A Christmas cracker',
     text: 'Someone left a Christmas cracker on the parcels. In Britain you pull one with a friend at the table: a bang, a paper crown, a terrible joke, and a little fortune for the new year.' },
 
-  // Day 21 is an interaction we'll build later. For now: title and text only.
   // teaser: what the day before says about it ("Tomorrow: …"), when its title shouldn't give it away
   { day: 15, layer: null, interaction: 'send-gift',
     title: 'Send a gift',
@@ -168,9 +170,9 @@ const DAYS = [
   { day: 20, layer: null, interaction: 'santa-calls', teaser: 'Christmas Eve in the shop',
     title: 'Santa calls',
     text: 'Christmas Eve. If the telephone rings tonight, answer it: they say someone calls this shop every year, from very far north.' },
-  { day: 21, layer: null, interaction: 'reader', teaser: 'Christmas Day in the shop',
+  { day: 21, layer: 'reader', with: ['reader-book'], interaction: 'reader', teaser: 'Christmas Day in the shop',
     title: 'Someone is reading in the armchair',
-    text: 'Curled up by the lamp, turning the pages slowly. Merry Christmas from the Librairie de Noël.' },
+    text: 'Merry Christmas. Twenty-one nights, and the shop is full of your little traces. Someone is finally reading in the armchair. Take your time; the lights stay on.' },
 ];
 
 
@@ -181,7 +183,7 @@ function getCurrentDay() {
   const param = new URLSearchParams(window.location.search).get('day');
   const asked = parseInt(param, 10);
   if (!Number.isNaN(asked)) {
-    return { day: clamp(asked, 1, TOTAL_DAYS), isPreview: true };
+    return { day: clamp(asked, 1, TOTAL_DAYS), isPreview: true, after: asked > TOTAL_DAYS };
   }
 
   // 2) Otherwise count calendar days since 5 December, in the visitor's own time zone.
@@ -191,8 +193,8 @@ function getCurrentDay() {
   const start = Date.UTC(START.year, START.month - 1, START.day);
   const daysSinceStart = Math.floor((today - start) / 86400000);
 
-  // Before 5 Dec → day 1. After 25 Dec → day 21.
-  return { day: clamp(daysSinceStart + 1, 1, TOTAL_DAYS), isPreview: false };
+  // Before 5 Dec → day 1. After 25 Dec → day 21, and "after": the shop stays open as it was that day.
+  return { day: clamp(daysSinceStart + 1, 1, TOTAL_DAYS), isPreview: false, after: daysSinceStart + 1 > TOTAL_DAYS };
 }
 
 function clamp(value, min, max) {
@@ -225,7 +227,7 @@ function placeInScene(el, box) {
   if (box.h !== undefined) el.style.height = box.h + '%';
 }
 
-function buildLayers(currentDay) {
+function buildLayers(currentDay, after) {
   const container = document.getElementById('layers');
 
   // Which objects are in the room today? Every layer from day 1 up to today.
@@ -234,7 +236,7 @@ function buildLayers(currentDay) {
     .flatMap(entry => [entry.layer, ...(entry.with || []), ...(entry.also || [])])
     .filter(Boolean);
   const today = DAYS[currentDay - 1];
-  const arriving = [today.layer, ...(today.with || [])];
+  const arriving = after ? [] : [today.layer, ...(today.with || [])];
 
   // Walk LAYERS in stacking order, so the corner always sits in front of the fairy lights, etc.
   Object.entries(LAYERS).forEach(([name, layer]) => {
@@ -299,7 +301,7 @@ function fillSheet(sheet, day) {
     date.toLocaleDateString('en-GB', { month: 'long' });
 }
 
-function buildCalendar(currentDay) {
+function buildCalendar(currentDay, after) {
   const pad = document.getElementById('pad');
   const today = document.getElementById('sheetToday');
   const torn = document.getElementById('sheetTorn');
@@ -312,6 +314,7 @@ function buildCalendar(currentDay) {
 
   // Handwritten countdown next to the pad
   document.getElementById('countdown').textContent =
+    after ? 'merry Christmas ✦' :
     nights === 0 ? 'Merry Christmas' :
     nights === 1 ? '1 more night…' :
     `${nights} more nights…`;
@@ -343,7 +346,7 @@ function buildCalendar(currentDay) {
 
 const FOLDED_KEY = 'librairie-de-noel:folded';      // days whose note was folded away
 
-function setupNote(currentDay) {
+function setupNote(currentDay, after) {
   const entry = DAYS[currentDay - 1];
   const note = document.getElementById('note');
   const tab = document.getElementById('noteTab');
@@ -351,7 +354,7 @@ function setupNote(currentDay) {
 
   // Fill the note: handwritten date + title, then the printed text
   document.getElementById('noteDate').textContent = formatShortDate(dateOfDay(currentDay));
-  document.getElementById('noteTitle').textContent = withFullStop(entry.title);
+  document.getElementById('noteTitle').textContent = after ? 'the shop stays open ✦' : withFullStop(entry.title);
   document.getElementById('noteText').textContent = entry.text;
   const next = DAYS[currentDay];   // tomorrow's entry (undefined on the last day)
   // From day 2, a whispered hint about the bookmarks at the end of the note
@@ -731,6 +734,8 @@ function setupPanorama() {
    Far flakes: small, faint, slow. Near flakes: bigger, brighter, faster.
    Every flake also sways left-right on its own sine wave.            */
 
+let thickenSnow = () => {};                        // (seconds) a heavier fall for a while; day 21 asks for it
+
 function setupSnow(isNew) {
   const canvas = document.getElementById('snow');
   const ctx = canvas.getContext('2d');
@@ -801,12 +806,25 @@ function setupSnow(isNew) {
     for (const f of flakes) {
       f.y += f.speed * dt;
       f.x += wind * f.z * dt;
-      if (f.y - f.size > height) Object.assign(f, makeFlake(false));
+      if (f.y - f.size > height) {
+        if (f.extra && now > heavyUntil) f.gone = true;
+        else Object.assign(f, makeFlake(false));
+      }
       if (f.x > width + 10) f.x = -10;
     }
+    if (flakes.some(f => f.gone)) flakes = flakes.filter(f => !f.gone);
     draw(now / 1000);
     requestAnimationFrame(tick);                     // the browser pauses this in hidden tabs
   }
+
+  // Heavier: twice as many again, coming in from above; each one melts away at the sill once time is up
+  let heavyUntil = 0;
+  thickenSnow = seconds => {
+    if (reduceMotion) return;
+    heavyUntil = performance.now() + seconds * 1000;
+    const more = flakes.length * 2;
+    for (let i = 0; i < more; i++) flakes.push({ ...makeFlake(false), y: -Math.random() * height * 0.7, extra: true });
+  };
 
   new ResizeObserver(resize).observe(canvas);
   resize();
@@ -6167,6 +6185,7 @@ function setupSantaCall(phone) {
   async function deliver() {
     const mine = ++run;
     delivered = true;
+    keepFlag(CALLED_KEY);                                  // for the scrapbook (10z)
     parts = telegramParts();
     typed = 0;
     full.textContent = '';
@@ -13204,7 +13223,7 @@ function setupPresentSender(currentDay) {
   $('presentShare').addEventListener('click', async () => {
     if (!link) return;
     if (navigator.share) {
-      try { await navigator.share({ text: PRESENT_SHARE_TEXT, url: link }); status.textContent = 'Shared.'; return; }
+      try { await navigator.share({ text: PRESENT_SHARE_TEXT, url: link }); status.textContent = 'Shared.'; keepFlag(GIFT_SENT_KEY); return; }
       catch (err) { if (err.name === 'AbortError') return; }
     }
     copyLink();
@@ -13216,6 +13235,7 @@ function setupPresentSender(currentDay) {
     const done = () => {
       copyButton.textContent = 'copied ✓';
       status.textContent = 'Link copied.';
+      keepFlag(GIFT_SENT_KEY);                             // for the scrapbook (10z)
       clearTimeout(copied);
       copied = setTimeout(() => { copyButton.textContent = 'copy link'; }, 2000);
     };
@@ -13581,9 +13601,946 @@ async function setupPresentReceiver(currentDay) {
   });
 }
 
+/* ---------- 10y. The reader (day 21) ----------
+   Someone is reading in the armchair at last. Her picture and, over it, the same book and hands
+   again (reader-book.webp): the page that turns goes between the two, so it comes up from behind
+   the cover. Both sit in one box that breathes. Only the book takes clicks (its own pixels). */
+
+// In the book picture's own pixels (327 × 216): the top of the spine, down the spine, and the
+// right and left leaf from there. A page is these leaves turned round the spine in real 3D
+const READER_PAGE = { spine: [98, 59], down: [52, 70], right: [97, -20], left: [-57, -52], open: 25 };
+const READER_HINT_KEY = 'librairie-de-noel:reader-hint';
+
+function setupReader(currentDay, after) {
+  if (currentDay < 21) return;
+  const inner = document.querySelector('.scene__inner');
+  const reader = document.getElementById('layer-reader'), book = document.getElementById('layer-reader-book');
+  if (!reader || !book) return;
+  const R = LAYERS.reader, B = LAYERS['reader-book'];
+
+  // One box for all of it, where her picture was
+  const box = presentEl('div', 'reader');
+  placeInScene(box, R);
+  reader.before(box);
+  // Both pictures first, or for a moment there is a book in the air with no reader
+  const arriving = reader.classList.contains('is-new');
+  box.hidden = true;
+  Promise.all([reader, book].map(img => img.decode().catch(() => {}))).then(() => {
+    if (arriving) box.classList.add('is-new');
+    box.hidden = false;
+  });
+  [reader, book].forEach(img => img.classList.remove('is-new'));
+  const inside = b => ({ x: (b.x - R.x) / R.w * 100, y: (b.y - R.y) / R.h * 100, w: b.w / R.w * 100, h: b.h / R.h * 100 });
+  placeInScene(reader, inside(R));
+  placeInScene(book, inside(B));
+  const leaf = presentEl('div', 'reader__leaf');
+  leaf.setAttribute('aria-hidden', 'true');
+  placeInScene(leaf, { x: inside(B).x, y: inside(B).y });
+  const page = presentEl('div', 'reader__page');
+  page.append(presentEl('span', 'reader__page-edge'));       // the outer half, bent a little: the page's curve
+  leaf.append(page);
+  box.append(reader, leaf, book);
+  // the leaf is drawn in the book picture's pixels, then scaled with the room
+  new ResizeObserver(() => { leaf.style.scale = book.offsetWidth / 327; }).observe(book);
+
+  const P = READER_PAGE, W = 100, H = 70;
+  const cos = Math.cos(P.open * Math.PI / 180), sin = Math.sin(P.open * Math.PI / 180);
+  const flat = [0, 1].map(i => (P.right[i] - P.left[i]) / 2 / cos / W);       // across the open book
+  const up = [0, 1].map(i => (P.right[i] + P.left[i]) / 2 / sin / W);         // straight up from it
+  const base = `matrix3d(${flat[0]},${flat[1]},0,0, ${P.down[0] / H},${P.down[1] / H},0,0, ${up[0]},${up[1]},1,0, ${P.spine[0]},${P.spine[1]},0,1)`;
+  page.style.transform = `${base} rotateY(${-P.open}deg)`;
+
+  let last = -1000;
+  function turnPage() {
+    const now = performance.now();
+    if (now - last < 700) return;                            // one page at a time
+    last = now;
+    pageSound();
+    if (reduceMotion) {                                      // no turn: the page only flickers
+      page.style.transform = `${base} rotateY(${-P.open - 12}deg)`;
+      page.animate([{ opacity: 0 }, { opacity: 0.7 }, { opacity: 0 }], { duration: 260 });
+      return;
+    }
+    const turn = deg => `${base} rotateY(${-deg}deg)`;
+    page.animate([
+      { transform: turn(P.open), opacity: 0 },
+      { transform: turn(P.open + 12), opacity: 1, offset: 0.12 },
+      { transform: turn(168 - P.open), opacity: 1, offset: 0.9 },
+      { transform: turn(180 - P.open), opacity: 0 },
+    ], { duration: 500, easing: 'cubic-bezier(0.45, 0.05, 0.4, 1)' });
+    // the bend: it trails behind the hand, then falls flat
+    page.firstChild.animate([
+      { transform: 'rotateY(0deg)' }, { transform: 'rotateY(34deg)', offset: 0.4 }, { transform: 'rotateY(16deg)', offset: 0.75 }, { transform: 'rotateY(0deg)' },
+    ], { duration: 500, easing: 'ease-in-out' });
+  }
+
+  const button = presentEl('button', 'visually-hidden reader-page', 'Turn a page of her book');
+  button.type = 'button';
+  button.addEventListener('click', turnPage);
+  inner.append(button);
+
+  // The book's own pixels, before the steam on the window, the armchair and everything behind
+  let onBook = () => false, onReader = () => false;
+  book.decode().then(() => { onBook = pixelReader(book, 3, 0.3); }).catch(() => {});
+  reader.decode().then(() => { onReader = pixelReader(reader, 0, 0.3); }).catch(() => {});
+  const over = e => !e.target.closest('.note, button:not(.reads-spot)') && onBook(e.clientX, e.clientY);
+
+  // Once, on Christmas Day: a whisper over her
+  let whispered = after;
+  try { whispered = whispered || localStorage.getItem(READER_HINT_KEY) === '1'; } catch { /* private mode: once a visit */ }
+  function whisper() {
+    if (whispered) return;
+    whispered = true;
+    try { localStorage.setItem(READER_HINT_KEY, '1'); } catch { /* fine */ }
+    const hint = presentEl('p', 'star-hint reader-hint', 'shh… she’s at\nthe best part');
+    placeInScene(hint, { x: R.x + R.w * 0.62, y: R.y - 0.6 });
+    inner.append(hint);
+    keepHintOnScreen(hint);
+    setTimeout(() => hint.classList.add('is-gone'), 4200);
+    setTimeout(() => hint.remove(), 5000);
+  }
+  inner.addEventListener('pointerdown', e => { if (over(e)) e.stopPropagation(); }, true);
+  inner.addEventListener('pointermove', e => {
+    inner.classList.toggle('is-over-reader', over(e));
+    if (!whispered && !e.target.closest('.note, button:not(.reads-spot)') && onReader(e.clientX, e.clientY)) whisper();
+  });
+  inner.addEventListener('pointerleave', () => inner.classList.remove('is-over-reader'));
+  inner.addEventListener('click', e => { if (over(e)) { e.stopPropagation(); whisper(); turnPage(); } }, true);
+}
+
+
+/* ---------- 10z. Your season at the bookshop (day 21) ----------
+   A scrapbook page made of what this visitor did: a polaroid of their own shop, and one small
+   keepsake for each thing they kept (all of it read from their own localStorage). The page is
+   drawn on a canvas, by the same code in the card and in the story picture; only the places
+   change (seasonLayout). Under it, the bookseller's last note, and for its first reading the
+   shop lights up, the snow thickens and a music box plays. */
+
+const VISITS_KEY = 'librairie-de-noel:visits';               // the days they came, [1, 4, 5…]
+const CALLED_KEY = 'librairie-de-noel:santa-called';
+const GIFT_SENT_KEY = 'librairie-de-noel:gift-sent';
+const SEASON_BG_KEY = 'librairie-de-noel:season-bg';
+const SEASON_SEEN_KEY = 'librairie-de-noel:season-seen';      // it has opened by itself once
+const THANKED_KEY = 'librairie-de-noel:thanked';
+const SEASON_URL = 'librairiedenoel.netlify.app';
+const keepFlag = key => { try { localStorage.setItem(key, '1'); } catch { /* private mode */ } };
+const hasFlag = key => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const readSaved = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+
+/* --- The nights they came --- */
+// Before the visits were written down: the days that left something behind
+function daysWithTraces(currentDay) {
+  const days = new Set();
+  const dated = (d, m, y) => days.add(Math.round((Date.UTC(y, m - 1, d) - Date.UTC(START.year, START.month - 1, START.day)) / 86400000) + 1);
+  const folded = readSaved(FOLDED_KEY);
+  if (Array.isArray(folded)) folded.forEach(d => days.add(d));
+  [TORN_KEY, TODAY_SEEN_KEY].forEach(key => days.add(readSaved(key)));
+  Object.keys(getShowResults()).forEach(d => days.add(Number(d)));
+  const cracker = readSaved(CRACKER_KEY), cards = readSaved(TAROT_KEY), letter = getSantaLetter(), receipt = getReceipt();
+  if (cracker) days.add(cracker.day);
+  if (cards && typeof cards.when === 'string') days.add(Number(cards.when.split('/')[1]));
+  const posted = letter && letter.posted.match(/^(\d+)\.(\d+)\.(\d+)$/);
+  if (posted) dated(+posted[1], +posted[2], +posted[3]);
+  // these have no date: the day they first appeared
+  if (receipt) days.add(11);
+  if (getOrnaments().length) days.add(10);
+  if (escapeBest()) days.add(13);
+  if (getSpinePoem().length) days.add(16);
+  return [...days].filter(d => Number.isInteger(d) && d >= 1 && d <= currentDay);
+}
+function savedVisits() {
+  const list = readSaved(VISITS_KEY);
+  return Array.isArray(list) ? list.filter(d => Number.isInteger(d) && d >= 1 && d <= TOTAL_DAYS) : null;
+}
+// Called before anything else of today is saved. A ?day= preview isn't a visit
+function recordVisit(currentDay, isPreview, after) {
+  if (isPreview) return;
+  const days = new Set(savedVisits() || daysWithTraces(currentDay));
+  if (!after) days.add(currentDay);
+  try { localStorage.setItem(VISITS_KEY, JSON.stringify([...days].sort((a, b) => a - b))); } catch { /* private mode */ }
+}
+function nightsVisited(currentDay) {
+  return new Set([...(savedVisits() || daysWithTraces(currentDay)), currentDay]).size;
+}
+function escapeBest() {
+  const times = Object.values(escapeStore().best || {}).filter(t => Number.isFinite(t) && t > 0);
+  return times.length ? Math.min(...times) : 0;
+}
+
+/* --- The polaroid: the room as it is now --- */
+// 5:4 at the room's full height: the widest cut that holds the tree and the armchair, both whole
+const SEASON_VIEW = { x: 13.6, w: 100 * SCENE.height * 1.25 / SCENE.width };
+async function seasonPhoto(W, token) {
+  const H = W * 0.8, k = H / SCENE.height, left = SEASON_VIEW.x / 100 * SCENE.width * k;
+  const c = sizedCanvas(W, H), o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  const X = x => x / 100 * SCENE.width * k - left, Y = y => y / 100 * SCENE.height * k, S = w => w / 100 * SCENE.width * k;
+  const put = (img, b) => { if (img && img.naturalWidth) o.drawImage(img, X(b.x), Y(b.y), S(b.w), b.h === undefined ? S(b.w) * img.naturalHeight / img.naturalWidth : Y(b.h)); };
+  const ready = img => (img ? img.decode().catch(() => {}).then(() => img) : null);
+  const glow = (x, y, size, power) => {
+    const g = o.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), S(size) / 2);
+    [[0, '--lamp-core'], [0.3, '--lamp-mid'], [0.55, '--lamp-edge']].forEach(([at, name]) => g.addColorStop(at, token(name)));
+    g.addColorStop(0.7, 'rgb(255 150 70 / 0)');
+    o.save();
+    o.globalCompositeOperation = 'screen';
+    o.globalAlpha = power;
+    o.fillStyle = g;
+    o.fillRect(X(x) - S(size) / 2, Y(y) - S(size) / 2, S(size), S(size));
+    o.restore();
+  };
+
+  put(await ready(document.querySelector('.scene__base')), { x: 0, y: 0, w: 100, h: 100 });
+  // a little snow behind the glass
+  const mask = await tarotImage('assets/window-mask.png?v=17');
+  if (mask) {
+    const w = S(WINDOW_GLASS.w), h = Y(WINDOW_GLASS.h), sky = sizedCanvas(w, h), s = sky.getContext('2d'), random = seededRandom(2512);
+    s.fillStyle = token('--cream');
+    for (let i = 0; i < 150; i++) {
+      s.globalAlpha = 0.25 + random() * 0.6;
+      s.beginPath();
+      s.arc(random() * w, random() * h, (0.5 + random() * 1.5) * W / 1000, 0, Math.PI * 2);
+      s.fill();
+    }
+    s.globalAlpha = 1;
+    s.globalCompositeOperation = 'destination-in';
+    s.drawImage(mask, 0, 0, w, h);
+    o.drawImage(sky, X(WINDOW_GLASS.x), Y(WINDOW_GLASS.y));
+  }
+  // then every layer, from the back to the front, as it is now (the lights are always on)
+  const star = await ready(document.querySelector('.tree-star'));
+  for (const [name, b] of Object.entries(LAYERS)) {
+    const img = document.getElementById(`layer-${name}`);
+    if (!img) continue;
+    const css = getComputedStyle(img), asItIs = /^armchair-|^candle-off/.test(name);
+    if (asItIs ? !img.classList.contains('is-shown') && +css.opacity < 0.5 : css.display === 'none') continue;
+    await ready(img);
+    put(img, b);
+    if (name === 'gifts') {                                  // the star and the ornaments, over the tree
+      put(star, { x: STAR.x, y: STAR.y, w: STAR.w });
+      for (const orn of getOrnaments()) {
+        const pic = await ornamentImage(orn, token), [x, y] = ORNAMENT_HOOKS[orn.hook];
+        put(pic, { x: x - ORNAMENT_W / 2, y, w: ORNAMENT_W });
+      }
+    }
+  }
+  GLOWS.forEach(g => glow(g.x, g.y, g.size, 0.9));
+  glow(LAYERS.corner.glow.x, LAYERS.corner.glow.y, LAYERS.corner.glow.size, 0.9);
+
+  // the room's own grading (style.css, .scene), a warm film and its grain
+  const film = sizedCanvas(W, H), f = film.getContext('2d');
+  if ('filter' in f) f.filter = 'brightness(1.16) contrast(1.05) saturate(1.16)';
+  f.drawImage(c, 0, 0);
+  if ('filter' in f) f.filter = 'none';
+  f.globalCompositeOperation = 'soft-light';
+  f.fillStyle = rgbaFromHex(token('--beam-warm'), 0.22);
+  f.fillRect(0, 0, W, H);
+  f.globalCompositeOperation = 'source-over';
+  const random = seededRandom(2112);
+  for (let i = 0; i < 26000; i++) {
+    f.fillStyle = random() < 0.5 ? 'rgba(255,236,206,0.06)' : 'rgba(20,8,4,0.09)';
+    f.fillRect(random() * W, random() * H, 1.5, 1.5);
+  }
+  return film;
+}
+// An ornament as a picture: its colours are CSS variables, which an <img> can't see
+function ornamentImage(orn, token) {
+  return svgImage(flatSVG(`orn-${orn.shape}-${orn.colour}-${orn.pattern}`, () =>
+    ornamentSVG(orn).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="444" ')
+      .replace(/var\((--[\w-]+)\)/g, (all, name) => (name === '--h-wall' ? all : token(name)))));
+}
+
+/* --- The keepsakes: each one a small drawing in its own units, w × h --- */
+function seasonKeepsakes(token) {
+  const ink = token('--ink'), red = token('--stamp-red'), list = [];
+  const add = (name, says, w, h, draw, more = {}) => list.push({ name, says, w, h, draw, ...more });
+  const mono = (size, bold = true) => `${bold ? 'bold ' : ''}${size}px "Courier Prime"`;
+  const say = (o, text, x, y, font, { color = ink, max = 0, align = 'center', family = '', size = 0, weight = '' } = {}) => {
+    if (max) fitFont(o, text, max, size, family, weight); else o.font = font;
+    o.fillStyle = color;
+    o.textAlign = align;
+    o.textBaseline = 'alphabetic';
+    o.fillText(text, x, y);
+  };
+  const paper = (o, w, h, color, r = 2) => { o.fillStyle = color; o.beginPath(); o.roundRect(0, 0, w, h, r); o.fill(); };
+
+  const receipt = getReceipt();
+  if (receipt) {
+    add('receipt', `the reading receipt, ${receipt.books} ${receipt.books === 1 ? 'book' : 'books'}`, 216, 236, (o, w, h) => {
+      o.fillStyle = token('--receipt-paper');
+      o.beginPath();
+      o.moveTo(0, 7);
+      for (let i = 0; i <= 18; i++) o.lineTo(i * w / 18, i % 2 ? 0 : 7);
+      for (let i = 18; i >= 0; i--) o.lineTo(i * w / 18, i % 2 ? h : h - 7);
+      o.fill();
+      const dark = token('--receipt-ink');
+      say(o, 'READING RECEIPT', w / 2, 46, mono(20), { color: dark });
+      say(o, '- - - - - - - - -', w / 2, 68, mono(18, false), { color: dark });
+      say(o, 'TOTAL', w / 2, 98, mono(22), { color: dark });
+      say(o, String(receipt.books), w / 2, 156, '', { color: dark, max: 180, size: 62, family: 'Gloock' });
+      say(o, receipt.books === 1 ? 'book' : 'books', w / 2, 182, mono(22), { color: dark });
+      o.fillStyle = dark;
+      receiptBars(receipt).forEach(([x, bw]) => o.fillRect(30 + x * 1.56, 196, bw * 1.56, 22));
+    });
+  }
+
+  const shows = Object.values(getShowResults()).filter(r => r && Array.isArray(r.hearts) && r.hearts.length === 5 && r.hearts.every(h => Number.isInteger(h) && h >= 0 && h <= 3));
+  if (shows.length) {
+    const score = Math.max(...shows.map(r => showScore(r.hearts)));
+    add('ticket', `a cinema ticket, best score ${score} out of 15`, 300, 168, (o, w, h) => {
+      const card = token('--ticket-ink');
+      ticketPath(o, w, h, 8, 52, 9);
+      o.fillStyle = token('--ticket-paper');
+      o.fill();
+      o.strokeStyle = card;
+      o.lineWidth = 1.5;
+      o.strokeRect(62, 10, w - 72, h - 20);
+      o.setLineDash([3, 5]);
+      o.beginPath(); o.moveTo(52, 14); o.lineTo(52, h - 14); o.stroke();
+      o.setLineDash([]);
+      o.save();
+      o.translate(35, h / 2);
+      o.rotate(-Math.PI / 2);
+      say(o, 'ADMIT ONE', 0, 0, mono(19), { color: card });
+      o.restore();
+      say(o, 'NOW SHOWING', 176, 48, '27px Gloock', { color: card });
+      say(o, `${score}/15`, 176, 108, '56px Gloock', { color: card });
+      const heart = new Path2D(HEART_PATH), full = Math.round(score / 3);
+      for (let i = 0; i < 5; i++) {
+        o.save();
+        o.translate(102 + i * 30, 122);
+        o.fillStyle = o.strokeStyle = card;
+        o.lineWidth = 1.6;
+        if (i < full) o.fill(heart); else o.stroke(heart);
+        o.restore();
+      }
+    });
+  }
+
+  const best = escapeBest();
+  if (best) {
+    add('escape', `lights out, best escape ${mmss(best)}`, 204, 238, (o, w, h, art) => {
+      paper(o, w, h, token('--polaroid'));
+      if (art) o.drawImage(art, 12, 12, 180, 146);
+      say(o, 'LIGHTS OUT', w / 2, 184, mono(20));
+      o.save();
+      o.translate(w / 2, 210);
+      o.rotate(-0.05);
+      say(o, `ESCAPED ${mmss(best)}`, 0, 8, mono(21), { color: red });
+      o.restore();
+    }, { art: async () => {
+      const torch = document.getElementById('layer-flashlight'), full = escapePhoto(document.querySelector('.scene__base'), torch, token);
+      const cut = sizedCanvas(540, 438);
+      cut.getContext('2d').drawImage(full, 0, POL_PHOTO * 0.17, POL_PHOTO, POL_PHOTO * 146 / 180, 0, 0, 540, 438);
+      return cut;
+    } });
+  }
+
+  const cracker = readSaved(CRACKER_KEY), fortune = cracker && CRACKER_FORTUNES[cracker.fortune];
+  if (fortune) {
+    add('fortune', `a cracker fortune: ${fortune}`, 312, 152, (o, w, h) => {
+      paper(o, w, h, token('--cracker-inside'));
+      const crown = CROWN_COLOURS.includes(cracker.crown) ? cracker.crown : 'bordeaux';
+      o.save();
+      o.translate(16, 13);                                   // in the corner, clear of the tape
+      o.scale(0.26, 0.26);
+      o.fillStyle = token(`--crown-${crown}`);
+      o.beginPath();
+      crownPoints().forEach(([x, y]) => o.lineTo(x, y));
+      o.fill();
+      o.restore();
+      let size = 25, lines;
+      do { size--; o.font = `italic ${size}px "Instrument Serif"`; lines = wrapText(o, fortune, w - 34); } while (lines.length > 4 || lines.length * size * 1.1 > h - 50);
+      const top = 44 + (h - 54 - lines.length * size * 1.1) / 2 + size * 0.85;
+      lines.forEach((l, i) => say(o, l, w / 2, top + i * size * 1.1, o.font));
+    });
+  }
+
+  if (hasFlag(CALLED_KEY)) {
+    add('telegram', 'a telegram: Santa called', 290, 172, (o, w, h) => {
+      paper(o, w, h, token('--telegram'));
+      say(o, 'TÉLÉGRAMME', w / 2, 40, mono(25));
+      o.fillStyle = ink;
+      o.fillRect(20, 52, w - 40, 2);
+      o.fillRect(20, 57, w - 40, 1);
+      o.save();
+      o.translate(w / 2, 96);
+      o.rotate(-0.02);
+      o.shadowColor = token('--strip-shadow');
+      o.shadowBlur = 4;
+      o.fillStyle = token('--telegram-strip');
+      o.fillRect(-122, -21, 244, 40);
+      o.shadowColor = 'transparent';
+      say(o, 'SANTA CALLED', -14, 7, mono(25));
+      o.strokeStyle = red;
+      o.lineWidth = 3.4;
+      o.lineCap = o.lineJoin = 'round';
+      o.beginPath(); o.moveTo(90, -1); o.lineTo(97, 8); o.lineTo(111, -13); o.stroke();
+      o.restore();
+      say(o, '— Santa', w - 24, 152, 'italic 34px "Instrument Serif"', { align: 'right' });
+    });
+  }
+
+  const letter = getSantaLetter();
+  if (letter) {
+    add('letter', `your letter to Santa${letter.from ? `, from ${letter.from}` : ''}`, 296, 176, (o, w, h, art) => {
+      if (art) o.drawImage(art, 0, 0, w, h); else paper(o, w, h, token('--envelope'));
+      if (letter.from) say(o, `from ${letter.from}`, 18, h - 16, '', { max: 250, size: 24, family: '"Homemade Apple"', align: 'left' });
+    }, { art: async () => {                                  // the real envelope's stamp and postmark, a larger address
+      const t = santaTokens(), c = sizedCanvas(888, 528), o = c.getContext('2d');
+      o.scale(3, 3);
+      o.fillStyle = t.envelope;
+      o.fillRect(0, 0, 296, 176);
+      const stamp = await svgImage(flatSVG(`stamp-${letter.stamp}`, () => stampSVG(letter.stamp, t, [216, 256])));
+      if (stamp) o.drawImage(stamp, 226, 12, 56, 66);
+      o.save();
+      o.globalAlpha = 0.6;
+      o.globalCompositeOperation = 'multiply';
+      o.drawImage(postmarkCanvas(letter.date, t.postmark), 128, 14, 165, 66);
+      o.restore();
+      o.fillStyle = t.ink;
+      o.font = '25px "Homemade Apple"';
+      o.fillText('Père Noël,', 24, letter.from ? 62 : 82);
+      o.fillText('Pôle Nord', 44, letter.from ? 104 : 126);
+      return c;
+    } });
+  }
+
+  if (hasFlag(GIFT_SENT_KEY)) {
+    add('gift', 'you sent a gift', 292, 132, (o, w, h) => {
+      o.fillStyle = token('--kraft-paper');
+      o.beginPath();
+      o.moveTo(34, 0); o.lineTo(w - 6, 0); o.quadraticCurveTo(w, 0, w, 6); o.lineTo(w, h - 6); o.quadraticCurveTo(w, h, w - 6, h);
+      o.lineTo(34, h); o.lineTo(0, h - 38); o.lineTo(0, 38); o.closePath();
+      o.fill();
+      o.fillStyle = token('--album');
+      o.beginPath(); o.arc(24, h / 2, 8, 0, Math.PI * 2); o.fill();
+      o.strokeStyle = ink;
+      o.lineWidth = 1.6;
+      o.stroke();
+      say(o, 'you sent', 156, 56, '27px "Homemade Apple"');
+      say(o, 'a gift', 140, 102, '27px "Homemade Apple"');
+      o.save();
+      o.translate(198, 78);
+      o.scale(1.1, 1.1);
+      o.strokeStyle = red;
+      o.lineWidth = 2;
+      o.stroke(new Path2D(HEART_PATH));
+      o.restore();
+    });
+  }
+
+  const hung = getOrnaments();
+  if (hung.length) {
+    add('ornaments', `${hung.length} ${hung.length === 1 ? 'ornament' : 'ornaments'} on the tree`, 236, 226, (o, w, h, art) => {
+      paper(o, w, h, token('--letter-cream'));
+      o.strokeStyle = token('--holly');
+      o.lineWidth = 3;
+      o.lineCap = 'round';
+      const random = seededRandom(1010);
+      o.beginPath(); o.moveTo(18, 32); o.quadraticCurveTo(w / 2, 14, w - 18, 34); o.stroke();
+      o.lineWidth = 2;
+      for (let i = 0; i < 46; i++) {                         // a sprig of the tree
+        const t = i / 45, x = 18 + t * (w - 36), y = 32 - Math.sin(Math.PI * t) * 9, side = i % 2 ? 1 : -1;
+        o.beginPath(); o.moveTo(x, y); o.lineTo(x + 9, y + side * (9 + random() * 6)); o.stroke();
+      }
+      const n = art.length;
+      art.forEach((img, i) => { if (img) o.drawImage(img, w / 2 + (i - (n - 1) / 2) * 68 - 31, 26 + (i % 2) * 6, 62, 62 * 74 / 40); });
+      say(o, String(hung.length), w / 2, 178, '40px Gloock');
+      say(o, `${hung.length === 1 ? 'ornament' : 'ornaments'} on the tree`, w / 2, 206, 'italic 23px "Instrument Serif"');
+    }, { art: () => {
+      const kinds = [...new Map(hung.map(x => [`${x.shape}${x.colour}${x.pattern}`, x])).values()];
+      return Promise.all(kinds.slice(0, 3).map(x => ornamentImage(x, token)));
+    } });
+  }
+
+  const cards = readSaved(TAROT_KEY);
+  if (cards && Array.isArray(cards.cards) && cards.cards.length === 3 && Array.isArray(cards.open) && cards.open.every(Boolean)
+    && cards.cards.every(i => Number.isInteger(i) && i >= 0 && i < 12)) {
+    const titles = cards.cards.map((i, deck) => TAROT_DECKS[deck].cards[i][0]);
+    add('cards', `three cards for 2027: ${titles.join(', ')}`, 420, 216, (o) => {
+      titles.forEach((title, i) => {
+        o.save();
+        o.translate(72 + i * 138, 110 + (i === 1 ? -5 : 3));
+        o.rotate((i - 1) * 0.045);
+        o.shadowColor = token('--strip-shadow');
+        o.shadowBlur = 8;
+        o.fillStyle = token('--paper');
+        o.beginPath(); o.roundRect(-64, -96, 128, 192, 7); o.fill();
+        o.shadowColor = 'transparent';
+        o.strokeStyle = token('--tarot-gold');
+        o.lineWidth = 2; o.strokeRect(-56, -88, 112, 176);
+        o.lineWidth = 1; o.strokeRect(-52, -84, 104, 168);
+        say(o, TAROT_NUMERALS[cards.cards[i]], 0, -56, '19px Gloock', { color: token('--tarot-numeral') });
+        let size = 27, lines;
+        do { size--; o.font = `${size}px Gloock`; lines = wrapText(o, title, 96); } while (size > 15 && (lines.length > 5 || lines.some(l => o.measureText(l).width > 96)));
+        const top = 8 - (lines.length - 1) * size * 0.56 + size * 0.3;
+        lines.forEach((l, n) => say(o, l, 0, top + n * size * 1.12, o.font, { color: token('--tarot-ink') }));
+        o.restore();
+      });
+    }, { wide: true });
+  }
+
+  const poem = getSpinePoem();
+  if (poem.length >= SPINE_MIN) {
+    const books = poem.map(i => SPINES[i]), row = 39;
+    add('poem', `a poem in book spines: ${spineLines(poem).join(' / ')}`, 420, books.length * row + 8, (o, w) => {
+      books.forEach((b, i) => {
+        const bw = 330 + (b.length - SPINE_SHORTEST) / Math.max(1, SPINE_LONGEST - SPINE_SHORTEST) * 70;
+        o.save();
+        o.translate(w / 2 + b.dx, 4 + row * (i + 0.5));
+        o.rotate(b.tilt * 0.5 * Math.PI / 180);
+        o.fillStyle = token(`--spine-${b.colour}`);
+        o.beginPath(); o.roundRect(-bw / 2, -row / 2, bw, row, 3); o.fill();
+        o.fillStyle = 'rgb(255 240 215 / 0.16)';
+        o.fillRect(-bw / 2 + 2, -row / 2 + 1, bw - 4, 1.6);
+        o.fillStyle = 'rgb(0 0 0 / 0.24)';
+        o.fillRect(-bw / 2 + 2, row / 2 - 3, bw - 4, 3);
+        const color = token(b.light ? '--ink' : '--cream');
+        o.fillStyle = color;
+        [-bw / 2 + 12, bw / 2 - 14].forEach(x => o.fillRect(x, -row / 2 + 4, 2, row - 9));
+        say(o, b.title, 0, 7, '', { max: bw - 50, size: b.font === 'serif' ? 28 : 21, family: SPINE_FONT_CANVAS[b.font], weight: b.font === 'serif' ? 'italic ' : '', color });
+        o.restore();
+      });
+    }, { wide: true });
+  }
+  return list;
+}
+
+/* --- The page: where everything goes --- */
+const SEASON_ORDER = ['receipt', 'ornaments', 'letter', 'ticket', 'telegram', 'escape', 'fortune', 'gift'];
+const SEASON_TILTS = [-3.2, 2.4, 2.8, -2, 3.4, -2.8, 1.8, -3, 2.2, -1.6, 2.6, -2.2];
+// narrow: a tall page of two columns, for a phone. Otherwise a page 1000 wide: the polaroid with
+// two keepsakes beside it, then rows of three; the cards and the poem want more room than the rest
+function seasonLayout(pieces, narrow) {
+  const W = narrow ? 560 : 1000, edge = narrow ? 18 : 34, gap = narrow ? 26 : 34;
+  const small = pieces.filter(p => !p.wide).sort((a, b) => SEASON_ORDER.indexOf(a.name) - SEASON_ORDER.indexOf(b.name));
+  const wide = pieces.filter(p => p.wide);
+  const items = [];
+  const place = (piece, cx, cy, s) => { const i = items.length; items.push({ piece, cx, cy, s, tilt: SEASON_TILTS[i % 12], tape: i % 3 }); };
+  const beside = narrow ? [] : small.splice(0, 2);
+  const pw = narrow ? 510 : beside.length ? 580 : 760;
+  const ph = pw * (0.92 * 0.8 + 0.04 + 0.135);
+  const polaroid = { w: pw, h: ph, cx: beside.length ? 40 + pw / 2 : W / 2, cy: 46 + ph / 2, tilt: beside.length ? -1.8 : -1.2 };
+  if (beside.length) {
+    const room = W - (60 + pw) - edge, cx = 60 + pw + room / 2 + 4;
+    beside.forEach((p, i) => place(p, cx + (i ? 6 : -6), polaroid.cy + (beside.length === 1 ? 0 : (i ? 1 : -1) * 142), Math.min(room / p.w, (beside.length === 1 ? 330 : 256) / p.h, 1.4)));
+  }
+  let y = 46 + ph + gap + 14;
+  // the rows
+  const rows = [], per = narrow ? 2 : 3;
+  while (small.length >= per) rows.push(small.splice(0, per));
+  if (narrow) { if (small.length) rows.push(small); wide.forEach(p => rows.push([p])); }
+  else if (small.length === 2 && wide.length === 2) rows.push([small[0], wide[0]], [wide[1], small[1]]);
+  else if (small.length || wide.length) rows.push([...small, ...wide]);
+  const weigh = p => (p.wide ? 1.5 : 1);
+  rows.forEach((row, r) => {
+    const total = Math.max(row.reduce((sum, p) => sum + weigh(p), 0), narrow ? 1.4 : 2.4), room = W - 2 * edge;
+    const cells = row.map(p => { const w = room * weigh(p) / total; return { p, w, s: Math.min((w - 24) / p.w, (narrow ? 250 : 270) / p.h * (p.wide ? 1.15 : 1), 1.35) }; });
+    const h = Math.max(...cells.map(c => c.p.h * c.s));
+    let x = W / 2 - cells.reduce((sum, c) => sum + c.w, 0) / 2;
+    cells.forEach((c, i) => { place(c.p, x + c.w / 2, y + h / 2 + ((i + r) % 2 ? 7 : -5), c.s); x += c.w; });
+    y += h + gap;
+  });
+  return { W, H: Math.round(y + (narrow ? 88 : 66)), items, polaroid, foot: y };
+}
+
+// Everything the page needs, made once per opening
+async function gatherSeason(currentDay) {
+  await tarotFontsReady();
+  await document.fonts.load('27px "Homemade Apple"').catch(() => {});
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const pieces = seasonKeepsakes(token), K = 2.4;
+  await Promise.all(pieces.map(async p => {
+    const art = p.art ? await Promise.resolve(p.art()).catch(() => null) : null;
+    p.canvas = sizedCanvas(Math.ceil((p.w + 16) * K), Math.ceil((p.h + 16) * K));
+    const o = p.canvas.getContext('2d');
+    o.scale(K, K);
+    o.translate(8, 8);
+    p.draw(o, p.w, p.h, art);
+  }));
+  const nights = nightsVisited(currentDay), n = pieces.length;
+  const holly = await svgImage(flatSVG('season-holly', () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-34 -34 68 68" width="408" height="408">${santaArt('holly', { ...santaTokens(), holly: token('--dried-leaf'), hollyDark: token('--dried-leaf-dark'), berry: token('--stamp-red') })}</svg>`));
+  return { token, pieces, nights, holly, photo: await seasonPhoto(1300, token),
+    stats: `${nights} ${nights === 1 ? 'night' : 'nights'} visited · ${n} ${n === 1 ? 'keepsake' : 'keepsakes'} collected` };
+}
+
+// The page itself, R canvas pixels to a unit
+function paintSeason(season, narrow, R) {
+  const { token, pieces, photo, holly } = season, at = seasonLayout(pieces, narrow), { W, H } = at;
+  const c = sizedCanvas(Math.round(W * R), Math.round(H * R)), o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.scale(R, R);
+  // aged paper: its grain, a few old spots, darker edges, the album's punched margin line
+  o.fillStyle = token('--album');
+  o.fillRect(0, 0, W, H);
+  o.fillStyle = o.createPattern(makeGrain('#ffffff'), 'repeat');
+  o.fillRect(0, 0, W, H);
+  const random = seededRandom(1925);
+  o.fillStyle = token('--album-age');
+  for (let i = 0; i < 46; i++) {
+    o.globalAlpha = 0.05 + random() * 0.13;
+    o.beginPath(); o.arc(random() * W, random() * H, 1 + random() * 4, 0, Math.PI * 2); o.fill();
+  }
+  o.strokeStyle = token('--album-age');
+  [60, 34, 14].forEach(w => { o.globalAlpha = 0.07; o.lineWidth = w; o.strokeRect(0, 0, W, H); });
+  o.globalAlpha = 0.3;
+  o.lineWidth = 1;
+  o.strokeRect(11, 11, W - 22, H - 22);
+  o.globalAlpha = 1;
+
+  const lay = (cx, cy, tilt, draw) => { o.save(); o.translate(cx, cy); o.rotate(tilt * Math.PI / 180); draw(); o.restore(); };
+  const shadow = (blur, dy) => { o.shadowColor = token('--paper-shadow'); o.shadowBlur = blur * R; o.shadowOffsetY = dy * R; };
+  // a sprig pressed in a corner, half under the polaroid
+  if (holly) lay(narrow ? W - 46 : 64, narrow ? 46 : at.polaroid.cy + at.polaroid.h / 2 + 24, narrow ? 24 : -152, () => { o.globalAlpha = 0.9; shadow(3, 1); o.drawImage(holly, -58, -58, 116, 116); });
+
+  // the polaroid, held by four photo corners
+  const p = at.polaroid, m = p.w * 0.04;
+  lay(p.cx, p.cy, p.tilt, () => {
+    const x = -p.w / 2, y = -p.h / 2;
+    shadow(16, 6);
+    o.fillStyle = token('--polaroid');
+    o.fillRect(x, y, p.w, p.h);
+    o.shadowColor = 'transparent';
+    o.drawImage(photo, x + m, y + m, p.w - 2 * m, (p.w - 2 * m) * 0.8);
+    o.fillStyle = token('--ink');
+    o.textAlign = 'center';
+    o.textBaseline = 'alphabetic';
+    fitFont(o, 'my bookshop, Christmas 2026', p.w * 0.84, Math.round(p.w * 0.053), '"Homemade Apple"');
+    o.fillText('my bookshop, Christmas 2026', 0, y + p.h - p.w * 0.048);
+    o.fillStyle = token('--album-corner');
+    const s = p.w * 0.075;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => {
+      const cx = a * (p.w / 2 + 4), cy = b * (p.h / 2 + 4);
+      o.beginPath(); o.moveTo(cx, cy); o.lineTo(cx - a * s, cy); o.lineTo(cx, cy - b * s); o.fill();
+    });
+  });
+
+  // the keepsakes, each under its strip of washi tape
+  at.items.forEach(({ piece, cx, cy, s, tilt, tape }) => lay(cx, cy, tilt, () => {
+    const w = piece.canvas.width / 2.4 * s, h = piece.canvas.height / 2.4 * s;
+    shadow(9, 4);
+    o.drawImage(piece.canvas, -w / 2, -h / 2, w, h);
+    o.shadowColor = 'transparent';
+    o.translate(0, -piece.h * s / 2 + 1);
+    o.rotate((tape - 1) * 0.07 - tilt * 0.012);
+    const tw = 74, th = 21;
+    o.globalAlpha = 0.86;
+    o.fillStyle = token(`--washi-${tape + 1}`);
+    o.beginPath();                                           // torn ends
+    for (let i = 0; i <= 4; i++) o.lineTo(-tw / 2 + (i % 2) * 3, -th / 2 + i * th / 4);
+    for (let i = 4; i >= 0; i--) o.lineTo(tw / 2 - (i % 2) * 3, -th / 2 + i * th / 4);
+    o.fill();
+    o.save();
+    o.clip();
+    o.globalAlpha = 0.3;
+    o.fillStyle = o.strokeStyle = token('--cream');
+    o.lineWidth = 3;
+    for (let x = -tw / 2; x < tw / 2 + 20; x += 11) {
+      if (tape === 1) { o.beginPath(); o.arc(x + 4, x % 2 ? 4 : -4, 2, 0, Math.PI * 2); o.fill(); }
+      else { o.beginPath(); o.moveTo(x, th / 2); o.lineTo(x + (tape ? 0 : 12), -th / 2); o.stroke(); }
+    }
+    o.restore();
+  }));
+
+  o.fillStyle = token('--ink');
+  o.textAlign = 'center';
+  o.textBaseline = 'alphabetic';
+  if (!pieces.length) {                                      // nobody has touched anything yet
+    fitFont(o, 'the shop is still here: start exploring ✦', W * 0.84, 30, '"Homemade Apple"');
+    o.fillText('the shop is still here: start exploring ✦', W / 2, at.foot + 22);
+  } else if (narrow) {
+    o.font = '24px "Courier Prime"';
+    season.stats.split(' · ').forEach((line, i) => o.fillText(line, W / 2, at.foot + 16 + i * 30));
+  } else {
+    o.font = '25px "Courier Prime"';
+    o.fillText(season.stats, W / 2, at.foot + 22);
+  }
+  return c;
+}
+
+function paintSeasonStory(ground, season, bg, k = 1) {
+  const { token } = season, light = bg === 'cream';
+  const c = sizedCanvas(Math.round(STORY_W * k), Math.round(STORY_H * k)), o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(ground, 0, 0, c.width, c.height);
+  o.scale(k, k);
+  const TOP = 282, ROOM = 1262, at = seasonLayout(season.pieces, false);
+  const s = Math.min(980 / at.W, ROOM / at.H), w = at.W * s, h = at.H * s, cy = TOP + ROOM / 2;
+  o.save();
+  o.translate(STORY_W / 2, cy);
+  o.rotate(-0.8 * Math.PI / 180);
+  const page = paintSeason(season, false, s * k);
+  [[60, 30, 0.45], [9, 4, 0.35]].forEach(([blur, dy, a]) => {
+    o.shadowColor = `rgb(8 4 10 / ${light ? a * 0.6 : a})`;
+    o.shadowBlur = blur * k;
+    o.shadowOffsetY = dy * k;
+    o.drawImage(page, -w / 2, -h / 2, w, h);
+  });
+  o.restore();
+  o.fillStyle = token(light ? '--ink' : '--cream');
+  o.textBaseline = 'alphabetic';
+  o.font = '26px "Courier Prime"';
+  tracked(o, 'MY SEASON AT LIBRAIRIE DE NOËL · 2026', STORY_W / 2, Math.max(236, cy - h / 2 - 56), 5);
+  o.textAlign = 'center';
+  o.font = '30px "Courier Prime"';
+  o.fillText(`visit the bookshop → ${SEASON_URL}`, STORY_W / 2, 1604);
+  o.globalAlpha = 0.65;
+  o.font = '16px "Courier Prime"';
+  tracked(o, 'DESIGNED BY @EIRINIDESIGNS', STORY_W / 2, 1646, 3);
+  o.globalAlpha = 1;
+  return c;
+}
+
+/* --- Silent Night, on a music box somewhere in the shop. Returns what stops it --- */
+function shopMusicBox() {
+  const { notes, length } = carolNotes({ ...CAROLS[0], bpm: 104 }), ctx = sound.ctx, start = ctx.currentTime + 0.3;
+  const out = ctx.createGain(), soft = ctx.createBiquadFilter(), sources = [];
+  out.gain.value = 0.55;
+  soft.type = 'lowpass';
+  soft.frequency.value = 4200;
+  soft.connect(out).connect(sound.master);
+  notes.forEach(({ hz, at }) => [[1, 0.13, 1.7], [3, 0.018, 0.5]].forEach(([times, peak, decay]) => {
+    const osc = ctx.createOscillator(), g = ctx.createGain(), t = start + at;
+    osc.frequency.value = hz * times;
+    osc.detune.value = (Math.random() - 0.5) * 8;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    osc.connect(g).connect(soft);
+    osc.start(t);
+    osc.stop(t + decay + 0.02);
+    sources.push(osc);
+  }));
+  return { length, stop() {
+    out.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+    sources.forEach(s => { try { s.stop(ctx.currentTime + 0.6); } catch { /* already over */ } });
+  } };
+}
+
+function setupSeason(currentDay, after) {
+  const $ = id => document.getElementById(id);
+  const album = $('season'), tab = $('seasonTab');
+  if (!album || currentDay < 21) return;
+  tab.hidden = false;
+  document.querySelector('.calendar').classList.add('has-season');
+  const scene = $('scene'), view = $('seasonPage'), status = $('seasonStatus'), thanks = $('seasonThanks');
+  const buttons = [$('seasonStory'), $('seasonCopy')];
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let season = null, from = null, run = 0, drawn = '';
+
+  /* --- The album --- */
+  function draw() {
+    if (!season || album.hidden) return;
+    const narrow = window.innerWidth < 640, css = view.clientWidth, R = css * Math.min(3, window.devicePixelRatio || 1) / (narrow ? 560 : 1000);
+    if (!css || drawn === `${narrow}/${css}`) return;
+    drawn = `${narrow}/${css}`;
+    const page = paintSeason(season, narrow, R);
+    view.width = page.width;
+    view.height = page.height;
+    view.getContext('2d').drawImage(page, 0, 0);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(draw));
+  async function open() {
+    if (!album.hidden) return;
+    const mine = ++run;
+    from = document.activeElement;
+    if (!after) keepFlag(SEASON_SEEN_KEY);
+    album.hidden = false;
+    album.scrollTop = 0;
+    album.classList.add('is-waiting');
+    tab.setAttribute('aria-expanded', 'true');
+    buttons.forEach(b => { b.disabled = true; });
+    album.focus({ preventScroll: true });
+    const fresh = await gatherSeason(currentDay);             // read again each time: they may have done more
+    if (mine !== run) return;
+    season = fresh;
+    drawn = '';
+    draw();
+    view.setAttribute('aria-label', `A scrapbook page. A polaroid: my bookshop, Christmas 2026. ${season.pieces.length ? `Around it: ${season.pieces.map(p => p.says).join('; ')}. ${season.stats}.` : 'The shop is still here: start exploring.'}`);
+    album.classList.remove('is-waiting');
+    buttons.forEach(b => { b.disabled = false; });
+    pageSound();
+    watch.observe(thanks);
+  }
+  function close(focus = true) {
+    if (album.hidden) return;
+    run++;
+    album.hidden = true;
+    watch.disconnect();
+    tab.setAttribute('aria-expanded', 'false');
+    if (focus) (from && from.isConnected && from !== document.body && !from.closest('[hidden]') ? from : tab).focus({ preventScroll: true });
+  }
+  tab.addEventListener('click', open);
+  $('seasonClose').addEventListener('click', () => close());
+  album.addEventListener('click', e => { if (e.target === album || e.target.classList.contains('season__inner')) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+  /* --- The first time the bookseller's note is read, on Christmas Day --- */
+  const watch = new IntersectionObserver(entries => {
+    if (!entries.some(e => e.isIntersecting) || after || hasFlag(THANKED_KEY)) return;
+    keepFlag(THANKED_KEY);
+    watch.disconnect();
+    scene.classList.add('is-merry');
+    album.classList.add('is-merry');                          // the dark round the album lifts, so the room is seen
+    thickenSnow(10);
+    setTimeout(() => { scene.classList.remove('is-merry'); album.classList.remove('is-merry'); }, 11000);
+    playOnce();
+  }, { root: album, threshold: 0.55 });
+  // The music box: only if the sound is on and the shop is quiet. A browser may still be waiting
+  // for a first tap (the album opens by itself): then it starts with that tap
+  let box = null;
+  const quiet = () => sound.on && !phoneUp && !scene.classList.contains('is-music') && !document.hidden;
+  async function playOnce() {
+    if (!quiet() || !openSound()) return;
+    await Promise.race([sound.ctx.resume().catch(() => {}), wait(250)]);
+    if (sound.ctx.state !== 'running') {
+      document.addEventListener('pointerup', () => { if (!album.hidden) playOnce(); }, { once: true });
+      return;
+    }
+    if (box || !quiet()) return;
+    box = shopMusicBox();
+    // a record or the telephone comes first
+    const hush = () => { if (box && (phoneUp || scene.classList.contains('is-music'))) box.stop(); };
+    const listen = new MutationObserver(hush);
+    listen.observe(scene, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('phone:line', hush);
+    setTimeout(() => listen.disconnect(), (box.length + 3) * 1000);
+  }
+
+  /* --- Copy --- */
+  let copied = 0;
+  $('seasonCopy').addEventListener('click', () => {
+    const n = season.pieces.length, text = `my 21 nights at Librairie de Noël ✦ ${n ? `${n} ${n === 1 ? 'keepsake' : 'keepsakes'} · ` : ''}${SEASON_URL}`;
+    const done = () => {
+      $('seasonCopy').textContent = 'copied ✓';
+      status.textContent = 'Copied.';
+      clearTimeout(copied);
+      copied = setTimeout(() => { $('seasonCopy').textContent = 'copy'; }, 2000);
+    };
+    const byHand = () => {
+      const field = presentEl('textarea', 'visually-hidden');
+      field.value = text;
+      album.append(field);
+      field.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { /* below */ }
+      field.remove();
+      $('seasonCopy').focus({ preventScroll: true });
+      if (ok) done(); else status.textContent = 'Couldn’t copy, sorry.';
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, byHand); else byHand();
+  });
+
+  /* --- The story picture (the same system as the others) --- */
+  const card = $('seasonCard'), canvas = $('seasonCanvas'), canvasCtx = canvas.getContext('2d');
+  const waitNote = $('seasonWait'), zoomOpen = $('seasonZoomOpen');
+  const swatches = [...card.querySelectorAll('.receipt-swatch')];
+  let bg = 'shop', ground = null, blob = null, storyRun = 0;
+  try { const b = localStorage.getItem(SEASON_BG_KEY); if (RECEIPT_BGS.includes(b)) bg = b; } catch { /* private mode */ }
+  const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  const paint = k => paintSeasonStory(ground, season, bg, k);
+  function fit() {
+    if (card.hidden) return;
+    const maxH = window.innerWidth < 900 ? window.innerHeight - 72 : window.innerHeight * 0.92, cs = getComputedStyle(card);
+    const maxW = Math.min(window.innerWidth - 24, window.innerWidth < 640 ? Infinity : 720) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    for (let pass = 0; pass < 2; pass++) {
+      const h = Math.floor(Math.max(200, Math.min(maxH - (card.scrollHeight - canvas.offsetHeight), maxW * 16 / 9)));
+      canvas.style.height = `${h}px`;
+      canvas.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+    const k = storyScale(canvas.offsetHeight);
+    if (Math.abs(k - canvas.width / STORY_W) < 1e-6) return;
+    canvas.width = Math.round(STORY_W * k);
+    canvas.height = Math.round(STORY_H * k);
+    if (ground) canvasCtx.drawImage(paint(k), 0, 0);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  async function drawStory() {
+    const mine = ++storyRun, g = await storyGround(bg);
+    if (mine !== storyRun) return;
+    ground = g;
+    const whole = paint(1);
+    blob = new Promise(resolve => whole.toBlob(resolve, 'image/png'));
+    canvasCtx.drawImage(paint(canvas.width / STORY_W), 0, 0);
+    waitNote.hidden = true;
+    zoomOpen.hidden = false;
+  }
+  $('seasonStory').addEventListener('click', () => {
+    close(false);
+    card.hidden = false;
+    ground = null;
+    blob = null;
+    waitNote.hidden = false;
+    zoomOpen.hidden = true;
+    status.textContent = '';
+    canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+    showBg();
+    fit();
+    card.scrollTop = 0;
+    drawStory();
+    $('seasonSave').focus({ preventScroll: true });
+  });
+  function closeStory(back) {
+    if (card.hidden) return;
+    storyRun++;
+    card.hidden = true;
+    if (back) open(); else tab.focus({ preventScroll: true });
+  }
+  $('seasonBack').addEventListener('click', () => closeStory(true));
+  $('seasonCardClose').addEventListener('click', () => closeStory(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeStory(false); });
+  document.addEventListener('pointerdown', e => {
+    if (card.hidden || card.contains(e.target) || storyZoom.contains(e.target)) return;
+    closeStory(false);
+  });
+  swatches.forEach(s => s.addEventListener('click', () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    try { localStorage.setItem(SEASON_BG_KEY, bg); } catch { /* fine: just this visit */ }
+    showBg();
+    drawStory();
+  }));
+  zoomOpen.addEventListener('click', () => { if (ground) storyZoom.open(paint, zoomOpen); });
+  $('seasonSave').addEventListener('click', async () => {
+    const png = await blob;
+    if (!png) return;
+    const name = 'my-season-at-librairie-de-noel.png', file = new File([png], name, { type: 'image/png' }), done = $('seasonStoryStatus');
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        done.textContent = 'Saved for your story.';
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(png), a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    done.textContent = 'Saved for your story.';
+  });
+
+  /* --- On Christmas Day it opens by itself, once --- */
+  if (after || hasFlag(SEASON_SEEN_KEY)) return;
+  const free = () => !document.hidden && !document.body.classList.contains('is-present-view') && !document.body.classList.contains('is-lights-out') && !document.querySelector('[role="dialog"]:not([hidden])');
+  (async () => {
+    if (document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+    await wait(3000);
+    while (!free()) await wait(800);
+    if (!hasFlag(SEASON_SEEN_KEY)) open();
+  })();
+}
+
+
 /* ---------- 11. Start ---------- */
 
-const { day: currentDay, isPreview } = getCurrentDay();
+const { day: currentDay, isPreview, after } = getCurrentDay();   // after = the days after Christmas
+recordVisit(currentDay, isPreview, after);
 if (presentView.pending) document.documentElement.classList.add('is-present-loading');   // no flash of the visitor's own tree
 
 // Light every lamp; keep the two sconces' lights so their switches can reach them
@@ -13592,7 +14549,7 @@ GLOWS.forEach(glow => {
   const light = addGlow(glow);
   if (glow.sconce) { sconceLights[glow.sconce] = light; light.classList.add('light--sconce'); }
 });
-buildLayers(currentDay);
+buildLayers(currentDay, after);
 buildInterface(currentDay, isPreview);
 setupSnow(currentDay === 1);       // on Day 1 the snow itself is the new thing
 setupFog(currentDay, isPreview);   // every day: write on the steamy window
@@ -13617,10 +14574,12 @@ setupPresentSender(currentDay);    // send a gift: a book and a letter, by link 
 setupSpinePoetry(currentDay);      // book spine poetry: stack books into a poem (day 16+)
 setupSantaLetter(currentDay);      // a letter to Santa: typewriter, stickers, envelope, post box (day 17+)
 setupTarot(currentDay);            // three cards for 2027: shuffle, deal, turn (day 18+)
+setupReader(currentDay, after);     // someone is reading in the armchair (day 21)
+setupSeason(currentDay, after);     // your season at the bookshop: the scrapbook, the thank-you (day 21)
 setupPresentReceiver(currentDay);  // …and opening one (?gift=…, any day)
 setupSoundToggle();
-buildCalendar(currentDay);
-setupNote(currentDay);
+buildCalendar(currentDay, after);
+setupNote(currentDay, after);
 setupTodayTab(currentDay);         // phones: the slips fold under one "today" tab
 setupSconces(sconceLights);
 setupPanorama();
