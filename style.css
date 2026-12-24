@@ -153,6 +153,16 @@
   /* The carol line (day 19): the dark round the dial, the marker on the carol that is playing */
   --line-dark: color-mix(in srgb, var(--dark-room) 80%, transparent);
   --marker: color-mix(in srgb, var(--gold) 50%, transparent);
+  /* Santa calls (day 20): the telegram and its strips, the moon, the sleigh against it */
+  --telegram: #efe4cf;
+  --telegram-strip: #f9f2e3;
+  --strip-shadow: rgb(60 40 16 / 0.36);
+  --moon: #f7efd9;
+  --moon-edge: #cdbf9c;
+  --moon-sea: rgb(150 138 128 / 0.42);
+  --moon-halo: rgb(247 239 217 / 0.5);
+  --sleigh-ink: #0d0b1c;
+  --room-dusk: rgb(8 4 12 / 0.15);
   --font-sign: "Gloock", "Iowan Old Style", Georgia, serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-hand: "Homemade Apple", "Bradley Hand", cursive;
@@ -5733,4 +5743,256 @@ body.is-lights-out .present-spot { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .carol { animation: none; }
+}
+
+
+/* ---------- Santa calls (day 20) ----------
+   The glow and the hint while the telephone rings, the telegram, and the sleigh in the window. */
+.phone-glow {
+  position: absolute;
+  width: 15%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(circle, var(--lamp-core), var(--lamp-mid) 38%, transparent 68%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s var(--ease);
+}
+.phone-glow.is-on { opacity: 1; transition-duration: 0.2s; }
+.phone-hint {
+  position: fixed;
+  z-index: 2;
+  max-width: min(250px, calc(100vw - 28px));
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font-family: var(--font-hand);
+  font-size: clamp(0.9375rem, 1.15vw, 1.125rem);
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 0 6px var(--plum), 0 1px 14px var(--plum), 0 0 22px var(--plum);
+  rotate: -3deg;
+  cursor: pointer;
+  animation: fade-in 0.6s var(--ease) backwards;
+}
+.phone-hint[hidden] { display: none; }
+.phone-hint[data-away="left"]::before { content: "← "; font-family: var(--font-serif); }
+.phone-hint[data-away="right"]::after { content: " →"; font-family: var(--font-serif); }
+.phone-hint:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
+
+.telegram {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--edge-top) + 8px) var(--edge) calc(var(--edge-bottom) + 8px);
+  background: var(--line-dark);
+  animation: fade-in 0.4s var(--ease) backwards;
+}
+.telegram[hidden] { display: none; }
+.telegram:focus { outline: none; }
+.telegram__paper {
+  position: relative;
+  width: min(100%, 600px);
+  margin: auto;
+  padding: 50px 40px 18px;
+  background: var(--grain, none), var(--telegram);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  rotate: -0.8deg;
+  box-shadow: 0 2px 4px var(--paper-shadow), 0 22px 50px var(--paper-shadow);
+  animation: telegram-in 0.6s var(--ease) backwards;
+}
+@keyframes telegram-in { from { translate: 0 26px; rotate: -2.4deg; } }
+.telegram__head {
+  padding-bottom: 12px;
+  border-bottom: 4px double var(--ink);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+.telegram__meta { display: flex; align-items: flex-start; justify-content: space-between; margin: 10px 0 14px; min-height: 40px; font-size: 0.8125rem; letter-spacing: 0.06em; color: var(--ink-70); }
+.telegram__urgent {
+  padding: 5px 9px 2px;
+  outline: 3px solid var(--stamp-red);
+  box-shadow: inset 0 0 0 2px var(--telegram), inset 0 0 0 3px var(--stamp-red);
+  color: var(--stamp-red);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  rotate: -7deg;
+  opacity: 0.85;
+  mix-blend-mode: multiply;
+}
+/* the message: strips of typed paper pasted on (their room is kept from the start, so nothing jumps) */
+.telegram__strips { font-size: 1.1875rem; line-height: 1.2; }
+.telegram__strip {
+  display: block;
+  width: fit-content;
+  margin-bottom: 7px;
+  padding: 6px 9px 3px;
+  background: var(--telegram-strip);
+  box-shadow: 0 1px 3px var(--strip-shadow);
+  white-space: pre;
+  opacity: 0;
+}
+.telegram__strip.is-on { opacity: 1; }
+.telegram__letter { position: relative; opacity: 0; }
+.telegram__letter.is-on { opacity: 1; }
+.telegram__letter.is-greek { -webkit-text-stroke: 0.028em; }
+.telegram__letter.is-caret::after { content: ""; position: absolute; left: 110%; bottom: 0; width: 0.55em; height: 2px; background: var(--ink); animation: caret-blink 0.9s steps(1) infinite; }
+.telegram__foot { display: grid; margin-top: 18px; }
+.telegram__foot > * { grid-area: 1 / 1; }
+.telegram__typing { display: flex; align-items: center; justify-content: space-between; align-self: start; min-height: 44px; }
+.telegram__live { font-family: var(--font-hand); font-size: 0.9375rem; line-height: 1.7; }
+.telegram__live[hidden], .telegram__btn[hidden], .telegram__link[hidden] { display: none; }
+.telegram__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; }
+.telegram__actions[hidden] { visibility: hidden; }         /* its room is kept, so the paper never grows */
+.telegram__btn {
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.0625rem;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), scale 0.12s var(--ease);
+}
+.telegram__btn:active { scale: 0.97; }
+.telegram__btn--main, .telegram__btn:hover { background: var(--ink); color: var(--paper); }
+.telegram__link {
+  min-height: 44px;
+  margin-left: auto;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1rem;
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.telegram__actions .telegram__link { flex-basis: 100%; margin: -4px 0 0; font-size: 0.9375rem; }
+.telegram__btn:focus-visible, .telegram__link:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; }
+.telegram__credit { margin-top: 6px; font-family: var(--font-serif); font-size: 11px; line-height: 1.4; text-align: center; opacity: 0.6; }
+.telegram__credit:hover, .telegram__credit:focus-within { opacity: 1; }
+.telegram__credit a { position: relative; color: inherit; text-underline-offset: 2px; }
+.telegram__credit a::after { content: ""; position: absolute; inset: -8px -10px; }   /* a finger's room round a tiny link */
+.telegram__credit a:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+
+/* the night behind the glass: the same mask as the snow, and under it */
+.sleigh-sky {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: url("assets/window-mask.png?v=17");
+  mask-image: url("assets/window-mask.png?v=17");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.sleigh-sky[hidden] { display: none; }
+.sleigh-moon {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background:                                     /* the soft grey seas, then the light, darker at the rim */
+    radial-gradient(ellipse 26% 20% at 36% 34%, var(--moon-sea), transparent),
+    radial-gradient(ellipse 20% 26% at 62% 44%, var(--moon-sea), transparent),
+    radial-gradient(ellipse 24% 16% at 42% 68%, var(--moon-sea), transparent),
+    radial-gradient(circle at 44% 42%, var(--moon) 40%, var(--moon-edge) 72%);
+  opacity: 0;
+  transition: opacity 1.8s ease-in-out;
+}
+.sleigh-moon::before {
+  content: "";
+  position: absolute;
+  inset: -150%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--moon-halo) 24%, transparent 68%);
+}
+.has-moon .sleigh-moon { opacity: 1; }
+.sleigh-dust { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sleigh { position: absolute; left: 0; top: 0; color: var(--sleigh-ink); will-change: transform; }
+.sleigh svg { position: relative; display: block; width: 100%; overflow: visible; }
+.sleigh__glow { display: none; }
+.sleigh__fore { transform-origin: 122px 86px; animation: gallop 0.46s ease-in-out calc(var(--n) * -0.13s) infinite alternate; }
+.sleigh__hind { transform-origin: 62px 84px; animation: gallop 0.46s ease-in-out calc(var(--n) * -0.13s) infinite alternate-reverse; }
+@keyframes gallop { from { transform: rotate(-11deg); } to { transform: rotate(17deg); } }
+.room-dusk { background: var(--room-dusk); transition-duration: 1.6s; }
+.scene.is-dim .room-dusk { opacity: 0; }
+.scene.is-sleigh .room-dusk { opacity: 1; }
+#glows { transition: opacity 1.6s var(--ease); }
+.scene.is-sleigh #glows { opacity: 0.78; }
+.fog { transition: opacity 1.4s var(--ease); }
+.scene.is-sleigh .fog { opacity: 0.12; }                /* the steam clears, so the sky can be seen */
+.scene.is-sleigh :is(.window-hint, .postcard) { opacity: 0; transition: opacity 0.6s var(--ease); }
+.shop-dust { position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.merry {
+  position: fixed;
+  z-index: 3;
+  top: calc(var(--edge-top) + 4px);
+  left: 50%;
+  translate: -50% 0;
+  font-family: var(--font-hand);
+  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  line-height: 1.7;
+  white-space: nowrap;
+  color: var(--cream);
+  text-shadow: 0 0 6px var(--plum), 0 1px 16px var(--plum), 0 0 26px var(--plum);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s var(--ease);
+}
+.merry.is-on { opacity: 1; }
+
+/* Phones and tablets: the telegram ends 64px above the bottom, clear of the Netlify badge */
+@media (max-width: 899px) {
+  /* the clear edges keep a long telegram, when it scrolls, out of the speaker's row and off the badge */
+  .telegram { padding-block: 8px; border-block: solid transparent; border-width: calc(var(--edge-top) + 64px) 0 calc(64px + env(safe-area-inset-bottom)); }
+  .merry { top: calc(var(--edge-top) + 76px); }
+}
+@media (max-width: 639px) {
+  .telegram { padding-inline: 12px; }
+  .telegram__paper { padding: 34px 16px 6px; rotate: -0.5deg; }
+  .telegram__head { font-size: min(0.9375rem, 3.75vw); letter-spacing: 0.05em; }
+  .telegram__meta { margin: 9px 0 6px; min-height: 34px; font-size: 0.75rem; letter-spacing: 0; }
+  .telegram__urgent { font-size: 1.0625rem; }
+  .telegram__strips { font-size: 1rem; }
+  .telegram__strip { margin-bottom: 4px; padding: 5px 7px 2px; }
+  .telegram__foot { margin-top: 12px; }
+  .telegram__actions { gap: 6px 8px; }
+  .telegram__btn { padding-inline: 10px; font-size: 1rem; }
+  .telegram__credit { margin-top: 0; }
+}
+/* A phone on its side: the speaker's switch is beside the paper, so the paper may start at the top */
+@media (max-height: 500px) and (min-width: 640px) {
+  .telegram { border-top-width: 8px; scrollbar-width: none; scroll-padding-block: 14px; }
+  .telegram__paper { width: min(100%, 540px); padding: 24px 28px 8px; }
+  .telegram__head { padding-bottom: 7px; font-size: 1.0625rem; }
+  .telegram__meta { margin: 7px 0 4px; min-height: 32px; }
+  .telegram__urgent { font-size: 1.0625rem; }
+  .telegram__strips { font-size: 1rem; }
+  .telegram__strip { margin-bottom: 4px; padding: 4px 8px 1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .telegram, .telegram__paper, .phone-hint, .sleigh__fore, .sleigh__hind { animation: none; }
+  .sleigh__glow { display: block; position: absolute; inset: -60% -8%; background: radial-gradient(ellipse, var(--lamp-core), transparent 66%); opacity: 0.5; }
 }

@@ -148,7 +148,7 @@ const DAYS = [
     title: 'A Christmas cracker',
     text: 'Someone left a Christmas cracker on the parcels. In Britain you pull one with a friend at the table: a bang, a paper crown, a terrible joke, and a little fortune for the new year.' },
 
-  // Days 20–21 are interactions we'll build later. For now: title and text only.
+  // Day 21 is an interaction we'll build later. For now: title and text only.
   // teaser: what the day before says about it ("Tomorrow: …"), when its title shouldn't give it away
   { day: 15, layer: null, interaction: 'send-gift',
     title: 'Send a gift',
@@ -167,7 +167,7 @@ const DAYS = [
     text: 'The telephone works again! The operator says there’s a carol line tonight: lift the receiver and dial a number.' },
   { day: 20, layer: null, interaction: 'santa-calls', teaser: 'Christmas Eve in the shop',
     title: 'Santa calls',
-    text: 'The telephone is ringing. Who would call a bookshop this late on a winter night?' },
+    text: 'Christmas Eve. If the telephone rings tonight, answer it: they say someone calls this shop every year, from very far north.' },
   { day: 21, layer: null, interaction: 'reader', teaser: 'Christmas Day in the shop',
     title: 'Someone is reading in the armchair',
     text: 'Curled up by the lamp, turning the pages slowly. Merry Christmas from the Librairie de Noël.' },
@@ -5161,13 +5161,19 @@ function setupPhone(currentDay) {
     const drop = receiver.animate([{ transform: up }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.55, 0, 0.75, 0.2)', fill: 'forwards' });
     return drop.finished.catch(() => {}).then(() => { held.cancel(); drop.cancel(); held = null; down(); });
   }
+  function raise() {
+    busy = true;
+    if (reduceMotion) receiver.style.transform = up;
+    else held = receiver.animate([{ transform: 'none' }, { transform: up }], { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+  }
+  // Day 20: it rings by itself, and the first call answered is Santa's (10q3)
+  const santa = currentDay === 20 ? setupSantaCall({ base, pickUp: () => pickUp(), lift: raise, lower }) : null;
   function pickUp() {
     if (busy) return;                                     // one call at a time
     busy = true;
     if (line) {
-      if (reduceMotion) receiver.style.transform = up;
-      else held = receiver.animate([{ transform: 'none' }, { transform: up }], { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
-      line.open();
+      raise();
+      if (santa && santa.wants()) santa.answer(); else line.open();
       return;
     }
     dialTone();
@@ -5323,6 +5329,22 @@ function carolNotes({ bpm, tune }) {
   return { notes, length: at };
 }
 
+// An open telephone line, 3 seconds to loop: a breath of hiss and a few soft pops
+let crackle = null;
+function lineCrackle() {
+  if (crackle) return crackle;
+  const rate = sound.ctx.sampleRate;
+  crackle = sound.ctx.createBuffer(1, rate * 3, rate);
+  const d = crackle.getChannelData(0);
+  let pop = 0;
+  for (let i = 0; i < d.length; i++) {
+    if (Math.random() < 5 / rate) pop = 0.4 + Math.random() * 0.6;
+    d[i] = (Math.random() * 2 - 1) * (0.07 + pop);
+    pop *= 0.985;
+  }
+  return crackle;
+}
+
 let phoneUp = false;                                         // the record player keeps quiet while the receiver is up
 
 // phone: the telephone's picture in the room; lower(): the receiver goes back down
@@ -5413,7 +5435,7 @@ function setupCarolLine(phone, lower) {
   }
 
   // The music box, heard through the receiver: 60% goes through a telephone's narrow band
-  let room = null, crackle = null;
+  let room = null;
   function musicBox(carol, delay) {
     const { notes, length } = carolNotes(carol);
     const out = openSound();
@@ -5424,14 +5446,6 @@ function setupCarolLine(phone, lower) {
       for (let c = 0; c < 2; c++) {
         const d = room.getChannelData(c);
         for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3.2;
-      }
-      crackle = ctx.createBuffer(1, rate * 3, rate);         // the line: a breath of hiss and a few soft pops
-      const d = crackle.getChannelData(0);
-      let pop = 0;
-      for (let i = 0; i < d.length; i++) {
-        if (Math.random() < 5 / rate) pop = 0.4 + Math.random() * 0.6;
-        d[i] = (Math.random() * 2 - 1) * (0.07 + pop);
-        pop *= 0.985;
       }
     }
     const gain = ctx.createGain(), mix = ctx.createGain(), echo = ctx.createConvolver(), wet = ctx.createGain();
@@ -5462,7 +5476,7 @@ function setupCarolLine(phone, lower) {
       });
     });
     const hiss = ctx.createBufferSource(), hissGain = ctx.createGain();
-    hiss.buffer = crackle;
+    hiss.buffer = lineCrackle();
     hiss.loop = true;
     hissGain.gain.value = 0.035;
     hiss.connect(hissGain).connect(low);
@@ -5694,6 +5708,869 @@ function setupCarolLine(phone, lower) {
     (document.hidden ? sound.ctx.suspend() : sound.ctx.resume()).catch(() => {});
   });
   return { open };
+}
+
+
+/* ---------- 10q3. Santa calls (day 20) ----------
+   Four seconds after the room is ready the telephone rings by itself: a bell, the receiver
+   shaking on its cradle, a glow, a hint. Answer it and a telegram types itself out while Santa
+   speaks down the line (assets/santa-1…4.mp3, sent through an old telephone's narrow band).
+   It uses the letter of day 17, if they posted one. Then: look out of the window. A moon,
+   and his sleigh across it, behind the glass and the snow. */
+
+const SANTA_VOLUME = 0.6;                                    // his voice, against the other sounds of the shop
+const TELEGRAM_BG_KEY = 'librairie-de-noel:telegram-bg';
+const MOON = { x: 0.575, y: 0.232, r: 0.108 };               // in the window's own box: shares of its width, height, width
+const SLEIGH_VIEW = { w: 900, h: 200 };
+
+// The sleigh, a silhouette: one reindeer drawn once and used four times, the reins, the sleigh.
+// It takes its colour from "color"; the legs are groups of their own, so they can gallop
+const SLEIGH_ART = (() => {
+  const deer = `
+    <path d="M43 86C38 72 50 61 70 61C92 61 106 67 120 60C133 53 139 42 146 33C151 26 160 24 167 28L183 38C187 41 186 46 180 46L166 47C160 53 157 64 151 76C146 88 137 95 122 95C104 97 94 90 78 95C62 101 47 99 43 86Z"/>
+    <path d="M150 32L137 25L146 38ZM46 78C38 76 33 70 32 63C40 64 47 68 51 74Z"/>
+    <g class="sleigh__fore"><path d="M118 82C132 80 144 86 158 90L183 75L186 78L160 97C146 99 130 98 118 92Z"/><path d="M112 84C128 86 140 100 147 108L132 125L135 128L152 109C147 96 138 84 126 80Z"/></g>
+    <g class="sleigh__hind"><path d="M46 80C48 98 38 106 24 109L2 121L4 124L27 114C48 111 62 102 66 90Z"/><path d="M60 88C62 104 54 112 44 119L26 139L29 141L49 122C64 115 78 106 80 90Z"/></g>
+    <path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M155 28C151 16 138 14 129 3M143 15C143 9 141 4 137 -1M150 20C155 14 156 7 154 0M161 26C159 15 167 9 169 -2M163 14C170 13 175 9 177 4"/>`;
+  const herd = [[208, 32], [372, 25], [536, 19], [700, 14]]
+    .map(([x, y], i) => `<g transform="translate(${x} ${y})"><g class="sleigh__deer" style="--n:${i}">${deer}</g></g>`).join('');
+  const sleigh = `<g transform="translate(0 22)">
+    <path d="M18 98C6 72 6 48 22 34C20 28 26 23 31 26C36 30 32 37 28 38C32 58 50 72 80 73L122 73C138 73 148 66 152 52L166 56C168 80 156 106 130 107L46 107C32 107 23 106 18 98Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" d="M159 62C164 44 149 30 161 20C172 12 186 22 180 33C176 40 167 37 169 30"/>
+    <path d="M27 66C14 46 22 23 44 20C46 12 50 9 55 11C61 8 65 13 61 20C80 27 84 52 74 77Z"/>
+    <path d="M85 78C83 54 93 42 108 42C122 43 128 58 126 78Z"/><circle cx="111" cy="34" r="9.5"/>
+    <path d="M100 33C100 20 95 14 84 18C92 4 117 6 121 28ZM106 38C110 55 125 50 120 34Z"/><circle cx="83" cy="19" r="4.4"/>
+    <g fill="none" stroke="currentColor" stroke-linecap="round"><path stroke-width="9" d="M112 54C119 62 128 62 137 58"/><path stroke-width="4.6" d="M2 122C10 131 30 132 60 132L150 131C184 130 198 112 186 100C181 95 174 99 176 105"/><path stroke-width="4" d="M52 106L46 131M122 106L128 131"/></g></g>`;
+  const reins = '<path fill="none" stroke="currentColor" stroke-width="2" d="M140 80C200 92 270 98 340 92C420 104 460 98 504 86C580 98 630 92 668 80C740 92 790 86 836 74M140 80C190 84 250 80 338 100"/>';
+  return `<g fill="currentColor">${sleigh}${herd}</g>${reins}`;
+})();
+const sleighSVG = (extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -2 ${SLEIGH_VIEW.w} ${SLEIGH_VIEW.h}" ${extra}>${SLEIGH_ART}</svg>`;
+
+const GREEK = /[\u0370-\u03ff]/;                             // Courier Prime has no Greek: the stand-in is thinner, so it gets more ink
+// What the telegram says, in the parts that Santa's voice waits for
+function telegramParts() {
+  const letter = getSantaLetter();
+  const from = letter ? letter.from.trim() : '', wish = letter ? letter.wish.trim() : '';
+  const name = from ? from.toLocaleUpperCase(GREEK.test(from) ? 'el' : 'en') : 'DEAR READER';   // Greek capitals carry no accents
+  return {
+    hasLetter: !!letter,
+    greet: `${name} —`,
+    letter: letter
+      ? `GOT YOUR LETTER STOP READ EVERY WORD STOP ${wish ? `YOUR WISH: ${wish} STOP ` : ''}I’LL SEE WHAT I CAN DO STOP`
+      : 'NO LETTER FROM YOU THIS YEAR STOP THERE IS STILL TIME STOP',
+    leave: 'THE SLEIGH IS LEAVING NOW STOP',
+    look: 'LOOK OUT OF THE WINDOW STOP —\u00a0S.',
+  };
+}
+// The strips: two paragraphs, broken where the paper ends (a word too long for a line is cut)
+function telegramLines(parts, measure, max) {
+  const lines = [];
+  [`${parts.greet} ${parts.letter}`, `${parts.leave} ${parts.look}`].forEach(text => {
+    let line = '';
+    text.split(' ').forEach(word => {
+      const next = line ? `${line} ${word}` : word;
+      if (measure(next) <= max) { line = next; return; }
+      if (line) lines.push(line);
+      line = word;
+      while (measure(line) > max) {
+        const letters = [...line];
+        let n = letters.length - 1;
+        while (n > 1 && measure(letters.slice(0, n).join('')) > max) n--;
+        lines.push(letters.slice(0, n).join(''));
+        line = letters.slice(n).join('');
+      }
+    });
+    if (line) lines.push(line);
+  });
+  return lines;
+}
+
+/* --- Sounds --- */
+// The bell: two high tones a little apart, beaten 25 times a second by the hammer
+function bellRing(delay, seconds) {
+  const out = soundOut();
+  if (!out) return;
+  const ctx = sound.ctx, t = ctx.currentTime + delay, gain = ctx.createGain(), beat = ctx.createGain(), hammer = ctx.createOscillator(), depth = ctx.createGain();
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(0.05, t + 0.01);
+  gain.gain.setValueAtTime(0.05, t + seconds);
+  gain.gain.exponentialRampToValueAtTime(0.0002, t + seconds + 0.45);   // the gongs ring on a moment
+  beat.gain.value = 0.55;
+  hammer.type = 'triangle';
+  hammer.frequency.value = 25;
+  depth.gain.value = 0.45;
+  hammer.connect(depth).connect(beat.gain);
+  beat.connect(gain).connect(out);
+  [[1174, 0.6], [1244, 0.5], [2920, 0.16], [3105, 0.12]].forEach(([f, g]) => {
+    const osc = ctx.createOscillator(), v = ctx.createGain();
+    osc.frequency.value = f;
+    v.gain.value = g;
+    osc.connect(v).connect(beat);
+    osc.start(t);
+    osc.stop(t + seconds + 0.5);
+  });
+  hammer.start(t);
+  hammer.stop(t + seconds + 0.5);
+}
+// Sleigh bells: handfuls of tiny, very high, unrelated tones, four to the second
+function sleighBells({ delay = 0, seconds, peak, from = 0, to = 0, fade = 0.6 }) {
+  const out = soundOut();
+  if (!out) return;
+  const ctx = sound.ctx, t0 = ctx.currentTime + delay, gain = ctx.createGain(), far = ctx.createBiquadFilter();
+  far.type = 'lowpass';
+  far.frequency.setValueAtTime(11000, t0);
+  far.frequency.setValueAtTime(11000, t0 + seconds * 0.55);
+  far.frequency.exponentialRampToValueAtTime(2600, t0 + seconds);       // further away, duller
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(peak, t0 + Math.min(1.6, seconds * 0.3));
+  gain.gain.setValueAtTime(peak, t0 + seconds * (1 - fade));
+  gain.gain.exponentialRampToValueAtTime(0.0002, t0 + seconds);
+  far.connect(gain);
+  if (ctx.createStereoPanner) {
+    const pan = ctx.createStereoPanner();
+    pan.pan.setValueAtTime(from, t0);
+    pan.pan.linearRampToValueAtTime(to, t0 + seconds);
+    gain.connect(pan).connect(out);
+  } else gain.connect(out);
+  for (let at = 0, i = 0; at < seconds; at += 0.23, i++) {
+    const t = t0 + at + Math.random() * 0.02, loud = i % 2 ? 0.55 : 1;
+    [3150, 3960, 4720, 5610, 6830, 8100].forEach(f => {
+      const osc = ctx.createOscillator(), g = ctx.createGain(), long = 0.09 + Math.random() * 0.13;
+      osc.frequency.value = f * (0.985 + Math.random() * 0.03);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(loud * (0.1 + Math.random() * 0.14), t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + long);
+      osc.connect(g).connect(far);
+      osc.start(t);
+      osc.stop(t + long + 0.02);
+    });
+  }
+}
+
+// phone: { base, lift(), lower() } from setupPhone
+function setupSantaCall(phone) {
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), scene = $('scene'), inner = scene.querySelector('.scene__inner');
+  const receiver = $('layer-phone-receiver');
+  const gram = $('telegram'), strips = $('telegramStrips'), full = $('telegramFull'), live = $('telegramLive');
+  const skip = $('telegramSkip'), actions = $('telegramActions'), write = $('telegramWrite');
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let state = 'quiet';                                       // quiet → ringing → missed, or answered
+  let run = 0, from = null, lifted = false, parts = null;
+
+  /* --- It rings --- */
+  const glow = presentEl('div', 'phone-glow');
+  const box = LAYERS['phone-base'];
+  placeInScene(glow, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
+  inner.querySelector('#glows').after(glow);
+  const hint = presentEl('button', 'phone-hint');
+  hint.type = 'button';
+  hint.hidden = true;
+  hint.setAttribute('aria-live', 'polite');
+  $('stage').after(hint);
+  // Above the telephone; on a phone, with the telephone off screen, at that edge of the screen
+  function placeHint() {
+    if (hint.hidden) return;
+    const r = phone.base.getBoundingClientRect(), x = r.left + r.width / 2;
+    const away = x < 24 ? 'left' : x > innerWidth - 24 ? 'right' : '';
+    hint.dataset.away = away;
+    hint.style.visibility = away && state === 'answered' ? 'hidden' : '';     // the way back to the telegram waits by the telephone
+    const w = hint.offsetWidth;
+    hint.style.left = `${clamp(x - w / 2, 14, innerWidth - w - 14)}px`;
+    hint.style.top = `${r.top - hint.offsetHeight - r.height * 0.14}px`;
+  }
+  const showHint = text => { hint.textContent = text; hint.hidden = false; placeHint(); };
+  stage.addEventListener('scroll', () => requestAnimationFrame(placeHint), { passive: true });
+  window.addEventListener('resize', () => requestAnimationFrame(placeHint));
+  document.fonts.ready.then(placeHint);
+  const glideTo = share => stage.scrollTo({ left: share * stage.scrollWidth - stage.clientWidth / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
+  hint.addEventListener('click', () => {
+    if (state === 'answered') reopen();
+    else if (hint.dataset.away) glideTo((box.x + box.w / 2) / 100);
+    else phone.pickUp();
+  });
+
+  // Browsers keep a page silent until the first touch: until then it only shows, and from the
+  // first tap or key on it is heard as well
+  let touched = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
+  ['pointerup', 'keydown'].forEach(type => document.addEventListener(type, () => { touched = true; }, { once: true, capture: true }));
+  // Nothing else in front: no card open, no parcel from a friend
+  const free = () => !document.hidden && !document.body.classList.contains('is-present-view') && !document.querySelector('[role="dialog"]:not([hidden])');
+  async function ring() {
+    await wait(4000);
+    while (!free()) await wait(700);
+    if (state !== 'quiet') return;
+    state = 'ringing';
+    showHint('the telephone is ringing…');
+    for (let i = 0; i < 10 && state === 'ringing'; i++) {     // ring ring, pause: ten times is 30 seconds
+      if (free()) {
+        glow.classList.add('is-on');
+        if (touched) { bellRing(0, 0.5); bellRing(0.75, 0.5); }
+        if (!reduceMotion) {
+          const shake = Array.from({ length: 13 }, (_, n) => ({ transform: n === 0 || n === 12 ? 'none' : `translateY(${n % 2 ? -5 : -1}%) rotate(${n % 2 ? 1.3 : -1.1}deg)` }));
+          [0, 750].forEach(delay => receiver.animate(shake, { duration: 500, delay, id: 'ring' }));
+        }
+        await wait(1300);
+        glow.classList.remove('is-on');
+      } else await wait(1300);
+      await wait(1700);
+    }
+    if (state !== 'ringing') return;
+    state = 'missed';
+    showHint('someone tried to call. click the phone');
+  }
+  (document.readyState === 'complete' ? Promise.resolve() : new Promise(resolve => window.addEventListener('load', resolve, { once: true }))).then(ring);
+
+  /* --- Santa's voice --- */
+  const voices = {};
+  function loadVoice(n) {                                    // only asked for once the telephone is answered
+    if (!voices[n]) {
+      voices[n] = fetch(`assets/santa-${n}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(data => new Promise((resolve, reject) => { openSound(); sound.ctx.decodeAudioData(data, resolve, reject); }))
+        .catch(() => { delete voices[n]; return null; });
+    }
+    return voices[n];
+  }
+  let voice = null, hiss = null, letGo = null;
+  function hushVoice() {
+    [voice, hiss].forEach(v => {
+      if (!v) return;
+      const t = sound.ctx.currentTime;
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setTargetAtTime(0, t, 0.03);
+      v.source.onended = null;
+      try { v.source.stop(t + 0.2); } catch { /* already over */ }
+    });
+    voice = hiss = null;
+    if (letGo) letGo();
+  }
+  // The open line underneath: hiss and a few soft pops
+  function openLine() {
+    const out = soundOut();
+    if (!out || hiss) return;
+    const ctx = sound.ctx, source = ctx.createBufferSource(), gain = ctx.createGain(), band = ctx.createBiquadFilter();
+    source.buffer = lineCrackle();
+    source.loop = true;
+    band.type = 'bandpass';
+    band.frequency.value = 1500;
+    band.Q.value = 0.5;
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.13, ctx.currentTime + 0.15);
+    source.connect(band).connect(gain).connect(out);
+    source.start();
+    hiss = { source, gain };
+  }
+  // One of the four lines, down an old telephone: a narrow band, a carbon microphone's rough
+  // edge, and a level that wavers a little. Resolves when he has finished (at once if muted)
+  async function speak(n) {
+    const mine = run;
+    if (!sound.on) return;
+    const buffer = await Promise.race([loadVoice(n), wait(5000)]);
+    const out = soundOut();
+    if (!buffer || !out || mine !== run) return;
+    const ctx = sound.ctx, source = ctx.createBufferSource(), low = ctx.createBiquadFilter(), high = ctx.createBiquadFilter();
+    const rough = ctx.createWaveShaper(), flutter = ctx.createGain(), gain = ctx.createGain();
+    source.buffer = buffer;
+    low.type = 'highpass';  low.frequency.value = 300;
+    high.type = 'lowpass';  high.frequency.value = 3400;
+    rough.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(2.2 * (i / 512 - 1)) / Math.tanh(2.2));
+    rough.oversample = '2x';
+    const steps = Math.max(4, Math.round(buffer.duration * 9));
+    let level = 1;
+    flutter.gain.setValueCurveAtTime(Float32Array.from({ length: steps }, () => { level += (1 - level) * 0.35 + (Math.random() - 0.5) * 0.14; return level; }), ctx.currentTime, buffer.duration);
+    gain.gain.value = SANTA_VOLUME;
+    source.connect(low).connect(high).connect(rough).connect(flutter).connect(gain).connect(out);
+    const mineVoice = voice = { source, gain };
+    live.hidden = false;
+    await new Promise(resolve => {
+      letGo = () => { letGo = null; resolve(); };
+      source.onended = letGo;
+      source.start();
+    });
+    if (voice === mineVoice) voice = null;
+    if (!voice) live.hidden = true;
+  }
+  // Muted while he speaks: the telegram goes on alone
+  $('soundToggle').addEventListener('click', () => { if (!sound.on && voice) voice.source.stop(); });
+
+  /* --- The telegram --- */
+  const cells = [];                                          // every letter on the strips, in order (spaces left out)
+  function layStrips() {
+    const pen = document.createElement('canvas').getContext('2d');
+    const cs = getComputedStyle(strips);
+    pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const lines = telegramLines(parts, s => pen.measureText(s).width, strips.clientWidth - 26);
+    const random = seededRandom(2412);
+    cells.length = 0;
+    strips.replaceChildren(...lines.map(line => {
+      const strip = presentEl('span', 'telegram__strip');
+      strip.style.rotate = `${((random() - 0.5) * 1.1).toFixed(2)}deg`;
+      strip.style.marginLeft = `${(random() * 7).toFixed(1)}px`;
+      const letters = [...line];
+      letters.forEach((ch, i) => {
+        const el = presentEl('span', 'telegram__letter', ch);
+        if (GREEK.test(ch)) el.classList.add('is-greek');
+        strip.append(el);
+        if (ch === ' ') return;
+        const stop = letters.slice(Math.max(0, i - 3), i + 1).join('') === 'STOP' && (i + 1 === letters.length || letters[i + 1] === ' ');
+        cells.push({ el, strip, stop });
+      });
+      return strip;
+    }));
+  }
+  const inked = n => cells.slice(0, n).forEach(c => { c.el.classList.add('is-on'); c.strip.classList.add('is-on'); });
+  const count = (...texts) => [...texts.join('').replace(/ /g, '')].length;
+  let typed = 0;
+  async function typeTo(n, pace = 35) {
+    const mine = run;
+    while (typed < n) {
+      const c = cells[typed++];
+      if (!c) return;
+      cells[typed - 2]?.el.classList.remove('is-caret');
+      if (!c.strip.classList.contains('is-on')) {
+        c.strip.classList.add('is-on');
+        if (gram.scrollHeight > gram.clientHeight) c.strip.scrollIntoView({ block: 'nearest', behavior: 'smooth' });   // on a low screen the paper follows the typing
+      }
+      c.el.classList.add('is-on', 'is-caret');
+      presentNoise(0.018, x => (1 - x) ** 3, 'bandpass', 2500 + Math.random() * 900, 1.2, voice ? 0.045 : 0.1);
+      if (c.stop) presentThump(voice ? 0.02 : 0.045, 150, 70);
+      await wait(c.stop ? 330 : pace);
+      if (mine !== run) return;
+    }
+  }
+  function setDone(done) {
+    skip.hidden = done;
+    actions.hidden = !done;
+    if (!done) return;
+    strips.querySelector('.is-caret')?.classList.remove('is-caret');
+  }
+  async function play() {
+    const mine = ++run;
+    const still = () => mine === run;
+    parts = telegramParts();
+    typed = 0;
+    full.textContent = '';
+    live.hidden = true;
+    layStrips();
+    write.hidden = parts.hasLetter;
+    setDone(false);
+    gram.scrollTop = 0;
+    if (reduceMotion) {
+      finish();
+      openLine();
+      for (const n of [1, parts.hasLetter ? 2 : 3, 4]) { await speak(n); if (!still()) return; }
+      hushVoice();
+      return;
+    }
+    openLine();
+    const a = count(parts.greet), b = a + count(parts.letter), c = b + count(parts.leave);
+    const first = speak(1);
+    await wait(500);
+    if (!still()) return;
+    await typeTo(a, 120);                                    // the name, slowly, while he says hello
+    await first;
+    if (!still()) return;
+    const second = speak(parts.hasLetter ? 2 : 3);
+    await typeTo(b);
+    if (!still()) return;
+    await wait(300);
+    await typeTo(c);
+    await second;
+    if (!still()) return;
+    const last = speak(4);
+    await typeTo(cells.length);
+    if (!still()) return;
+    finish();
+    await last;
+    if (still()) hushVoice();                                // the line goes quiet
+  }
+  function finish() {
+    typed = cells.length;
+    inked(typed);
+    setDone(true);
+    full.textContent = `Telegram from the North Pole. ${parts.greet} ${parts.letter} ${parts.leave} ${parts.look}`;
+    if (gram.contains(document.activeElement) || document.activeElement === document.body) $('telegramLook').focus({ preventScroll: true });
+    if (gram.scrollHeight > gram.clientHeight) gram.scrollTo({ top: gram.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+  skip.addEventListener('click', () => { run++; hushVoice(); live.hidden = true; finish(); });
+
+  function pick() { lifted = true; phoneUp = true; document.dispatchEvent(new CustomEvent('phone:line')); }
+  function putDown() {
+    if (!lifted) return;
+    lifted = false;
+    phoneUp = false;
+    phone.lower().then(() => document.dispatchEvent(new CustomEvent('phone:line')));
+  }
+  async function answer() {                                  // the receiver is already on its way up
+    from = document.activeElement;
+    state = 'answered';
+    hint.hidden = true;
+    glow.classList.remove('is-on');
+    receiver.getAnimations().forEach(a => { if (a.id === 'ring') a.cancel(); });
+    const mine = ++run;
+    pick();
+    openSound();
+    if (sound.on) { const has = !!getSantaLetter(); [1, has ? 2 : 3, 4].forEach(loadVoice); }
+    openLine();
+    sleighBells({ delay: 0.35, seconds: 1.9, peak: 0.05 });
+    await Promise.all([tarotFontsReady(), wait(reduceMotion ? 300 : 1500)]);
+    if (mine !== run) return;
+    show();
+    play();
+  }
+  function show() {
+    gram.hidden = false;
+    hint.hidden = true;
+    document.body.classList.add('is-on-phone');              // the speaker switch stays in reach, as on the carol line
+    gram.focus({ preventScroll: true });
+  }
+  // The telegram again, all of it, without the call (with today's letter, if they have written one since)
+  function reopen() {
+    from = document.activeElement;
+    run++;
+    parts = telegramParts();
+    show();
+    layStrips();
+    write.hidden = parts.hasLetter;
+    finish();
+  }
+  function close(focus = true) {
+    if (gram.hidden) return;
+    run++;
+    hushVoice();
+    gram.hidden = true;
+    document.body.classList.remove('is-on-phone');
+    showHint('Santa’s telegram');
+    if (focus && from && from.isConnected && from !== document.body && from !== hint) from.focus({ preventScroll: true });
+    putDown();
+  }
+  $('telegramReplay').addEventListener('click', () => {
+    run++;
+    hushVoice();
+    if (!lifted) { phone.lift(); pick(); }
+    gram.focus({ preventScroll: true });
+    play();
+  });
+  $('telegramClose').addEventListener('click', () => close());
+  write.addEventListener('click', () => { close(false); $('santaTab').click(); });
+  $('telegramLook').addEventListener('click', () => { close(false); fly(); });
+  let laidAt = 0;
+  window.addEventListener('resize', () => requestAnimationFrame(() => {
+    if (gram.hidden || laidAt === strips.clientWidth) return;
+    laidAt = strips.clientWidth;
+    layStrips();
+    inked(typed);
+  }));
+  document.addEventListener('keydown', e => {
+    if (gram.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const items = [...gram.querySelectorAll('button, a'), $('soundToggle')].filter(b => !b.closest('[hidden]'));
+      const i = items.indexOf(document.activeElement);
+      items[i < 0 ? (e.shiftKey ? items.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus({ preventScroll: true });
+    }
+  });
+  document.addEventListener('visibilitychange', () => {      // another tab: he waits
+    if (gram.hidden || !sound.ctx) return;
+    (document.hidden ? sound.ctx.suspend() : sound.ctx.resume()).catch(() => {});
+  });
+
+  /* --- The sleigh --- */
+  const night = presentEl('div', 'sleigh-sky');
+  night.setAttribute('aria-hidden', 'true');
+  night.hidden = true;
+  placeInScene(night, WINDOW_GLASS);
+  night.innerHTML = `<div class="sleigh-moon"></div><canvas class="sleigh-dust"></canvas><div class="sleigh"><span class="sleigh__glow"></span>${sleighSVG('focusable="false"')}</div>`;
+  $('snow').before(night);                                   // behind the falling snow, like everything out there
+  const moon = night.querySelector('.sleigh-moon'), dust = night.querySelector('.sleigh-dust'), sleigh = night.querySelector('.sleigh');
+  moon.style.left = `${MOON.x * 100}%`;
+  moon.style.top = `${MOON.y * 100}%`;
+  moon.style.width = `${MOON.r * 200}%`;
+  const dusk = presentEl('div', 'room-dim room-dusk');
+  inner.querySelector('.room-dim').after(dusk);
+  const merry = presentEl('p', 'merry');
+  merry.setAttribute('role', 'status');
+  document.body.append(merry);
+  // One soft gold spark, drawn once, stamped many times
+  let spark = null;
+  function goldSpark() {
+    if (spark) return spark;
+    spark = sizedCanvas(32, 32);
+    const s = spark.getContext('2d'), g = s.createRadialGradient(16, 16, 0, 16, 16, 16);
+    const css = getComputedStyle(document.documentElement), token = name => css.getPropertyValue(name).trim();
+    g.addColorStop(0, token('--headlight'));
+    g.addColorStop(0.3, token('--gold'));
+    g.addColorStop(1, `${token('--gold')}00`);               // gold all the way out: a plain "transparent" leaves a dark ring
+    s.fillStyle = g;
+    s.fillRect(0, 0, 32, 32);
+    return spark;
+  }
+  function drawSparks(c, sparks, dt, unit) {
+    c.globalCompositeOperation = 'lighter';
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.age += dt;
+      if (p.age > p.life) { sparks.splice(i, 1); continue; }
+      if (p.age < 0) continue;
+      p.vx *= 1 - 0.9 * dt;
+      p.vy += p.fall * unit * dt;
+      p.x += (p.vx + Math.sin(p.age * 3 + p.seed) * 5 * unit) * dt;
+      p.y += p.vy * dt;
+      const a = Math.min(1, p.age * 9) * (1 - p.age / p.life) * (0.65 + 0.35 * Math.sin(p.age * 14 + p.seed));
+      c.globalAlpha = Math.max(0, a);
+      c.drawImage(goldSpark(), p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    }
+    c.globalAlpha = 1;
+  }
+  let flying = false, merryTimer = 0;
+  async function fly() {
+    if (flying) return;
+    flying = true;
+    clearTimeout(merryTimer);
+    merry.classList.remove('is-on');
+    glideTo((WINDOW_GLASS.x + WINDOW_GLASS.w / 2) / 100);
+    night.hidden = false;
+    sleigh.style.visibility = 'hidden';
+    void night.offsetWidth;                                  // so the moon fades in, not pops in
+    scene.classList.add('is-sleigh');
+    night.classList.add('has-moon');
+    await wait(reduceMotion ? 700 : 1900);
+    const seconds = reduceMotion ? 10 : 6.2;
+    sleighBells({ seconds: seconds + 1.6, peak: 0.13, from: -0.85, to: 0.85, fade: 0.5 });
+    await new Promise(done => {
+      const w = night.offsetWidth, h = night.offsetHeight, dpr = Math.min(2, window.devicePixelRatio || 1), unit = w / 340;
+      dust.width = Math.round(w * dpr);
+      dust.height = Math.round(h * dpr);
+      const c = dust.getContext('2d'), sparks = [];
+      const long = w * 0.6, tall = long * SLEIGH_VIEW.h / SLEIGH_VIEW.w;
+      sleigh.style.width = `${long}px`;
+      sleigh.style.visibility = '';
+      const arc = x => MOON.y * h + h * 0.085 * ((x / w - MOON.x - 0.12) ** 2 - 0.0144);   // through the moon, highest just after it
+      const start = performance.now();
+      let last = start, owed = 0;
+      const step = now => {
+        const dt = Math.min(0.05, (now - last) / 1000), t = (now - start) / 1000, p = t / seconds;
+        last = now;
+        const x = -long / 2 + (w + long * 1.06) * p;
+        const bob = reduceMotion ? 0 : Math.sin(t * 3.1) * 2.2 * unit;
+        const y = arc(x) + bob, tilt = Math.atan2(arc(x + 1) - arc(x - 1), 2) + (reduceMotion ? 0 : Math.cos(t * 3.1) * 0.012);
+        sleigh.style.transform = `translate(${x - long / 2}px, ${y - tall / 2}px) rotate(${tilt}rad)`;
+        if (!reduceMotion) {
+          c.setTransform(dpr, 0, 0, dpr, 0, 0);
+          c.globalCompositeOperation = 'source-over';
+          c.clearRect(0, 0, w, h);
+          if (p < 1) {
+            owed += dt * 190;
+            for (; owed >= 1; owed--) {                      // from the runners, a few from the hooves
+              const along = Math.random() < 0.72 ? -0.5 + Math.random() * 0.18 : -0.3 + Math.random() * 0.75;
+              sparks.push({
+                x: x + along * long, y: y + tilt * along * long + tall * (0.1 + Math.random() * 0.32),
+                vx: -(6 + Math.random() * 20) * unit, vy: (Math.random() * 8 - 2) * unit, fall: 7 + Math.random() * 9,
+                r: (1.1 + Math.random() ** 2 * 3.6) * unit, age: 0, life: 1.1 + Math.random() * 1.7, seed: Math.random() * 7,
+              });
+            }
+          }
+          drawSparks(c, sparks, dt, unit);
+        }
+        if (p < 1 || sparks.length) requestAnimationFrame(step);
+        if (p >= 1 && !done.called) { done.called = true; sleigh.style.visibility = 'hidden'; done(); }
+      };
+      requestAnimationFrame(step);
+    });
+    if (!reduceMotion) shopSparks();
+    await wait(reduceMotion ? 200 : 700);
+    scene.classList.remove('is-sleigh');                     // the lights come back; the moon stays up
+    merry.textContent = 'merry Christmas ✨';
+    merry.classList.add('is-on');
+    merryTimer = setTimeout(() => merry.classList.remove('is-on'), 12000);
+    flying = false;
+  }
+  // A last handful comes down inside the shop
+  function shopSparks() {
+    const canvas = presentEl('canvas', 'shop-dust');
+    canvas.setAttribute('aria-hidden', 'true');
+    stage.after(canvas);
+    const w = innerWidth, h = innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1), unit = h / 700;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const c = canvas.getContext('2d');
+    c.scale(dpr, dpr);
+    const sparks = Array.from({ length: 44 }, () => ({
+      x: Math.random() * w, y: h * (-0.02 + Math.random() * 0.4), vx: 0, vy: (18 + Math.random() * 30) * unit, fall: 9,
+      r: (1.4 + Math.random() ** 2 * 4) * unit, age: -Math.random() * 1.6, life: 2.4 + Math.random() * 2.2, seed: Math.random() * 7,
+    }));
+    let last = performance.now();
+    const step = now => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      c.globalCompositeOperation = 'source-over';
+      c.clearRect(0, 0, w, h);
+      drawSparks(c, sparks, dt, unit);
+      if (sparks.length) requestAnimationFrame(step); else canvas.remove();
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* --- The story picture (the same system as the others) --- */
+  const card = $('telegramCard'), view = $('telegramCanvas'), viewCtx = view.getContext('2d');
+  const waitNote = $('telegramWait'), zoomOpen = $('telegramZoomOpen');
+  const swatches = [...card.querySelectorAll('.receipt-swatch')];
+  let bg = 'shop', ground = null, art = null, blob = null, storyRun = 0;
+  try { const b = localStorage.getItem(TELEGRAM_BG_KEY); if (RECEIPT_BGS.includes(b)) bg = b; } catch { /* private mode */ }
+  const showBg = () => swatches.forEach(s => s.setAttribute('aria-pressed', String(s.dataset.bg === bg)));
+  const paint = k => paintTelegramStory(ground, parts, art, bg, k);
+  function fit() {
+    if (card.hidden) return;
+    const maxH = window.innerWidth < 900 ? window.innerHeight - 72 : window.innerHeight * 0.92;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const maxW = Math.min(window.innerWidth - 24, window.innerWidth < 640 ? Infinity : 720) - padX;
+    for (let pass = 0; pass < 2; pass++) {
+      const chrome = card.scrollHeight - view.offsetHeight;
+      const h = Math.floor(Math.max(200, Math.min(maxH - chrome, maxW * 16 / 9)));
+      view.style.height = `${h}px`;
+      view.style.width = `${Math.round(h * 9 / 16)}px`;
+    }
+    const k = storyScale(view.offsetHeight);
+    if (Math.abs(k - view.width / STORY_W) < 1e-6) return;
+    view.width = Math.round(STORY_W * k);
+    view.height = Math.round(STORY_H * k);
+    if (ground && art) viewCtx.drawImage(paint(k), 0, 0);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(fit));
+  async function drawStory(fade) {
+    const mine = ++storyRun;
+    await tarotFontsReady();
+    const ink = getComputedStyle(document.documentElement).getPropertyValue('--sleigh-ink').trim();
+    const [g, picture] = await Promise.all([storyGround(bg), svgImage(sleighSVG(`width="1800" height="400" color="${ink}"`))]);
+    if (mine !== storyRun) return;
+    ground = g;
+    art = picture;
+    const whole = paint(1);
+    blob = new Promise(resolve => whole.toBlob(resolve, 'image/png'));
+    const shown = paint(view.width / STORY_W);
+    waitNote.hidden = true;
+    zoomOpen.hidden = false;
+    if (!fade || reduceMotion) { viewCtx.drawImage(shown, 0, 0); return; }
+    const before = copyCanvas(view), start = performance.now();
+    const stepFade = now => {
+      if (mine !== storyRun) return;
+      const a = Math.min(1, (now - start) / 250);
+      viewCtx.globalAlpha = 1;
+      viewCtx.drawImage(before, 0, 0);
+      viewCtx.globalAlpha = a;
+      viewCtx.drawImage(shown, 0, 0);
+      viewCtx.globalAlpha = 1;
+      if (a < 1) requestAnimationFrame(stepFade);
+    };
+    requestAnimationFrame(stepFade);
+  }
+  $('telegramStory').addEventListener('click', () => {
+    close(false);
+    card.hidden = false;
+    ground = null;
+    blob = null;
+    waitNote.hidden = false;
+    zoomOpen.hidden = true;
+    viewCtx.clearRect(0, 0, view.width, view.height);
+    showBg();
+    fit();
+    card.scrollTop = 0;
+    drawStory(false);
+    $('telegramSave').focus({ preventScroll: true });
+  });
+  function closeStory(back) {
+    if (card.hidden) return;
+    storyRun++;
+    card.hidden = true;
+    if (!back) { if (from && from.isConnected && from !== hint) from.focus({ preventScroll: true }); return; }
+    reopen();
+  }
+  $('telegramBack').addEventListener('click', () => closeStory(true));
+  $('telegramCardClose').addEventListener('click', () => closeStory(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) closeStory(false); });
+  document.addEventListener('pointerdown', e => {
+    if (card.hidden || card.contains(e.target) || storyZoom.contains(e.target)) return;
+    closeStory(false);
+  });
+  swatches.forEach(s => s.addEventListener('click', () => {
+    if (bg === s.dataset.bg) return;
+    bg = s.dataset.bg;
+    try { localStorage.setItem(TELEGRAM_BG_KEY, bg); } catch { /* fine: just this visit */ }
+    showBg();
+    drawStory(true);
+  }));
+  zoomOpen.addEventListener('click', () => { if (ground && art) storyZoom.open(paint, zoomOpen); });
+  $('telegramSave').addEventListener('click', async () => {
+    const png = await blob;
+    if (!png) return;
+    const name = 'santa-called-me.png', file = new File([png], name, { type: 'image/png' }), done = $('telegramStoryStatus');
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        done.textContent = 'Saved for your story.';
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(png), a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    done.textContent = 'Saved for your story.';
+  });
+
+  strips.closest('.telegram__paper').style.setProperty('--grain', `url(${makeGrain('#ffffff').toDataURL()})`);
+  return { wants: () => state === 'ringing' || state === 'missed', answer };
+}
+
+// The picture: the moon and the sleigh in the top corner, the telegram large under them
+function paintTelegramStory(ground, parts, sleigh, bg, k = 1) {
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue(name).trim();
+  const light = bg === 'cream';
+  const c = sizedCanvas(Math.round(STORY_W * k), Math.round(STORY_H * k));
+  const o = c.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(ground, 0, 0, c.width, c.height);
+  o.scale(k, k);
+  const tracked = (str, size, x0, y, tr, { align = 'center', weight = '' } = {}) => {
+    o.font = `${weight} ${size}px "Courier Prime"`;
+    o.textAlign = 'left';
+    o.textBaseline = 'alphabetic';
+    const w = [...str].reduce((sum, ch) => sum + o.measureText(ch).width + tr, -tr);
+    let x = align === 'center' ? x0 - w / 2 : x0;
+    [...str].forEach(ch => { o.fillText(ch, x, y); x += o.measureText(ch).width + tr; });
+    return w;
+  };
+
+  // the telegram's size comes from its words: the largest type that fits its room
+  const W = 900, PAD = 62, HEAD = 214, FOOT = 58;
+  let size = 46, lines, lineH;
+  do {
+    size -= 1;
+    o.font = `${size}px "Courier Prime", "Courier New", monospace`;
+    lines = telegramLines(parts, s => o.measureText(s).width, W - 2 * PAD - 44);
+    lineH = Math.round(size * 1.86);
+  } while (HEAD + FOOT + lines.length * lineH > 950 && size > 26);
+  const H = HEAD + FOOT + lines.length * lineH;
+  const top = 548 + Math.max(0, (950 - H) / 2) * 0.55, cy = top + H / 2;
+
+  // the moon, then the sleigh across it
+  const mx = 838, my = Math.min(452, top - 136), mr = 104, moonlight = token('--moon');
+  const halo = o.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 2.5);
+  halo.addColorStop(0, moonlight);
+  halo.addColorStop(1, `${moonlight}00`);
+  o.globalAlpha = light ? 0.9 : 0.3;
+  o.fillStyle = halo;
+  o.beginPath();
+  o.arc(mx, my, mr * 2.5, 0, Math.PI * 2);
+  o.fill();
+  o.globalAlpha = 1;
+  o.fillStyle = moonlight;
+  if (light) { o.shadowColor = token('--gold'); o.shadowBlur = 40 * k; }
+  o.beginPath();
+  o.arc(mx, my, mr, 0, Math.PI * 2);
+  o.fill();
+  o.shadowBlur = 0;
+  if (sleigh) {
+    o.save();
+    o.translate(mx - 118, my + 4);
+    o.rotate(-0.07);
+    if (!light) { o.shadowColor = moonlight; o.shadowBlur = 12 * k; }      // a thin rim of moonlight, so it reads on a dark ground
+    o.drawImage(sleigh, -245, -245 * SLEIGH_VIEW.h / SLEIGH_VIEW.w, 490, 490 * SLEIGH_VIEW.h / SLEIGH_VIEW.w);
+    o.restore();
+  }
+
+  o.fillStyle = token(light ? '--ink' : '--cream');
+  tracked('SANTA CALLED ME TONIGHT · LIBRAIRIE DE NOËL', 24, STORY_W / 2, 292, 5);
+
+  // the paper
+  o.save();
+  o.translate(STORY_W / 2, cy);
+  o.rotate(-2.2 * Math.PI / 180);
+  const x = -W / 2, y = -H / 2;
+  [[60, 30, 0.45], [9, 4, 0.35]].forEach(([blur, dy, a]) => {
+    o.shadowColor = `rgb(8 4 10 / ${light ? a * 0.6 : a})`;
+    o.shadowBlur = blur * k;
+    o.shadowOffsetY = dy * k;
+    o.fillStyle = token('--telegram');
+    o.fillRect(x, y, W, H);
+  });
+  o.shadowColor = 'transparent';
+  o.fillStyle = o.createPattern(makeGrain('#ffffff'), 'repeat');
+  o.fillRect(x, y, W, H);
+  o.fillStyle = token('--ink');
+  tracked('TÉLÉGRAMME · PÔLE NORD → PARIS', 31, 0, y + 82, 5.4, { weight: 'bold' });
+  o.fillRect(x + PAD, y + 110, W - 2 * PAD, 3);
+  o.fillRect(x + PAD, y + 118, W - 2 * PAD, 1.5);
+  o.globalAlpha = 0.7;
+  tracked('Nº 2412 · 24 DÉCEMBRE', 21, x + PAD, y + 164, 2, { align: 'left' });
+  o.globalAlpha = 1;
+
+  // the pasted strips
+  const random = seededRandom(2412);
+  lines.forEach((line, i) => {
+    o.save();
+    o.font = `${size}px "Courier Prime", "Courier New", monospace`;
+    const w = o.measureText(line).width + 32, h = size * 1.5;
+    const sx = x + PAD + random() * 10, sy = y + HEAD + i * lineH;
+    o.translate(sx + w / 2, sy + h / 2);
+    o.rotate((random() - 0.5) * 0.014);
+    o.shadowColor = 'rgb(60 40 16 / 0.34)';
+    o.shadowBlur = 5 * k;
+    o.shadowOffsetY = 2 * k;
+    o.fillStyle = token('--telegram-strip');
+    o.fillRect(-w / 2, -h / 2, w, h);
+    o.shadowColor = 'transparent';
+    o.fillStyle = token('--ink');
+    o.textAlign = 'left';
+    o.textBaseline = 'middle';
+    o.fillText(line, -w / 2 + 16, size * 0.05);
+    if (GREEK.test(line)) {
+      o.strokeStyle = o.fillStyle;
+      o.lineWidth = size * 0.045;
+      [...line].forEach((ch, n, all) => { if (GREEK.test(ch)) o.strokeText(ch, -w / 2 + 16 + o.measureText(all.slice(0, n).join('')).width, size * 0.05); });
+    }
+    o.restore();
+  });
+
+  // URGENT: a rubber stamp, worn where the ink didn't take
+  const stamp = sizedCanvas(300, 110), s = stamp.getContext('2d');
+  s.strokeStyle = s.fillStyle = token('--stamp-red');
+  s.lineWidth = 7;
+  s.strokeRect(8, 8, 284, 94);
+  s.lineWidth = 2.5;
+  s.strokeRect(18, 18, 264, 74);
+  s.font = 'bold 60px "Courier Prime"';
+  s.textAlign = 'center';
+  s.textBaseline = 'middle';
+  s.fillText('URGENT', 150, 60);
+  s.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 900; i++) { s.globalAlpha = 0.1 + random() * 0.5; s.fillRect(random() * 300, random() * 110, 1 + random() * 2.4, 1 + random() * 2.4); }
+  o.save();
+  o.translate(x + W - PAD - 92, y + 154);
+  o.rotate(-0.12);
+  o.globalAlpha = 0.86;
+  o.globalCompositeOperation = 'multiply';
+  o.drawImage(stamp, -102, -37.4, 204, 74.8);
+  o.restore();
+  o.restore();
+
+  o.fillStyle = token(light ? '--ink' : '--cream');
+  o.textAlign = 'center';
+  o.textBaseline = 'alphabetic';
+  o.font = '30px "Courier Prime"';
+  o.fillText('answer the call → librairiedenoel.netlify.app', STORY_W / 2, 1604);
+  o.globalAlpha = 0.65;
+  tracked('DESIGNED BY @EIRINIDESIGNS', 16, STORY_W / 2, 1646, 3);
+  o.globalAlpha = 1;
+  return c;
 }
 
 
@@ -12583,7 +13460,7 @@ setupPoinsettias(currentDay);      // two étoiles de Noël on the sill (day 7+)
 setupGlobe(currentDay);            // spin the globe: a Christmas tradition (day 8+)
 setupTree(currentDay);             // the tree waits for its star; parcels not to peek at (day 9+)
 setupReceipt(currentDay);          // print your reading receipt (day 11+)
-setupPhone(currentDay);            // the telephone: not ringing yet (day 12+), the carol line (day 19+)
+setupPhone(currentDay);            // the telephone: not ringing yet (day 12+), the carol line (day 19+), Santa calls (day 20)
 setupNowShowing(currentDay);       // now showing: guess the book behind the film (day 12+)
 setupLightsOut(currentDay);        // lights out: a flashlight escape room (day 13+)
 setupCracker(currentDay);          // a Christmas cracker to pull (day 14+)

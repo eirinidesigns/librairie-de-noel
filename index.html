@@ -32,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=102">
-  <script src="script.js?v=103" defer></script>
+  <link rel="stylesheet" href="style.css?v=108">
+  <script src="script.js?v=112" defer></script>
 </head>
 <body>
 
@@ -315,6 +315,57 @@
     </div>
     <button class="carol__close" id="carolClose" type="button" aria-label="Hang up and close">✕</button>
   </div>
+
+  <!-- ============ SANTA CALLS (day 20) ============
+       The telegram that types itself, and its story picture. Filled in by script.js (10q3). -->
+  <div class="telegram" id="telegram" role="dialog" aria-label="A telegram from the North Pole" tabindex="-1" hidden>
+    <div class="telegram__paper">
+      <button class="note__close" id="telegramClose" type="button" aria-label="Hang up and close">✕</button>
+      <p class="telegram__head">TÉLÉGRAMME · PÔLE NORD → PARIS</p>
+      <div class="telegram__meta"><span>Nº 2412 · 24 DÉCEMBRE</span><span class="telegram__urgent">URGENT</span></div>
+      <p class="visually-hidden" id="telegramFull" role="status"></p>
+      <div class="telegram__strips" id="telegramStrips" aria-hidden="true"></div>
+      <div class="telegram__foot">
+        <div class="telegram__typing">
+          <p class="telegram__live" id="telegramLive" hidden>santa is on the line…</p>
+          <button class="telegram__link" id="telegramSkip" type="button">skip</button>
+        </div>
+        <div class="telegram__actions" id="telegramActions" hidden>
+          <button class="telegram__btn telegram__btn--main" id="telegramLook" type="button">look out the window ✨</button>
+          <button class="telegram__btn" id="telegramWrite" type="button" hidden>write to Santa</button>
+          <button class="telegram__btn" id="telegramStory" type="button">save for your story</button>
+          <button class="telegram__link" id="telegramReplay" type="button">replay Santa’s call</button>
+        </div>
+      </div>
+      <p class="telegram__credit">Santa’s voice: <a href="https://elevenlabs.io" target="_blank" rel="noopener">elevenlabs.io</a></p>
+    </div>
+  </div>
+  <aside class="note receipt-card telegram-card is-printed" id="telegramCard" role="dialog" aria-label="Santa’s telegram, as a story picture" tabindex="-1" hidden>
+    <button class="note__close" id="telegramCardClose" type="button" aria-label="Close">✕</button>
+    <div class="receipt-card__out">
+      <div class="receipt-preview">
+        <canvas class="receipt-preview__canvas" id="telegramCanvas" width="1080" height="1920" role="img" aria-label="Santa’s telegram to you, as a story picture"></canvas>
+        <p class="receipt-preview__wait" id="telegramWait" aria-hidden="true">pasting the strips…</p>
+        <button class="receipt-preview__zoom" id="telegramZoomOpen" type="button" aria-label="See it full size" hidden></button>
+      </div>
+      <div class="receipt-card__bg">
+        <span class="receipt-card__bg-label" id="telegramBgLabel">background</span>
+        <div class="receipt-card__swatches" role="group" aria-labelledby="telegramBgLabel">
+          <button class="receipt-swatch" type="button" data-bg="shop" aria-label="the shop" aria-pressed="true"></button>
+          <button class="receipt-swatch" type="button" data-bg="plum" aria-label="night plum" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="bordeaux" aria-label="bordeaux" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="fir" aria-label="fir green" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="midnight" aria-label="midnight blue" aria-pressed="false"></button>
+          <button class="receipt-swatch" type="button" data-bg="cream" aria-label="cream" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="receipt-card__actions">
+        <button class="receipt-card__save" id="telegramSave" type="button">save for your story</button>
+        <button class="receipt-card__again" id="telegramBack" type="button">back</button>
+      </div>
+    </div>
+    <p class="visually-hidden" id="telegramStoryStatus" role="status"></p>
+  </aside>
 
   <!-- ============ THE ORNAMENT WORKSHOP (day 10+) ============
        Opens from a present under the tree. The options and the preview are filled in by script.js. -->
