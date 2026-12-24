@@ -5798,31 +5798,50 @@ function telegramLines(parts, measure, max) {
 }
 
 /* --- Sounds --- */
-// The bell: two high tones a little apart, beaten 25 times a second by the hammer
-function bellRing(delay, seconds) {
+// The telephone's bell, a double ring: 0.4 on, 0.2 off, 0.4 on. Two tones a little apart (440
+// and 480 Hz) with the gongs' brighter ones over them, struck 20 times a second, and after
+// each ring the metal sings on for a moment. Returns a function that cuts it off at once
+const BELL_VOLUME = 0.35;
+function bellRing() {
   const out = soundOut();
-  if (!out) return;
-  const ctx = sound.ctx, t = ctx.currentTime + delay, gain = ctx.createGain(), beat = ctx.createGain(), hammer = ctx.createOscillator(), depth = ctx.createGain();
-  gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(0.05, t + 0.01);
-  gain.gain.setValueAtTime(0.05, t + seconds);
-  gain.gain.exponentialRampToValueAtTime(0.0002, t + seconds + 0.45);   // the gongs ring on a moment
-  beat.gain.value = 0.55;
-  hammer.type = 'triangle';
-  hammer.frequency.value = 25;
-  depth.gain.value = 0.45;
-  hammer.connect(depth).connect(beat.gain);
-  beat.connect(gain).connect(out);
-  [[1174, 0.6], [1244, 0.5], [2920, 0.16], [3105, 0.12]].forEach(([f, g]) => {
-    const osc = ctx.createOscillator(), v = ctx.createGain();
+  if (!out) return null;
+  const ctx = sound.ctx, t0 = ctx.currentTime + 0.02, bus = ctx.createGain(), oscs = [];
+  bus.gain.value = BELL_VOLUME;
+  bus.connect(out);
+  const tone = (f, level, to, from, until, type = 'sine') => {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = type;
     osc.frequency.value = f;
-    v.gain.value = g;
-    osc.connect(v).connect(beat);
-    osc.start(t);
-    osc.stop(t + seconds + 0.5);
+    g.gain.value = level;
+    osc.connect(g).connect(to);
+    osc.start(from);
+    osc.stop(until);
+    oscs.push(osc);
+    return g;
+  };
+  [0, 0.6].forEach(at => {
+    const t = t0 + at, end = t + 0.4;
+    const ring = ctx.createGain(), beat = ctx.createGain();
+    ring.gain.setValueAtTime(0, t);
+    ring.gain.linearRampToValueAtTime(1, t + 0.008);
+    ring.gain.setValueAtTime(1, end);
+    ring.gain.linearRampToValueAtTime(0, end + 0.03);
+    beat.gain.value = 0.55;
+    tone(20, 0.45, beat.gain, t, end + 0.05, 'triangle');              // the hammer
+    beat.connect(ring).connect(bus);
+    [[440, 0.42], [480, 0.42], [1174, 0.27], [1244, 0.22], [2390, 0.14], [2920, 0.09]].forEach(([f, g]) => tone(f, g, beat, t, end + 0.05));
+    [[1174, 0.25, 0.7], [2390, 0.14, 0.5], [3510, 0.08, 0.35]].forEach(([f, g, long]) => {   // the metal, after the hammer
+      const sing = tone(f, 0, bus, end, end + long);
+      sing.gain.setValueAtTime(g, end);
+      sing.gain.exponentialRampToValueAtTime(0.0002, end + long);
+    });
   });
-  hammer.start(t);
-  hammer.stop(t + seconds + 0.5);
+  return () => {
+    const t = ctx.currentTime;
+    bus.gain.setValueAtTime(BELL_VOLUME, t);
+    bus.gain.linearRampToValueAtTime(0, t + 0.012);                     // at once, without a click
+    oscs.forEach(o => { try { o.stop(t + 0.03); } catch { /* over */ } });
+  };
 }
 // Sleigh bells: handfuls of tiny, very high, unrelated tones, four to the second
 function sleighBells({ delay = 0, seconds, peak, from = 0, to = 0, fade = 0.6 }) {
@@ -5892,7 +5911,7 @@ function setupSantaCall(phone) {
     hint.style.left = `${clamp(x - w / 2, 14, innerWidth - w - 14)}px`;
     hint.style.top = `${r.top - hint.offsetHeight - r.height * 0.14}px`;
   }
-  const showHint = text => { hint.textContent = text; hint.hidden = false; placeHint(); };
+  const showHint = (text, paper = false) => { hint.textContent = text; hint.classList.toggle('is-paper', paper); hint.hidden = false; placeHint(); };
   stage.addEventListener('scroll', () => requestAnimationFrame(placeHint), { passive: true });
   window.addEventListener('resize', () => requestAnimationFrame(placeHint));
   document.fonts.ready.then(placeHint);
@@ -5900,35 +5919,82 @@ function setupSantaCall(phone) {
   hint.addEventListener('click', () => {
     if (state === 'answered') reopen();
     else if (hint.dataset.away) glideTo((box.x + box.w / 2) / 100);
-    else phone.pickUp();
+    else if (!silentTap) phone.pickUp();                     // "tap to hear" is not yet an answer
   });
 
-  // Browsers keep a page silent until the first touch: until then it only shows, and from the
-  // first tap or key on it is heard as well
-  let touched = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
-  ['pointerup', 'keydown'].forEach(type => document.addEventListener(type, () => { touched = true; }, { once: true, capture: true }));
+  // Browsers keep a page silent until the first tap or key. That first one, anywhere, opens the
+  // sound; if the telephone is ringing by then, it is heard from that moment. (On a touch screen
+  // it is the finger coming up that counts, and a swipe may not: so we listen until it works.)
+  let audioUnlocked = false, silentTap = false;
+  const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+  function unlocked() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    GESTURES.forEach(type => document.removeEventListener(type, unlock, true));
+    if (state === 'ringing') { ringHint(); if (!answering) pulse(); }
+  }
+  let answering = false;                                     // the gesture is on the telephone itself: no need to ring first
+  function unlock(e) {
+    if (e) {
+      const at = e.changedTouches ? e.changedTouches[0] : e;
+      answering = !!at && at.clientX !== undefined && !(e.target.closest && e.target.closest('button, a, .note')) && onPhone(at.clientX, at.clientY);
+    }
+    if (!openSound()) return;
+    if (sound.ctx.state === 'running') unlocked();
+    else sound.ctx.resume().then(() => { if (sound.ctx.state === 'running') unlocked(); }).catch(() => {});
+  }
+  ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, () => { silentTap = sound.on && !audioUnlocked; }, true));
+  GESTURES.forEach(type => document.addEventListener(type, unlock, true));
+  if (navigator.userActivation && navigator.userActivation.hasBeenActive) unlock();
+
   // Nothing else in front: no card open, no parcel from a friend
   const free = () => !document.hidden && !document.body.classList.contains('is-present-view') && !document.querySelector('[role="dialog"]:not([hidden])');
+  // An iPhone with its side switch on silent mutes web pages too, and doesn't tell us
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  function ringHint() {
+    const silent = sound.on && !audioUnlocked, ios = sound.on && IOS;
+    showHint(`the telephone is ringing…${silent ? ' tap to hear 🔔' : ''}${ios ? '\nturn your sound on 🔈' : ''}`, silent || ios);
+  }
+  let cutBell = null, pulseTimer = 0, glowTimer = 0;
+  const still = () => receiver.getAnimations().forEach(a => { if (a.id === 'ring') a.cancel(); });
+  function stopBell() {
+    if (cutBell) cutBell();
+    cutBell = null;
+  }
+  function stopRinging() {
+    clearTimeout(pulseTimer);
+    clearTimeout(glowTimer);
+    stopBell();
+    still();
+    glow.classList.remove('is-on');
+  }
+  // One double ring, seen and heard together; the next one 3 seconds later
+  function pulse() {
+    stopRinging();
+    pulseTimer = setTimeout(pulse, 3000);
+    if (!free()) return;
+    glow.classList.add('is-on');
+    glowTimer = setTimeout(() => glow.classList.remove('is-on'), 1100);
+    if (audioUnlocked) cutBell = bellRing();
+    if (reduceMotion) return;
+    const shake = Array.from({ length: 11 }, (_, n) => ({ transform: n === 0 || n === 10 ? 'none' : `translateY(${n % 2 ? -5 : -1}%) rotate(${n % 2 ? 1.3 : -1.1}deg)` }));
+    [0, 600].forEach(delay => receiver.animate(shake, { duration: 400, delay, id: 'ring' }));
+  }
+  $('soundToggle').addEventListener('click', () => setTimeout(() => {     // once the toggle itself has switched
+    if (state !== 'ringing') return;
+    ringHint();
+    if (sound.on) pulse(); else stopBell();
+  }));
   async function ring() {
     await wait(4000);
     while (!free()) await wait(700);
     if (state !== 'quiet') return;
     state = 'ringing';
-    showHint('the telephone is ringing…');
-    for (let i = 0; i < 10 && state === 'ringing'; i++) {     // ring ring, pause: ten times is 30 seconds
-      if (free()) {
-        glow.classList.add('is-on');
-        if (touched) { bellRing(0, 0.5); bellRing(0.75, 0.5); }
-        if (!reduceMotion) {
-          const shake = Array.from({ length: 13 }, (_, n) => ({ transform: n === 0 || n === 12 ? 'none' : `translateY(${n % 2 ? -5 : -1}%) rotate(${n % 2 ? 1.3 : -1.1}deg)` }));
-          [0, 750].forEach(delay => receiver.animate(shake, { duration: 500, delay, id: 'ring' }));
-        }
-        await wait(1300);
-        glow.classList.remove('is-on');
-      } else await wait(1300);
-      await wait(1700);
-    }
+    ringHint();
+    pulse();
+    await wait(30000);
     if (state !== 'ringing') return;
+    stopRinging();
     state = 'missed';
     showHint('someone tried to call. click the phone');
   }
@@ -6110,8 +6176,7 @@ function setupSantaCall(phone) {
     from = document.activeElement;
     state = 'answered';
     hint.hidden = true;
-    glow.classList.remove('is-on');
-    receiver.getAnimations().forEach(a => { if (a.id === 'ring') a.cancel(); });
+    stopRinging();
     const mine = ++run, lines = [1, getSantaLetter() ? 2 : 3, 4];
     pick();
     openSound();

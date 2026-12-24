@@ -5780,6 +5780,18 @@ body.is-lights-out .present-spot { visibility: hidden; }
   animation: fade-in 0.6s var(--ease) backwards;
 }
 .phone-hint[hidden] { display: none; }
+/* on a slip of paper while it can't be heard yet: this one asks for a tap */
+.phone-hint.is-paper {
+  max-width: min(236px, calc(100vw - 28px));
+  padding: 9px 14px 7px;
+  background: var(--telegram);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  text-shadow: none;
+  white-space: pre-line;
+  box-shadow: 0 1px 3px var(--paper-shadow), 0 10px 24px var(--paper-shadow);
+}
 .phone-hint[data-away="left"]::before { content: "← "; font-family: var(--font-serif); }
 .phone-hint[data-away="right"]::after { content: " →"; font-family: var(--font-serif); }
 .phone-hint:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
