@@ -5759,18 +5759,18 @@ const SLEIGH_ART = (() => {
 const sleighSVG = (extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -2 ${SLEIGH_VIEW.w} ${SLEIGH_VIEW.h}" ${extra}>${SLEIGH_ART}</svg>`;
 
 const GREEK = /[\u0370-\u03ff]/;                             // Courier Prime has no Greek: the stand-in is thinner, so it gets more ink
-// What the telegram says, a paragraph at a time
+// What the telegram says, a sentence at a time
 function telegramParts() {
   const letter = getSantaLetter();
   const from = letter ? letter.from.trim() : '', wish = letter ? letter.wish.trim() : '';
   const name = from && from.toLocaleUpperCase(GREEK.test(from) ? 'el' : 'en');   // Greek capitals carry no accents
-  const dear = `DEAR ${name || 'READER'} — THIS IS SANTA STOP`;
+  const dear = `DEAR ${name || 'READER'} — THIS IS SANTA.`;
   return {
     hasLetter: !!letter,
     to: name || 'A READER',
     text: letter
-      ? [`${dear} YOUR LETTER REACHED THE NORTH POLE SAFELY STOP${wish ? ` I READ YOUR WISH: “${wish}” STOP IT IS ON MY LIST STOP` : ''}`, 'SLEEP WELL TONIGHT STOP MERRY CHRISTMAS STOP']
-      : [`${dear} I DIDN’T GET A LETTER FROM YOU THIS YEAR STOP THERE IS STILL TIME STOP`, 'MERRY CHRISTMAS STOP'],
+      ? [dear, 'YOUR LETTER REACHED THE NORTH POLE SAFELY.', ...(wish ? [`I READ YOUR WISH: “${wish}”${/[.!?…;]$/.test(wish) ? '' : '.'}`, 'IT IS ON MY LIST.'] : []), 'SLEEP WELL TONIGHT.', 'MERRY CHRISTMAS.']
+      : [dear, 'I DIDN’T GET A LETTER FROM YOU THIS YEAR.', 'THERE IS STILL TIME.', 'MERRY CHRISTMAS.'],
   };
 }
 // The form's printed rows, and the North Pole's own postmark: a rubber stamp, worn where the ink didn't take
@@ -5801,25 +5801,27 @@ function telegramPostmark(color) {
   }
   return c;
 }
-// The strips: two paragraphs, broken where the paper ends (a word too long for a line is cut)
+// The strips: each sentence starts on its own, and is broken where the paper ends (a word too long
+// for a line is cut). "end" marks the strip that finishes a sentence
 function telegramLines(parts, measure, max) {
   const lines = [];
-  parts.text.map(text => text.replace(/ STOP/g, '\u00a0STOP').replace('STOP I ', 'STOP I\u00a0').replace('MERRY CHRISTMAS', 'MERRY\u00a0CHRISTMAS')).forEach(text => {   // a STOP never starts a strip, an I never ends one
+  const add = (text, end = false) => lines.push({ text, end });
+  parts.text.map(text => text.replace(/^I /, 'I\u00a0').replace('MERRY CHRISTMAS', 'MERRY\u00a0CHRISTMAS')).forEach(text => {   // an I never ends a strip
     let line = '';
     text.split(' ').forEach(word => {
       const next = line ? `${line} ${word}` : word;
       if (measure(next) <= max) { line = next; return; }
-      if (line) lines.push(line);
+      if (line) add(line);
       line = word;
       while (measure(line) > max) {
         const letters = [...line];
         let n = letters.length - 1;
         while (n > 1 && measure(letters.slice(0, n).join('')) > max) n--;
-        lines.push(letters.slice(0, n).join(''));
+        add(letters.slice(0, n).join(''));
         line = letters.slice(n).join('');
       }
     });
-    if (line) lines.push(line);
+    if (line) add(line, true);
   });
   return lines;
 }
@@ -6121,18 +6123,17 @@ function setupSantaCall(phone) {
     $('telegramTo').classList.toggle('is-greek', GREEK.test(parts.to));
     const random = seededRandom(2412);
     cells.length = 0;
-    strips.replaceChildren(...lines.map(line => {
+    strips.replaceChildren(...lines.map(({ text, end }) => {
       const strip = presentEl('span', 'telegram__strip');
       strip.style.rotate = `${((random() - 0.5) * 1.1).toFixed(2)}deg`;
       strip.style.marginLeft = `${(random() * 7).toFixed(1)}px`;
-      const letters = [...line];
+      const letters = [...text];
       letters.forEach((ch, i) => {
         const el = presentEl('span', 'telegram__letter', ch);
         if (GREEK.test(ch)) el.classList.add('is-greek');
         strip.append(el);
         if (/\s/.test(ch)) return;
-        const stop = letters.slice(Math.max(0, i - 3), i + 1).join('') === 'STOP' && (i + 1 === letters.length || letters[i + 1] === ' ');
-        cells.push({ el, strip, stop });
+        cells.push({ el, strip, stop: end && i === letters.length - 1 });   // a breath after each sentence
       });
       return strip;
     }));
@@ -6587,7 +6588,7 @@ function paintTelegramStory(ground, parts, sleigh, bg, k = 1) {
 
   // the telegram's size comes from its words: the largest type that fits its room
   const W = 900, PAD = 62, HEAD = 312, FOOT = 142;
-  let size = 46, lines, lineH;
+  let size = 44, lines, lineH;                               // at 43 "DEAR READER — THIS IS SANTA." just fits one strip
   do {
     size -= 1;
     o.font = `${size}px "Courier Prime", "Courier New", monospace`;
@@ -6661,7 +6662,7 @@ function paintTelegramStory(ground, parts, sleigh, bg, k = 1) {
 
   // the pasted strips
   const random = seededRandom(2412);
-  lines.forEach((line, i) => {
+  lines.forEach(({ text: line }, i) => {
     o.save();
     o.font = `${size}px "Courier Prime", "Courier New", monospace`;
     const w = o.measureText(line).width + 32, h = size * 1.5;
