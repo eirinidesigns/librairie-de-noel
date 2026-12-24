@@ -5854,29 +5854,26 @@ body.is-lights-out .present-spot { visibility: hidden; }
 @keyframes telegram-delivered { from { translate: -100vw -5vh; rotate: -14deg; } }
 @keyframes telegram-in { from { translate: 0 26px; rotate: -2.4deg; } }
 .telegram__head {
-  padding-bottom: 12px;
+  padding-bottom: 10px;
   border-bottom: 4px double var(--ink);
-  font-size: 1.1875rem;
+  font-size: 1.75rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
   line-height: 1.2;
   text-align: center;
   white-space: nowrap;
 }
-.telegram__meta { display: flex; align-items: flex-start; justify-content: space-between; margin: 10px 0 14px; min-height: 40px; font-size: 0.8125rem; letter-spacing: 0.06em; color: var(--ink-70); }
-.telegram__urgent {
-  padding: 5px 9px 2px;
-  outline: 3px solid var(--stamp-red);
-  box-shadow: inset 0 0 0 2px var(--telegram), inset 0 0 0 3px var(--stamp-red);
-  color: var(--stamp-red);
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: 0.04em;
-  rotate: -7deg;
-  opacity: 0.85;
-  mix-blend-mode: multiply;
-}
+/* the printed form: who it's from, who it's to, when */
+.telegram__form { margin-bottom: 18px; font-size: 0.9375rem; line-height: 1.3; }
+.telegram__form p { display: flex; padding: 8px 0 4px; border-bottom: 1px solid var(--ink-30); }
+.telegram__form span { flex: 0 0 4.4em; color: var(--ink-70); font-variant-caps: all-small-caps; letter-spacing: 0.08em; }
+.telegram__form b { font-weight: 700; letter-spacing: 0.02em; }
+.telegram__form i { display: inline-block; font-style: normal; }
+.telegram__form .is-greek { -webkit-text-stroke: 0.02em; }
+/* the North Pole's postmark, half on the corner: the paper cuts what falls outside it */
+.telegram__corner { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: multiply; }
+.telegram__corner canvas { position: absolute; left: -4px; top: -10px; width: 112px; height: 112px; rotate: -14deg; opacity: 0.86; }
 /* the message: strips of typed paper pasted on (their room is kept from the start, so nothing jumps) */
 .telegram__strips { font-size: 1.1875rem; line-height: 1.2; }
 .telegram__strip {
@@ -5894,7 +5891,20 @@ body.is-lights-out .present-spot { visibility: hidden; }
 .telegram__letter.is-on { opacity: 1; }
 .telegram__letter.is-greek { -webkit-text-stroke: 0.028em; }
 .telegram__letter.is-caret::after { content: ""; position: absolute; left: 110%; bottom: 0; width: 0.55em; height: 2px; background: var(--ink); animation: caret-blink 0.9s steps(1) infinite; }
-.telegram__foot { display: grid; margin-top: 18px; }
+/* signed by hand once the typing stops, from left to right */
+.telegram__sign {
+  width: fit-content;
+  margin: 8px 18px 0 auto;
+  padding: 0 6px;
+  font-family: var(--font-serif);
+  font-size: 2.875rem;
+  font-style: italic;
+  line-height: 1.1;
+  rotate: -4deg;
+  clip-path: inset(-10% 100% -20% 0);
+}
+.telegram__sign.is-on { clip-path: inset(-10% -4% -20% 0); transition: clip-path 0.8s cubic-bezier(0.4, 0, 0.3, 1); }
+.telegram__foot { display: grid; margin-top: 14px; }
 .telegram__foot > * { grid-area: 1 / 1; }
 .telegram__typing { display: flex; align-items: center; justify-content: space-between; align-self: start; min-height: 44px; }
 .telegram__btn[hidden], .telegram__link[hidden] { display: none; }
@@ -6018,10 +6028,13 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .call__buttons { justify-content: space-between; }
   .telegram { padding-inline: 12px; }
   .telegram__paper { padding: 44px 16px 6px; rotate: -0.5deg; }
-  .telegram__head { font-size: min(0.9375rem, 3.75vw); letter-spacing: 0.05em; }
-  .telegram__meta { margin: 9px 0 6px; min-height: 34px; font-size: 0.75rem; letter-spacing: 0; }
-  .telegram__urgent { font-size: 1.0625rem; }
-  .telegram__strips { font-size: 1rem; }
+  .telegram__head { padding-bottom: 7px; font-size: 1.375rem; letter-spacing: 0.14em; text-indent: 0.14em; }
+  .telegram__form { margin-bottom: 11px; font-size: 0.8125rem; }
+  .telegram__form p { padding: 6px 0 2px; }
+  .telegram__form b { letter-spacing: 0; }
+  .telegram__corner canvas { left: -7px; top: -9px; width: 86px; height: 86px; }
+  .telegram__sign { margin: 2px 12px 0 auto; font-size: 2.25rem; }
+  .telegram__strips { font-size: 0.9375rem; }
   .telegram__strip { margin-bottom: 4px; padding: 5px 7px 2px; }
   .telegram__foot { margin-top: 12px; }
   .telegram__actions { gap: 6px 8px; }
@@ -6032,13 +6045,16 @@ body.is-lights-out .present-spot { visibility: hidden; }
 @media (max-height: 500px) and (min-width: 640px) {
   .telegram { border-top-width: 8px; scrollbar-width: none; scroll-padding-block: 14px; }
   .telegram__paper { width: min(100%, 540px); padding: 24px 28px 8px; }
-  .telegram__head { padding-bottom: 7px; font-size: 1.0625rem; }
-  .telegram__meta { margin: 7px 0 4px; min-height: 32px; }
-  .telegram__urgent { font-size: 1.0625rem; }
+  .telegram__head { padding-bottom: 6px; font-size: 1.375rem; }
+  .telegram__form { margin-bottom: 10px; font-size: 0.875rem; }
+  .telegram__form p { padding: 5px 0 2px; }
+  .telegram__corner canvas { left: -6px; top: -14px; width: 86px; height: 86px; }
+  .telegram__sign { margin-top: 0; font-size: 2.25rem; }
   .telegram__strips { font-size: 1rem; }
   .telegram__strip { margin-bottom: 4px; padding: 4px 8px 1px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .telegram__sign.is-on { transition: none; }
   .telegram, .telegram .telegram__paper, .call, .phone-hint, .sleigh__fore, .sleigh__hind { animation: none; }
   .sleigh__glow { display: block; position: absolute; inset: -60% -8%; background: radial-gradient(ellipse, var(--lamp-core), transparent 66%); opacity: 0.5; }
 }

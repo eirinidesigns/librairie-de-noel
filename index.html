@@ -32,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=110">
-  <script src="script.js?v=114" defer></script>
+  <link rel="stylesheet" href="style.css?v=111">
+  <script src="script.js?v=115" defer></script>
 </head>
 <body>
 
@@ -328,11 +328,17 @@
   </div>
   <div class="telegram" id="telegram" role="dialog" aria-label="A telegram from the North Pole" tabindex="-1" hidden>
     <div class="telegram__paper">
-      <button class="note__close" id="telegramClose" type="button" aria-label="Hang up and close">✕</button>
-      <p class="telegram__head">TÉLÉGRAMME · PÔLE NORD → PARIS</p>
-      <div class="telegram__meta"><span>Nº 2412 · 24 DÉCEMBRE</span><span class="telegram__urgent">URGENT</span></div>
+      <button class="note__close" id="telegramClose" type="button" aria-label="Close">✕</button>
+      <div class="telegram__corner" id="telegramPostmark" aria-hidden="true"></div>
+      <p class="telegram__head">TÉLÉGRAMME</p>
+      <div class="telegram__form">
+        <p><span>FROM:</span><b>SANTA CLAUS · NORTH POLE</b></p>
+        <p><span>TO:</span><b><i id="telegramTo">A READER</i> · <i>LIBRAIRIE DE NOËL, PARIS</i></b></p>
+        <p><span>DATE:</span><b>24 DEC 2026 · 23:59</b></p>
+      </div>
       <p class="visually-hidden" id="telegramFull" role="status"></p>
       <div class="telegram__strips" id="telegramStrips" aria-hidden="true"></div>
+      <p class="telegram__sign" id="telegramSign" aria-hidden="true">— Santa</p>
       <div class="telegram__foot">
         <div class="telegram__typing">
           <button class="telegram__link" id="telegramSkip" type="button">skip</button>

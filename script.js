@@ -5763,21 +5763,48 @@ const GREEK = /[\u0370-\u03ff]/;                             // Courier Prime ha
 function telegramParts() {
   const letter = getSantaLetter();
   const from = letter ? letter.from.trim() : '', wish = letter ? letter.wish.trim() : '';
-  const name = from ? from.toLocaleUpperCase(GREEK.test(from) ? 'el' : 'en') : 'DEAR READER';   // Greek capitals carry no accents
+  const name = from && from.toLocaleUpperCase(GREEK.test(from) ? 'el' : 'en');   // Greek capitals carry no accents
+  const dear = `DEAR ${name || 'READER'} — THIS IS SANTA STOP`;
   return {
     hasLetter: !!letter,
-    text: [
-      letter
-        ? `${name} — YOUR LETTER ARRIVED SAFELY STOP${wish ? ` YOUR WISH ${wish} IS ON MY LIST STOP` : ''}`
-        : 'DEAR READER — THE NORTH POLE MISSED YOUR LETTER STOP THERE IS STILL TIME STOP',
-      'MERRY CHRISTMAS STOP —\u00a0S.',
-    ],
+    to: name || 'A READER',
+    text: letter
+      ? [`${dear} YOUR LETTER REACHED THE NORTH POLE SAFELY STOP${wish ? ` I READ YOUR WISH: “${wish}” STOP IT IS ON MY LIST STOP` : ''}`, 'SLEEP WELL TONIGHT STOP MERRY CHRISTMAS STOP']
+      : [`${dear} I DIDN’T GET A LETTER FROM YOU THIS YEAR STOP THERE IS STILL TIME STOP`, 'MERRY CHRISTMAS STOP'],
   };
+}
+// The form's printed rows, and the North Pole's own postmark: a rubber stamp, worn where the ink didn't take
+const TELEGRAM_FROM = 'SANTA CLAUS · NORTH POLE', TELEGRAM_PLACE = 'LIBRAIRIE DE NOËL, PARIS', TELEGRAM_DATE = '24 DEC 2026 · 23:59';
+function telegramPostmark(color) {
+  const S = 320, c = sizedCanvas(S, S), o = c.getContext('2d');
+  o.translate(S / 2, S / 2);
+  o.strokeStyle = o.fillStyle = color;
+  [[152, 8], [140, 2.5], [88, 4]].forEach(([radius, w]) => { o.lineWidth = w; o.beginPath(); o.arc(0, 0, radius, 0, Math.PI * 2); o.stroke(); });
+  o.font = 'bold 41px "Courier Prime"';
+  textOnCircle(o, 'NORTH POLE', 111, -Math.PI / 2, true);
+  o.font = 'bold 34px "Courier Prime"';
+  textOnCircle(o, '★ ★ ★', 111, Math.PI / 2, false);
+  o.textAlign = 'center';
+  o.textBaseline = 'middle';
+  o.font = 'bold 44px "Courier Prime"';
+  o.fillText('24 DEC', 0, -16);
+  o.fillText('2026', 0, 28);
+  o.setTransform(1, 0, 0, 1, 0, 0);
+  o.globalCompositeOperation = 'destination-out';
+  const random = seededRandom(2412);
+  for (let i = 0; i < 2600; i++) { o.globalAlpha = 0.1 + random() * 0.5; o.fillRect(random() * S, random() * S, 1 + random() * 2.6, 1 + random() * 2.6); }
+  for (let i = 0; i < 6; i++) {
+    o.globalAlpha = 0.22;
+    o.beginPath();
+    o.ellipse(random() * S, random() * S, 14 + random() * 34, 8 + random() * 16, random() * 3, 0, Math.PI * 2);
+    o.fill();
+  }
+  return c;
 }
 // The strips: two paragraphs, broken where the paper ends (a word too long for a line is cut)
 function telegramLines(parts, measure, max) {
   const lines = [];
-  parts.text.map(text => text.replace(/ STOP/g, '\u00a0STOP')).forEach(text => {   // a STOP never starts a strip
+  parts.text.map(text => text.replace(/ STOP/g, '\u00a0STOP').replace('STOP I ', 'STOP I\u00a0').replace('MERRY CHRISTMAS', 'MERRY\u00a0CHRISTMAS')).forEach(text => {   // a STOP never starts a strip, an I never ends one
     let line = '';
     text.split(' ').forEach(word => {
       const next = line ? `${line} ${word}` : word;
@@ -5883,7 +5910,7 @@ function setupSantaCall(phone) {
   const $ = id => document.getElementById(id);
   const stage = $('stage'), scene = $('scene'), inner = scene.querySelector('.scene__inner');
   const receiver = $('layer-phone-receiver');
-  const gram = $('telegram'), strips = $('telegramStrips'), full = $('telegramFull');
+  const gram = $('telegram'), strips = $('telegramStrips'), full = $('telegramFull'), signature = $('telegramSign');
   const call = $('santaCall'), words = $('callWords'), spoken = $('callLine');
   const skip = $('telegramSkip'), actions = $('telegramActions'), write = $('telegramWrite');
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -6090,6 +6117,8 @@ function setupSantaCall(phone) {
     const cs = getComputedStyle(strips);
     pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     const lines = telegramLines(parts, s => pen.measureText(s).width, strips.clientWidth - 26);
+    $('telegramTo').textContent = parts.to;
+    $('telegramTo').classList.toggle('is-greek', GREEK.test(parts.to));
     const random = seededRandom(2412);
     cells.length = 0;
     strips.replaceChildren(...lines.map(line => {
@@ -6140,6 +6169,7 @@ function setupSantaCall(phone) {
     parts = telegramParts();
     typed = 0;
     full.textContent = '';
+    signature.classList.remove('is-on');
     show();
     layStrips();
     write.hidden = parts.hasLetter;
@@ -6151,13 +6181,23 @@ function setupSantaCall(phone) {
     await wait(1150);
     if (mine !== run) return;
     await typeAll();
+    if (mine !== run) return;
+    sign();
+    await wait(900);
     if (mine === run) finish();
+  }
+  // Signed by hand, the last thing on the paper
+  function sign() {
+    strips.querySelector('.is-caret')?.classList.remove('is-caret');
+    signature.classList.add('is-on');
+    if (gram.scrollHeight > gram.clientHeight) signature.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
   }
   function finish() {
     typed = cells.length;
     inked(typed);
+    sign();
     setDone(true);
-    full.textContent = `Telegram from the North Pole. ${parts.text.join(' ')}`;
+    full.textContent = `From Santa Claus, North Pole, to ${parts.to}, Librairie de Noël, Paris. ${parts.text.join(' ')} — Santa`;
     if (gram.contains(document.activeElement) || document.activeElement === document.body) $('telegramStory').focus({ preventScroll: true });
     if (gram.scrollHeight > gram.clientHeight) gram.scrollTo({ top: gram.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
   }
@@ -6216,9 +6256,14 @@ function setupSantaCall(phone) {
   }
   $('callSkip').addEventListener('click', afterCall);
   $('callHang').addEventListener('click', () => { endCall(); showHint('Santa’s telegram'); });
+  let stamped = false;
   function show() {
     gram.hidden = false;
     hint.hidden = true;
+    if (!stamped) {
+      stamped = true;
+      tarotFontsReady().then(() => $('telegramPostmark').append(telegramPostmark(getComputedStyle(document.documentElement).getPropertyValue('--stamp-red').trim())));
+    }
     document.body.classList.add('is-on-phone');              // the speaker switch stays in reach, as on the carol line
     gram.focus({ preventScroll: true });
   }
@@ -6541,16 +6586,16 @@ function paintTelegramStory(ground, parts, sleigh, bg, k = 1) {
   };
 
   // the telegram's size comes from its words: the largest type that fits its room
-  const W = 900, PAD = 62, HEAD = 214, FOOT = 58;
+  const W = 900, PAD = 62, HEAD = 312, FOOT = 142;
   let size = 46, lines, lineH;
   do {
     size -= 1;
     o.font = `${size}px "Courier Prime", "Courier New", monospace`;
     lines = telegramLines(parts, s => o.measureText(s).width, W - 2 * PAD - 44);
     lineH = Math.round(size * 1.86);
-  } while (HEAD + FOOT + lines.length * lineH > 950 && size > 26);
+  } while (HEAD + FOOT + lines.length * lineH > 1000 && size > 26);
   const H = HEAD + FOOT + lines.length * lineH;
-  const top = 548 + Math.max(0, (950 - H) / 2) * 0.55, cy = top + H / 2;
+  const top = 548 + Math.max(0, (1000 - H) / 2) * 0.55, cy = top + H / 2;
 
   // the moon, then the sleigh across it
   const mx = 838, my = Math.min(452, top - 136), mr = 104, moonlight = token('--moon');
@@ -6597,12 +6642,22 @@ function paintTelegramStory(ground, parts, sleigh, bg, k = 1) {
   o.fillStyle = o.createPattern(makeGrain('#ffffff'), 'repeat');
   o.fillRect(x, y, W, H);
   o.fillStyle = token('--ink');
-  tracked('TÉLÉGRAMME · PÔLE NORD → PARIS', 31, 0, y + 82, 5.4, { weight: 'bold' });
-  o.fillRect(x + PAD, y + 110, W - 2 * PAD, 3);
-  o.fillRect(x + PAD, y + 118, W - 2 * PAD, 1.5);
-  o.globalAlpha = 0.7;
-  tracked('Nº 2412 · 24 DÉCEMBRE', 21, x + PAD, y + 164, 2, { align: 'left' });
-  o.globalAlpha = 1;
+  tracked('TÉLÉGRAMME', 46, 0, y + 92, 11, { weight: 'bold' });
+  o.fillRect(x + PAD, y + 120, W - 2 * PAD, 3);
+  o.fillRect(x + PAD, y + 127, W - 2 * PAD, 1.5);
+  // the printed form: who it's from, who it's to
+  [['FROM:', TELEGRAM_FROM], ['TO:', `${parts.to} · ${TELEGRAM_PLACE}`], ['DATE:', TELEGRAM_DATE]].forEach(([label, value], i) => {
+    const base = y + 166 + i * 50, room = W - 2 * PAD - 100;
+    o.globalAlpha = 0.7;
+    tracked(label, 22, x + PAD, base, 2, { align: 'left' });
+    o.globalAlpha = 1;
+    let fs = 27;
+    do { fs -= 1; o.font = `bold ${fs}px "Courier Prime"`; } while (o.measureText(value).width + [...value].length > room && fs > 15);
+    tracked(value, fs, x + PAD + 100, base, 1, { align: 'left', weight: 'bold' });
+    o.globalAlpha = 0.4;
+    o.fillRect(x + PAD, base + 15, W - 2 * PAD, 1.5);
+    o.globalAlpha = 1;
+  });
 
   // the pasted strips
   const random = seededRandom(2412);
@@ -6631,25 +6686,27 @@ function paintTelegramStory(ground, parts, sleigh, bg, k = 1) {
     o.restore();
   });
 
-  // URGENT: a rubber stamp, worn where the ink didn't take
-  const stamp = sizedCanvas(300, 110), s = stamp.getContext('2d');
-  s.strokeStyle = s.fillStyle = token('--stamp-red');
-  s.lineWidth = 7;
-  s.strokeRect(8, 8, 284, 94);
-  s.lineWidth = 2.5;
-  s.strokeRect(18, 18, 264, 74);
-  s.font = 'bold 60px "Courier Prime"';
-  s.textAlign = 'center';
-  s.textBaseline = 'middle';
-  s.fillText('URGENT', 150, 60);
-  s.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 900; i++) { s.globalAlpha = 0.1 + random() * 0.5; s.fillRect(random() * 300, random() * 110, 1 + random() * 2.4, 1 + random() * 2.4); }
+  // signed by hand
   o.save();
-  o.translate(x + W - PAD - 92, y + 154);
-  o.rotate(-0.12);
+  o.translate(x + W - PAD - 24, y + H - 58);
+  o.rotate(-0.07);
+  o.fillStyle = token('--ink');
+  o.textAlign = 'right';
+  o.textBaseline = 'alphabetic';
+  o.font = 'italic 92px "Instrument Serif"';
+  o.fillText('— Santa', 0, 0);
+  o.restore();
+
+  // the postmark, over the corner: what falls outside the paper isn't there
+  o.save();
+  o.beginPath();
+  o.rect(x, y, W, H);
+  o.clip();
+  o.translate(x + 78, y + 58);
+  o.rotate(-0.24);
   o.globalAlpha = 0.86;
   o.globalCompositeOperation = 'multiply';
-  o.drawImage(stamp, -102, -37.4, 204, 74.8);
+  o.drawImage(telegramPostmark(token('--stamp-red')), -77, -77, 154, 154);
   o.restore();
   o.restore();
 
