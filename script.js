@@ -5167,13 +5167,13 @@ function setupPhone(currentDay) {
     else held = receiver.animate([{ transform: 'none' }, { transform: up }], { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
   }
   // Day 20: it rings by itself, and the first call answered is Santa's (10q3)
-  const santa = currentDay === 20 ? setupSantaCall({ base, pickUp: () => pickUp(), lift: raise, lower }) : null;
-  function pickUp() {
+  const santa = currentDay === 20 ? setupSantaCall({ base, pickUp: again => pickUp(again), lower }) : null;
+  function pickUp(santaAgain = false) {
     if (busy) return;                                     // one call at a time
     busy = true;
     if (line) {
       raise();
-      if (santa && santa.wants()) santa.answer(); else line.open();
+      if (santa && (santaAgain || santa.wants())) santa.answer(); else line.open();
       return;
     }
     dialTone();
@@ -5713,12 +5713,24 @@ function setupCarolLine(phone, lower) {
 
 /* ---------- 10q3. Santa calls (day 20) ----------
    Four seconds after the room is ready the telephone rings by itself: a bell, the receiver
-   shaking on its cradle, a glow, a hint. Answer it and a telegram types itself out while Santa
-   speaks down the line (assets/santa-1…4.mp3, sent through an old telephone's narrow band).
-   It uses the letter of day 17, if they posted one. Then: look out of the window. A moon,
-   and his sleigh across it, behind the glass and the snow. */
+   shaking on its cradle, a glow, a hint. Answer it and Santa speaks down the line
+   (assets/santa-1…4.mp3, sent through an old telephone's narrow band), with captions on a
+   strip of paper. The receiver goes down, his sleigh crosses the moon behind the glass and
+   the snow, and then a telegram is delivered, to keep. It uses the letter of day 17, if
+   they posted one. */
 
 const SANTA_VOLUME = 0.6;                                    // his voice, against the other sounds of the shop
+// What he says in each file, and the second each word starts at (set by the pauses in the recordings)
+const SANTA_LINES = {
+  1: { secs: 8.36, text: 'Ho... ho... ho! Hello there, little reader... it’s me. Calling all the way from the North Pole.',
+    at: [0, 0.3, 0.64, 2.2, 2.6, 3.05, 3.45, 4.4, 4.65, 5.62, 6.2, 6.4, 6.52, 6.8, 7.05, 7.2, 7.9] },
+  2: { secs: 6.11, text: 'I got your letter! A bit snowy... but I read every single word.',
+    at: [0.04, 0.2, 0.45, 0.65, 1.9, 2.05, 2.4, 3.56, 3.72, 4.04, 4.72, 5.1, 5.55] },
+  3: { secs: 4.6, text: 'Hmm... no letter from you this year? There’s still time, you know...',
+    at: [0, 0.94, 1.12, 1.45, 1.65, 1.9, 2.1, 3, 3.35, 3.65, 4.05, 4.25] },
+  4: { secs: 5.8, text: 'Now... the sleigh is leaving! Look out of the window... Merry Christmas!',
+    at: [0, 0.74, 0.95, 1.3, 1.5, 2.66, 2.86, 3.05, 3.32, 3.5, 4.38, 4.85] },
+};
 const TELEGRAM_BG_KEY = 'librairie-de-noel:telegram-bg';
 const MOON = { x: 0.575, y: 0.232, r: 0.108 };               // in the window's own box: shares of its width, height, width
 const SLEIGH_VIEW = { w: 900, h: 200 };
@@ -5747,25 +5759,25 @@ const SLEIGH_ART = (() => {
 const sleighSVG = (extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -2 ${SLEIGH_VIEW.w} ${SLEIGH_VIEW.h}" ${extra}>${SLEIGH_ART}</svg>`;
 
 const GREEK = /[\u0370-\u03ff]/;                             // Courier Prime has no Greek: the stand-in is thinner, so it gets more ink
-// What the telegram says, in the parts that Santa's voice waits for
+// What the telegram says, a paragraph at a time
 function telegramParts() {
   const letter = getSantaLetter();
   const from = letter ? letter.from.trim() : '', wish = letter ? letter.wish.trim() : '';
   const name = from ? from.toLocaleUpperCase(GREEK.test(from) ? 'el' : 'en') : 'DEAR READER';   // Greek capitals carry no accents
   return {
     hasLetter: !!letter,
-    greet: `${name} —`,
-    letter: letter
-      ? `GOT YOUR LETTER STOP READ EVERY WORD STOP ${wish ? `YOUR WISH: ${wish} STOP ` : ''}I’LL SEE WHAT I CAN DO STOP`
-      : 'NO LETTER FROM YOU THIS YEAR STOP THERE IS STILL TIME STOP',
-    leave: 'THE SLEIGH IS LEAVING NOW STOP',
-    look: 'LOOK OUT OF THE WINDOW STOP —\u00a0S.',
+    text: [
+      letter
+        ? `${name} — YOUR LETTER ARRIVED SAFELY STOP${wish ? ` YOUR WISH ${wish} IS ON MY LIST STOP` : ''}`
+        : 'DEAR READER — THE NORTH POLE MISSED YOUR LETTER STOP THERE IS STILL TIME STOP',
+      'MERRY CHRISTMAS STOP —\u00a0S.',
+    ],
   };
 }
 // The strips: two paragraphs, broken where the paper ends (a word too long for a line is cut)
 function telegramLines(parts, measure, max) {
   const lines = [];
-  [`${parts.greet} ${parts.letter}`, `${parts.leave} ${parts.look}`].forEach(text => {
+  parts.text.map(text => text.replace(/ STOP/g, '\u00a0STOP')).forEach(text => {   // a STOP never starts a strip
     let line = '';
     text.split(' ').forEach(word => {
       const next = line ? `${line} ${word}` : word;
@@ -5847,12 +5859,13 @@ function sleighBells({ delay = 0, seconds, peak, from = 0, to = 0, fade = 0.6 })
   }
 }
 
-// phone: { base, lift(), lower() } from setupPhone
+// phone: { base, pickUp(again), lower() } from setupPhone
 function setupSantaCall(phone) {
   const $ = id => document.getElementById(id);
   const stage = $('stage'), scene = $('scene'), inner = scene.querySelector('.scene__inner');
   const receiver = $('layer-phone-receiver');
-  const gram = $('telegram'), strips = $('telegramStrips'), full = $('telegramFull'), live = $('telegramLive');
+  const gram = $('telegram'), strips = $('telegramStrips'), full = $('telegramFull');
+  const call = $('santaCall'), words = $('callWords'), spoken = $('callLine');
   const skip = $('telegramSkip'), actions = $('telegramActions'), write = $('telegramWrite');
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   let state = 'quiet';                                       // quiet → ringing → missed, or answered
@@ -5931,22 +5944,20 @@ function setupSantaCall(phone) {
     }
     return voices[n];
   }
-  let voice = null, hiss = null, letGo = null;
+  let voice = null, hiss = null;
   function hushVoice() {
     [voice, hiss].forEach(v => {
       if (!v) return;
       const t = sound.ctx.currentTime;
       v.gain.gain.cancelScheduledValues(t);
       v.gain.gain.setTargetAtTime(0, t, 0.03);
-      v.source.onended = null;
       try { v.source.stop(t + 0.2); } catch { /* already over */ }
     });
     voice = hiss = null;
-    if (letGo) letGo();
   }
   // The open line underneath: hiss and a few soft pops
   function openLine() {
-    const out = soundOut();
+    const out = openSound();
     if (!out || hiss) return;
     const ctx = sound.ctx, source = ctx.createBufferSource(), gain = ctx.createGain(), band = ctx.createBiquadFilter();
     source.buffer = lineCrackle();
@@ -5961,13 +5972,11 @@ function setupSantaCall(phone) {
     hiss = { source, gain };
   }
   // One of the four lines, down an old telephone: a narrow band, a carbon microphone's rough
-  // edge, and a level that wavers a little. Resolves when he has finished (at once if muted)
-  async function speak(n) {
-    const mine = run;
-    if (!sound.on) return;
-    const buffer = await Promise.race([loadVoice(n), wait(5000)]);
-    const out = soundOut();
-    if (!buffer || !out || mine !== run) return;
+  // edge, and a level that wavers a little. With the sound off it still runs, behind the closed
+  // speaker, so switching it on in the middle of a word finds him there
+  function speak(buffer) {
+    const out = openSound();
+    if (!buffer || !out) return;
     const ctx = sound.ctx, source = ctx.createBufferSource(), low = ctx.createBiquadFilter(), high = ctx.createBiquadFilter();
     const rough = ctx.createWaveShaper(), flutter = ctx.createGain(), gain = ctx.createGain();
     source.buffer = buffer;
@@ -5980,18 +5989,33 @@ function setupSantaCall(phone) {
     flutter.gain.setValueCurveAtTime(Float32Array.from({ length: steps }, () => { level += (1 - level) * 0.35 + (Math.random() - 0.5) * 0.14; return level; }), ctx.currentTime, buffer.duration);
     gain.gain.value = SANTA_VOLUME;
     source.connect(low).connect(high).connect(rough).connect(flutter).connect(gain).connect(out);
-    const mineVoice = voice = { source, gain };
-    live.hidden = false;
-    await new Promise(resolve => {
-      letGo = () => { letGo = null; resolve(); };
-      source.onended = letGo;
-      source.start();
-    });
-    if (voice === mineVoice) voice = null;
-    if (!voice) live.hidden = true;
+    source.start();
+    voice = { source, gain, from: ctx.currentTime };
   }
-  // Muted while he speaks: the telegram goes on alone
-  $('soundToggle').addEventListener('click', () => { if (!sound.on && voice) voice.source.stop(); });
+  // A line and its caption: the whole line is laid out at once and each word is inked as he
+  // says it, by the recording's own clock (by the screen's, if there is no recording)
+  async function sayLine(n) {
+    const mine = run, { text, at, secs } = SANTA_LINES[n];
+    const buffer = await Promise.race([loadVoice(n), wait(5000)]);
+    if (mine !== run) return;
+    const inks = text.split(' ').map(w => presentEl('span', 'call__word', w));
+    words.replaceChildren(...inks.flatMap((el, i) => (i ? [' ', el] : [el])));
+    spoken.textContent = text;
+    voice = null;
+    speak(buffer);
+    await new Promise(done => {
+      let t = 0, last = performance.now();
+      const step = now => {
+        if (mine !== run) return done();
+        t += Math.min(0.1, Math.max(0, now - last) / 1000);
+        last = now;
+        if (voice && sound.ctx.state === 'running') t = sound.ctx.currentTime - voice.from;
+        inks.forEach((el, i) => el.classList.toggle('is-on', t >= at[i]));
+        if (t < secs) requestAnimationFrame(step); else done();
+      };
+      requestAnimationFrame(step);
+    });
+  }
 
   /* --- The telegram --- */
   const cells = [];                                          // every letter on the strips, in order (spaces left out)
@@ -6011,7 +6035,7 @@ function setupSantaCall(phone) {
         const el = presentEl('span', 'telegram__letter', ch);
         if (GREEK.test(ch)) el.classList.add('is-greek');
         strip.append(el);
-        if (ch === ' ') return;
+        if (/\s/.test(ch)) return;
         const stop = letters.slice(Math.max(0, i - 3), i + 1).join('') === 'STOP' && (i + 1 === letters.length || letters[i + 1] === ' ');
         cells.push({ el, strip, stop });
       });
@@ -6019,22 +6043,20 @@ function setupSantaCall(phone) {
     }));
   }
   const inked = n => cells.slice(0, n).forEach(c => { c.el.classList.add('is-on'); c.strip.classList.add('is-on'); });
-  const count = (...texts) => [...texts.join('').replace(/ /g, '')].length;
   let typed = 0;
-  async function typeTo(n, pace = 35) {
+  async function typeAll() {
     const mine = run;
-    while (typed < n) {
+    while (typed < cells.length) {
       const c = cells[typed++];
-      if (!c) return;
       cells[typed - 2]?.el.classList.remove('is-caret');
       if (!c.strip.classList.contains('is-on')) {
         c.strip.classList.add('is-on');
         if (gram.scrollHeight > gram.clientHeight) c.strip.scrollIntoView({ block: 'nearest', behavior: 'smooth' });   // on a low screen the paper follows the typing
       }
       c.el.classList.add('is-on', 'is-caret');
-      presentNoise(0.018, x => (1 - x) ** 3, 'bandpass', 2500 + Math.random() * 900, 1.2, voice ? 0.045 : 0.1);
-      if (c.stop) presentThump(voice ? 0.02 : 0.045, 150, 70);
-      await wait(c.stop ? 330 : pace);
+      presentNoise(0.018, x => (1 - x) ** 3, 'bandpass', 2500 + Math.random() * 900, 1.2, 0.1);
+      if (c.stop) presentThump(0.045, 150, 70);
+      await wait(c.stop ? 330 : 35);
       if (mine !== run) return;
     }
   }
@@ -6044,89 +6066,102 @@ function setupSantaCall(phone) {
     if (!done) return;
     strips.querySelector('.is-caret')?.classList.remove('is-caret');
   }
-  async function play() {
+  // It comes in from the side like something put through the door, then types itself out
+  let delivered = false;
+  async function deliver() {
     const mine = ++run;
-    const still = () => mine === run;
+    delivered = true;
     parts = telegramParts();
     typed = 0;
     full.textContent = '';
-    live.hidden = true;
+    show();
     layStrips();
     write.hidden = parts.hasLetter;
     setDone(false);
     gram.scrollTop = 0;
-    if (reduceMotion) {
-      finish();
-      openLine();
-      for (const n of [1, parts.hasLetter ? 2 : 3, 4]) { await speak(n); if (!still()) return; }
-      hushVoice();
-      return;
-    }
-    openLine();
-    const a = count(parts.greet), b = a + count(parts.letter), c = b + count(parts.leave);
-    const first = speak(1);
-    await wait(500);
-    if (!still()) return;
-    await typeTo(a, 120);                                    // the name, slowly, while he says hello
-    await first;
-    if (!still()) return;
-    const second = speak(parts.hasLetter ? 2 : 3);
-    await typeTo(b);
-    if (!still()) return;
-    await wait(300);
-    await typeTo(c);
-    await second;
-    if (!still()) return;
-    const last = speak(4);
-    await typeTo(cells.length);
-    if (!still()) return;
-    finish();
-    await last;
-    if (still()) hushVoice();                                // the line goes quiet
+    presentNoise(0.5, x => Math.sin(Math.PI * x) * (1 - x), 'bandpass', 2600, 0.7, 0.09);   // paper, sliding
+    if (reduceMotion) { finish(); return; }
+    gram.classList.add('is-delivered');
+    await wait(1150);
+    if (mine !== run) return;
+    await typeAll();
+    if (mine === run) finish();
   }
   function finish() {
     typed = cells.length;
     inked(typed);
     setDone(true);
-    full.textContent = `Telegram from the North Pole. ${parts.greet} ${parts.letter} ${parts.leave} ${parts.look}`;
-    if (gram.contains(document.activeElement) || document.activeElement === document.body) $('telegramLook').focus({ preventScroll: true });
+    full.textContent = `Telegram from the North Pole. ${parts.text.join(' ')}`;
+    if (gram.contains(document.activeElement) || document.activeElement === document.body) $('telegramStory').focus({ preventScroll: true });
     if (gram.scrollHeight > gram.clientHeight) gram.scrollTo({ top: gram.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
   }
-  skip.addEventListener('click', () => { run++; hushVoice(); live.hidden = true; finish(); });
+  skip.addEventListener('click', () => { run++; finish(); });
 
   function pick() { lifted = true; phoneUp = true; document.dispatchEvent(new CustomEvent('phone:line')); }
-  function putDown() {
+  async function putDown() {
     if (!lifted) return;
     lifted = false;
     phoneUp = false;
-    phone.lower().then(() => document.dispatchEvent(new CustomEvent('phone:line')));
+    await phone.lower();
+    document.dispatchEvent(new CustomEvent('phone:line'));
   }
+  /* --- The call --- */
   async function answer() {                                  // the receiver is already on its way up
     from = document.activeElement;
     state = 'answered';
     hint.hidden = true;
     glow.classList.remove('is-on');
     receiver.getAnimations().forEach(a => { if (a.id === 'ring') a.cancel(); });
-    const mine = ++run;
+    const mine = ++run, lines = [1, getSantaLetter() ? 2 : 3, 4];
     pick();
     openSound();
-    if (sound.on) { const has = !!getSantaLetter(); [1, has ? 2 : 3, 4].forEach(loadVoice); }
+    lines.forEach(loadVoice);
     openLine();
     sleighBells({ delay: 0.35, seconds: 1.9, peak: 0.05 });
-    await Promise.all([tarotFontsReady(), wait(reduceMotion ? 300 : 1500)]);
-    if (mine !== run) return;
-    show();
-    play();
+    words.replaceChildren();
+    spoken.textContent = '';
+    call.hidden = false;
+    call.focus({ preventScroll: true });
+    await Promise.all([tarotFontsReady(), wait(1500)]);
+    for (const n of lines) {
+      if (mine !== run) return;
+      await sayLine(n);
+      if (mine === run) await wait(300);
+    }
+    if (mine === run) afterCall();
   }
+  function endCall() {
+    const held = call.contains(document.activeElement);
+    run++;
+    hushVoice();
+    call.hidden = true;
+    if (held && from && from.isConnected && from !== document.body && from !== hint) from.focus({ preventScroll: true });
+    return putDown();
+  }
+  // The receiver down, the sleigh, and then the telegram (once nothing else is open in front)
+  async function afterCall() {
+    const down = endCall(), mine = run;
+    await down;
+    await wait(250);
+    if (mine !== run) return;
+    await fly();
+    await wait(2200);                                        // "merry Christmas" has its moment first
+    while (mine === run && !free()) await wait(500);
+    if (mine === run) deliver();
+  }
+  $('callSkip').addEventListener('click', afterCall);
+  $('callHang').addEventListener('click', () => { endCall(); showHint('Santa’s telegram'); });
   function show() {
     gram.hidden = false;
     hint.hidden = true;
     document.body.classList.add('is-on-phone');              // the speaker switch stays in reach, as on the carol line
     gram.focus({ preventScroll: true });
   }
-  // The telegram again, all of it, without the call (with today's letter, if they have written one since)
+  // The telegram again, all of it (with today's letter, if they have written one since)
   function reopen() {
     from = document.activeElement;
+    if (!delivered) { deliver(); return; }                   // they hung up on him: it still has to arrive
+    gram.classList.remove('is-delivered');
     run++;
     parts = telegramParts();
     show();
@@ -6137,23 +6172,15 @@ function setupSantaCall(phone) {
   function close(focus = true) {
     if (gram.hidden) return;
     run++;
-    hushVoice();
     gram.hidden = true;
+    gram.classList.remove('is-delivered');
     document.body.classList.remove('is-on-phone');
     showHint('Santa’s telegram');
     if (focus && from && from.isConnected && from !== document.body && from !== hint) from.focus({ preventScroll: true });
-    putDown();
   }
-  $('telegramReplay').addEventListener('click', () => {
-    run++;
-    hushVoice();
-    if (!lifted) { phone.lift(); pick(); }
-    gram.focus({ preventScroll: true });
-    play();
-  });
+  $('telegramReplay').addEventListener('click', () => { close(false); phone.pickUp(true); });
   $('telegramClose').addEventListener('click', () => close());
   write.addEventListener('click', () => { close(false); $('santaTab').click(); });
-  $('telegramLook').addEventListener('click', () => { close(false); fly(); });
   let laidAt = 0;
   window.addEventListener('resize', () => requestAnimationFrame(() => {
     if (gram.hidden || laidAt === strips.clientWidth) return;
@@ -6162,6 +6189,7 @@ function setupSantaCall(phone) {
     inked(typed);
   }));
   document.addEventListener('keydown', e => {
+    if (!call.hidden && e.key === 'Escape' && document.querySelectorAll('[role="dialog"]:not([hidden])').length === 1) { $('callHang').click(); return; }
     if (gram.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); }
     if (e.key === 'Tab') {
@@ -6172,7 +6200,7 @@ function setupSantaCall(phone) {
     }
   });
   document.addEventListener('visibilitychange', () => {      // another tab: he waits
-    if (gram.hidden || !sound.ctx) return;
+    if (call.hidden || !sound.ctx) return;
     (document.hidden ? sound.ctx.suspend() : sound.ctx.resume()).catch(() => {});
   });
 
@@ -6223,10 +6251,9 @@ function setupSantaCall(phone) {
     }
     c.globalAlpha = 1;
   }
-  let flying = false, merryTimer = 0;
-  async function fly() {
-    if (flying) return;
-    flying = true;
+  let flight = null, merryTimer = 0;
+  const fly = () => flight || (flight = takeOff().finally(() => { flight = null; }));
+  async function takeOff() {
     clearTimeout(merryTimer);
     merry.classList.remove('is-on');
     glideTo((WINDOW_GLASS.x + WINDOW_GLASS.w / 2) / 100);
@@ -6284,7 +6311,6 @@ function setupSantaCall(phone) {
     merry.textContent = 'merry Christmas ✨';
     merry.classList.add('is-on');
     merryTimer = setTimeout(() => merry.classList.remove('is-on'), 12000);
-    flying = false;
   }
   // A last handful comes down inside the shop
   function shopSparks() {

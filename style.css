@@ -5784,6 +5784,34 @@ body.is-lights-out .present-spot { visibility: hidden; }
 .phone-hint[data-away="right"]::after { content: " →"; font-family: var(--font-serif); }
 .phone-hint:focus-visible { outline: 1.5px solid var(--cream); outline-offset: 2px; }
 
+/* Santa on the line: his words on a slim strip of paper, and the room in full view above it */
+.call {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(var(--edge-bottom) + 4px);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  width: min(860px, calc(100vw - 2 * var(--edge)));
+  min-height: 74px;
+  padding: 11px 16px 11px 24px;
+  background: var(--telegram);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  rotate: -0.4deg;
+  box-shadow: 0 2px 4px var(--paper-shadow), 0 16px 36px var(--paper-shadow);
+  animation: sheet-in 0.5s var(--ease) backwards;
+}
+.call[hidden] { display: none; }
+.call:focus { outline: none; }
+.call__words { flex: 1; min-height: 2.7em; align-content: center; font-size: 1.0625rem; line-height: 1.35; text-wrap: pretty; }
+.call__word { opacity: 0; transition: opacity 0.12s linear; }
+.call__word.is-on { opacity: 1; }
+.call__buttons { display: flex; flex: none; align-items: center; gap: 10px; }
+.call__buttons .telegram__link { margin: 0; }
+
 .telegram {
   position: fixed;
   inset: 0;
@@ -5809,6 +5837,9 @@ body.is-lights-out .present-spot { visibility: hidden; }
   box-shadow: 0 2px 4px var(--paper-shadow), 0 22px 50px var(--paper-shadow);
   animation: telegram-in 0.6s var(--ease) backwards;
 }
+/* delivered: in from the side, as if through the door */
+.is-delivered .telegram__paper { animation: telegram-delivered 1s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes telegram-delivered { from { translate: -100vw -5vh; rotate: -14deg; } }
 @keyframes telegram-in { from { translate: 0 26px; rotate: -2.4deg; } }
 .telegram__head {
   padding-bottom: 12px;
@@ -5854,8 +5885,7 @@ body.is-lights-out .present-spot { visibility: hidden; }
 .telegram__foot { display: grid; margin-top: 18px; }
 .telegram__foot > * { grid-area: 1 / 1; }
 .telegram__typing { display: flex; align-items: center; justify-content: space-between; align-self: start; min-height: 44px; }
-.telegram__live { font-family: var(--font-hand); font-size: 0.9375rem; line-height: 1.7; }
-.telegram__live[hidden], .telegram__btn[hidden], .telegram__link[hidden] { display: none; }
+.telegram__btn[hidden], .telegram__link[hidden] { display: none; }
 .telegram__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; }
 .telegram__actions[hidden] { visibility: hidden; }         /* its room is kept, so the paper never grows */
 .telegram__btn {
@@ -5969,9 +5999,13 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .telegram { padding-block: 8px; border-block: solid transparent; border-width: calc(var(--edge-top) + 64px) 0 calc(64px + env(safe-area-inset-bottom)); }
   .merry { top: calc(var(--edge-top) + 76px); }
 }
+@media (max-width: 1199px) { .call { bottom: calc(64px + env(safe-area-inset-bottom)); } }
 @media (max-width: 639px) {
+  .call { flex-direction: column; align-items: stretch; gap: 2px; width: calc(100vw - 24px); padding: 12px 16px 6px; }
+  .call__words { flex: none; min-height: 4.05em; font-size: 0.9375rem; }
+  .call__buttons { justify-content: space-between; }
   .telegram { padding-inline: 12px; }
-  .telegram__paper { padding: 34px 16px 6px; rotate: -0.5deg; }
+  .telegram__paper { padding: 44px 16px 6px; rotate: -0.5deg; }
   .telegram__head { font-size: min(0.9375rem, 3.75vw); letter-spacing: 0.05em; }
   .telegram__meta { margin: 9px 0 6px; min-height: 34px; font-size: 0.75rem; letter-spacing: 0; }
   .telegram__urgent { font-size: 1.0625rem; }
@@ -5993,6 +6027,6 @@ body.is-lights-out .present-spot { visibility: hidden; }
   .telegram__strip { margin-bottom: 4px; padding: 4px 8px 1px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .telegram, .telegram__paper, .phone-hint, .sleigh__fore, .sleigh__hind { animation: none; }
+  .telegram, .telegram .telegram__paper, .call, .phone-hint, .sleigh__fore, .sleigh__hind { animation: none; }
   .sleigh__glow { display: block; position: absolute; inset: -60% -8%; background: radial-gradient(ellipse, var(--lamp-core), transparent 66%); opacity: 0.5; }
 }

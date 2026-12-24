@@ -32,8 +32,8 @@
   <!-- Load the big room image early: it is the first thing people see -->
   <link rel="preload" as="image" href="assets/room-empty.webp?v=21" fetchpriority="high">
 
-  <link rel="stylesheet" href="style.css?v=108">
-  <script src="script.js?v=112" defer></script>
+  <link rel="stylesheet" href="style.css?v=109">
+  <script src="script.js?v=113" defer></script>
 </head>
 <body>
 
@@ -317,7 +317,15 @@
   </div>
 
   <!-- ============ SANTA CALLS (day 20) ============
-       The telegram that types itself, and its story picture. Filled in by script.js (10q3). -->
+       The captions of the call, the telegram that comes after it, and its story picture. Filled in by script.js (10q3). -->
+  <div class="call" id="santaCall" role="dialog" aria-label="Santa, on the telephone" tabindex="-1" hidden>
+    <p class="visually-hidden" id="callLine" role="status"></p>
+    <p class="call__words" id="callWords" aria-hidden="true"></p>
+    <div class="call__buttons">
+      <button class="telegram__link" id="callSkip" type="button">skip</button>
+      <button class="telegram__btn" id="callHang" type="button">hang up</button>
+    </div>
+  </div>
   <div class="telegram" id="telegram" role="dialog" aria-label="A telegram from the North Pole" tabindex="-1" hidden>
     <div class="telegram__paper">
       <button class="note__close" id="telegramClose" type="button" aria-label="Hang up and close">✕</button>
@@ -327,13 +335,11 @@
       <div class="telegram__strips" id="telegramStrips" aria-hidden="true"></div>
       <div class="telegram__foot">
         <div class="telegram__typing">
-          <p class="telegram__live" id="telegramLive" hidden>santa is on the line…</p>
           <button class="telegram__link" id="telegramSkip" type="button">skip</button>
         </div>
         <div class="telegram__actions" id="telegramActions" hidden>
-          <button class="telegram__btn telegram__btn--main" id="telegramLook" type="button">look out the window ✨</button>
           <button class="telegram__btn" id="telegramWrite" type="button" hidden>write to Santa</button>
-          <button class="telegram__btn" id="telegramStory" type="button">save for your story</button>
+          <button class="telegram__btn telegram__btn--main" id="telegramStory" type="button">save for your story</button>
           <button class="telegram__link" id="telegramReplay" type="button">replay Santa’s call</button>
         </div>
       </div>
