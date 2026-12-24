@@ -1467,6 +1467,9 @@ h1, h2, p, ol { margin: 0; font-weight: 400; }
 .scene__inner.is-over-gifts,
 .scene__inner.is-over-phone,
 .scene__inner.is-over-phone .fog { cursor: pointer; }
+/* On the reader herself: a plain arrow, never the armchair's hand */
+.scene__inner.is-on-reader,
+.scene__inner.is-on-reader .reads-spot { cursor: default; }
 /* Sleepy z's (and, every third pet, a little heart), floating up from her head,
    and the record player's little notes (position set by script.js) */
 .cat-z,

@@ -1984,17 +1984,19 @@ function setupArmchair(currentDay) {
   }).catch(() => { /* no clicks on the picture: the hidden button still works */ });
   // (the book stack's button overlaps the chair's left edge: the chair's pixels win there)
   const free = target => !target.closest('button:not(.reads-spot), a, .fog, .note');
+  // the velvet you can really see: not where the reader sits over it (day 21+, 10y)
+  const onVelvet = e => free(e.target) && onChair(e.clientX, e.clientY) && !onReader(e.clientX, e.clientY);
   inner.addEventListener('click', e => {
-    if (!free(e.target) || !onChair(e.clientX, e.clientY)) return;
+    if (!onVelvet(e)) return;
     card.hidden ? open({ x: e.clientX, y: e.clientY }) : close(false);
   });
   inner.addEventListener('pointermove', e => {
-    inner.classList.toggle('is-over-chair', free(e.target) && onChair(e.clientX, e.clientY));
+    inner.classList.toggle('is-over-chair', onVelvet(e));
   });
   // A click anywhere else puts the swatches away (but not the click that opens them)
   document.addEventListener('pointerdown', e => {
     if (card.hidden || card.contains(e.target) || e.target === button) return;
-    if (free(e.target) && onChair(e.clientX, e.clientY)) return;
+    if (onVelvet(e)) return;
     close(false);
   });
 
@@ -2971,6 +2973,7 @@ const BRACT_SVG = `<svg viewBox="0 0 10 22" aria-hidden="true" focusable="false"
   <path class="bract__vein" d="M5 3v17.6"/>
   <path class="bract__side" d="M5 7.2l2-1.6M5 7.2l-2-1.6M5 10.6l2.5-1.8M5 10.6l-2.5-1.8M5 14l2.4-1.6M5 14l-2.4-1.6M5 17.2l1.8-1.2M5 17.2l-1.8-1.2"/>
 </svg>`;
+let onReader = () => false;                               // the armchair asks this: someone may be sitting in it (day 21+)
 let onPlant = () => false;                                // the cat asks this: the plants stand in front of her
 
 function setupPoinsettias(currentDay) {
@@ -13680,10 +13683,12 @@ function setupReader(currentDay, after) {
   inner.append(button);
 
   // The book's own pixels, before the steam on the window, the armchair and everything behind
-  let onBook = () => false, onReader = () => false;
+  let onBook = () => false;
   book.decode().then(() => { onBook = pixelReader(book, 3, 0.3); }).catch(() => {});
-  reader.decode().then(() => { onReader = pixelReader(reader, 0, 0.3); }).catch(() => {});
-  const over = e => !e.target.closest('.note, button:not(.reads-spot)') && onBook(e.clientX, e.clientY);
+  reader.decode().then(() => { onReader = pixelReader(reader, 0, 40 / 255); }).catch(() => {});
+  const free = e => !e.target.closest('.note, button:not(.reads-spot)');
+  const over = e => free(e) && onBook(e.clientX, e.clientY);
+  const onHer = e => free(e) && !over(e) && onReader(e.clientX, e.clientY);   // the rest of her: no hand, no click for what is behind
 
   // Once, on Christmas Day: a whisper over her
   let whispered = after;
@@ -13702,10 +13707,18 @@ function setupReader(currentDay, after) {
   inner.addEventListener('pointerdown', e => { if (over(e)) e.stopPropagation(); }, true);
   inner.addEventListener('pointermove', e => {
     inner.classList.toggle('is-over-reader', over(e));
-    if (!whispered && !e.target.closest('.note, button:not(.reads-spot)') && onReader(e.clientX, e.clientY)) whisper();
+    const her = onHer(e);
+    inner.classList.toggle('is-on-reader', her);
+    if (her || over(e)) whisper();
   });
-  inner.addEventListener('pointerleave', () => inner.classList.remove('is-over-reader'));
-  inner.addEventListener('click', e => { if (over(e)) { e.stopPropagation(); whisper(); turnPage(); } }, true);
+  inner.addEventListener('pointerleave', () => inner.classList.remove('is-over-reader', 'is-on-reader'));
+  inner.addEventListener('click', e => {
+    const book = over(e);
+    if (!book && !onHer(e)) return;
+    e.stopPropagation();                                     // hers: the armchair and the book stack don't get it
+    whisper();
+    if (book) turnPage();
+  }, true);
 }
 
 
